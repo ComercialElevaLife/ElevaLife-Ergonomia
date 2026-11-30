@@ -2,6 +2,21 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.52 — 30/11/2026
+
+**Laudo de AET — modelo Unimed/SOU reformulado (igual ao modelo mais recente do cliente).** O modelo de laudo "Unimed" passou a sair com a formatação do modelo mais novo enviado pelo cliente (FedEx/SOU), **mantendo a metodologia ElevaLife** (ferramenta + severidade + probabilidade + graduação na matriz) — só muda o visual/edição do documento. Principais mudanças (só no modo Unimed; o modelo Padrão ElevaLife continua igual):
+
+- **Capa própria:** logo do cliente no topo-direito e ao centro, título em cinza, bloco cadastral (empresa, unidade, CNPJ, endereço, cidade/UF/CEP) e "Cidade, Mês - Ano".
+- **Cabeçalho/rodapé:** logo do cliente à esquerda + banner **SOU – Saúde Ocupacional Unimed** à direita em todas as páginas; rodapé com o número da página.
+- **Paleta azul** (títulos, fios e detalhes) no lugar do verde do modelo Unimed antigo.
+- **Metodologia é a da ElevaLife** (matriz): o caminho antigo "só OCRA, sem matriz" foi aposentado. Agora a AET Unimed usa a mesma confecção/avaliação do modelo Padrão.
+- **Seções por cargo em tabelas tituladas** (faixa cinza): Descrição do Setor, Descrição da população, Descrição do cargo/atividades, Análise da Organização do Trabalho, Demandas Cognitivas e psicossociais, Análise do Posto, Visão Geral do Posto, Medições ambientais, Manifestações, Ciclo de Trabalho, Movimentação manual de carga, Análise Sistemática, Atividade NN, Recomendações específicas e **Diagnóstico Global** (sintetizado do risco do posto quando não preenchido).
+- **Tabela de fatores com 6 colunas:** Fator de Risco · Demanda · Metodologia de estudo · Criticidade · Probabilidade · Grau de Risco (grau pintado pela cor da graduação).
+- **Conclusão** com 11.1 Síntese dos Resultados, 11.2 Recomendações e Prioridades das Ações, 11.3 Integração ao Gerenciamento de Riscos Ocupacionais, 11.4 Acompanhamento e Revisão, e **Encerramento**, com os textos do modelo. (A numeração das seções é automática conforme o nº de cargos.)
+- Correção: o título de nível 1 (ex.: "7.1") passou a respeitar a cor do tema (antes ficava sempre vinho).
+
+*(`js/laudo-aet.js`, `js/laudo-padrao.js`, `js/laudo-blocos.js`.)* Service worker subiu para `sige-v167`.
+
 ## V 2.51 — 27/11/2026
 
 **Importação de AET por planilha (Inventário de Riscos) — Ultragaz.** Novo caminho para subir várias AETs de laudo externo de uma vez, por planilha, **centralizado em AET** (sem passar pela AEP):

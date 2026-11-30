@@ -126,6 +126,46 @@
     doc.text(new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" }), W - M, H - 36, { align: "right" });
   }
 
+  // ---------------------------------------------------------------- capa modelo Unimed (SOU)
+  // V 2.52 (Alexandre): capa do modelo Unimed/SOU (igual ao modelo enviado pelo cliente):
+  // fundo branco, logo do cliente no topo-direito, título centralizado em cinza, bloco
+  // cadastral alinhado à direita, logo do cliente ao centro e "Cidade, Mês - Ano." no rodapé.
+  // o = { logoCliente, titulo, cadastro: [linhas], cidadeData }
+  function capaUnimed(doc, o) {
+    const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight(); const f = fontes(doc);
+    const cinza = [89, 89, 89];
+    const addImg = (img, x, y, maxW, maxH) => { try { const pr = doc.getImageProperties(img); let w = maxW, h = w * pr.height / pr.width; if (h > maxH) { h = maxH; w = h * pr.width / pr.height; } doc.addImage(img, pr.fileType || "PNG", x, y, w, h); return { w, h }; } catch (e) { return null; } };
+    // logo do cliente no topo-direito
+    if (o.logoCliente) addImg(o.logoCliente, W - M - 150, 40, 150, 70);
+    // título centralizado (cinza)
+    f.titulo(30); doc.setTextColor(cinza[0], cinza[1], cinza[2]);
+    const linhas = doc.splitTextToSize(o.titulo || "Análise Ergonômica do Trabalho", W - M * 2 - 30);
+    let y = 185; doc.text(linhas, W / 2, y, { align: "center", lineHeightFactor: 1.25 }); y += linhas.length * 34 + 24;
+    // bloco cadastral (alinhado à direita)
+    f.texto("normal", 12); doc.setTextColor(cinza[0], cinza[1], cinza[2]);
+    (o.cadastro || []).forEach((ln) => { const ls = doc.splitTextToSize(String(ln), W - M * 2); doc.text(ls, W - M, y, { align: "right" }); y += ls.length * 18; });
+    // logo do cliente ao centro (grande)
+    if (o.logoCliente) { try { const pr = doc.getImageProperties(o.logoCliente); let w = 260, h = w * pr.height / pr.width; if (h > 130) { h = 130; w = h * pr.width / pr.height; } doc.addImage(o.logoCliente, pr.fileType || "PNG", (W - w) / 2, H / 2 + 20, w, h); } catch (e) { /* sem logo */ } }
+    // cidade, mês - ano
+    f.texto("normal", 12); doc.setTextColor(cinza[0], cinza[1], cinza[2]);
+    doc.text(o.cidadeData || "", W - M, H - 70, { align: "right" });
+  }
+
+  // ---------------------------------------------------------------- cabecalho e rodape modelo Unimed
+  // V 2.52 (Alexandre): cabeçalho com logo do cliente à esquerda + banner SOU/Unimed à direita,
+  // em todas as páginas; rodapé só com o número da página (como no modelo enviado).
+  // o = { logoCliente, logoSou, desde }
+  function cabecalhoRodapeUnimed(doc, o) {
+    const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight(); const f = fontes(doc);
+    const total = doc.internal.getNumberOfPages();
+    for (let p = o.desde || 2; p <= total; p++) {
+      doc.setPage(p);
+      if (o.logoCliente) { try { const pr = doc.getImageProperties(o.logoCliente); const h = 22; const w = h * pr.width / pr.height; doc.addImage(o.logoCliente, pr.fileType || "PNG", M, 16, w, h); } catch (e) { /* sem logo */ } }
+      if (o.logoSou) { try { const pr = doc.getImageProperties(o.logoSou); const h = 26; const w = h * pr.width / pr.height; doc.addImage(o.logoSou, "PNG", W - M - w, 14, w, h); } catch (e) { /* sem logo */ } }
+      f.texto("bold", 8.5); doc.setTextColor(60, 60, 60); doc.text(String(p), W - M, H - 26, { align: "right" });
+    }
+  }
+
   // ---------------------------------------------------------------- cabecalho e rodape
   // o = { logoCor, titulo, codigo, revisao, rodape, desde (pagina inicial, padrao 2) }
   function cabecalhoRodape(doc, o) {
@@ -269,5 +309,5 @@
     } catch (e) { console.warn("certificado", e); return []; }
   }
 
-  BI.LaudoPadrao = { PAL, M, TOPO, BASE, URL_VERIFICACAO, TEXTO_VALIDACAO, corNivel, corStatus, textoSobre, novoCodigo, fontes, capa, cabecalhoRodape, h1, h2, h3, sumario, fechamento, paginasDoArquivo };
+  BI.LaudoPadrao = { PAL, M, TOPO, BASE, URL_VERIFICACAO, TEXTO_VALIDACAO, corNivel, corStatus, textoSobre, novoCodigo, fontes, capa, capaUnimed, cabecalhoRodape, cabecalhoRodapeUnimed, h1, h2, h3, sumario, fechamento, paginasDoArquivo };
 })(window);

@@ -76,17 +76,29 @@
     const ordemUni = (n) => { const i = (C.NIVEIS_OCRA_UNIMED || []).indexOf(n); return i < 0 ? -1 : i; };
     // V 1.85: cores de destaque das tabelas no modelo Unimed (verde SOU) — "assadas" aqui no
     // montar(); a faixa da capa/títulos/bordas vêm da troca de paleta feita no gerar().
-    const ACC = uni ? "009639" : COR.wine; const ACCd = uni ? "00662A" : COR.deep; const ACCt = uni ? "E3F3E8" : COR.tint;
+    // V 2.52 (Alexandre): no modelo Unimed, as tabelas usam cabeçalho CINZA com texto preto (igual
+    // ao modelo enviado), em vez do cabeçalho colorido do padrão ElevaLife.
+    const ACC = uni ? "D9D9D9" : COR.wine; const ACCd = uni ? "1A1A1A" : COR.deep; const ACCt = uni ? "EDEDED" : COR.tint;
     const blocos = []; const TOC = []; const tocN = [0, 0, 0];
     const H = (t, l, o) => { l = l || 0; tocN[l]++; for (let k = l + 1; k < 3; k++) tocN[k] = 0; const x = `${tocN.slice(0, l + 1).join(".")}${l === 0 ? "." : ""} ${t}`; if (l <= 1) TOC.push({ title: x, level: l + 1 }); blocos.push({ t: "h", l, x, toc: l <= 1, pb: !!(o && o.pb) }); };
     const P = (txt, o) => { o = o || {}; blocos.push({ t: "p", runs: Array.isArray(txt) ? txt : runsDe(subst(txt, vars)), al: o.al || "j", s: o.s, sa: o.sa, sb: o.sb, keep: !!o.keep, keepNext: !!o.keepNext, keepNextH: o.keepNextH, ind: o.ind, mark: o.mark, markW: o.markW, lh: o.lh }); };
     const paras = (campo) => String(subst(texto(campo), vars)).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => P(x));
     const bullets = (campo) => String(subst(texto(campo), vars)).split("\n").map((x) => x.trim()).filter(Boolean).forEach((x) => P(x, { ind: 16, mark: "•", markW: 11, sa: 3 }));
     const cell = (t, o) => { o = o || {}; return { p: [{ runs: Array.isArray(t) ? t : runsDe(String(t == null ? "" : t), o.bold ? { b: true } : null), s: o.size || 8.5, al: o.align || "l", c: o.color }], f: o.fill, span: o.span, c: o.color }; };
-    const hdr = (labels, fill) => labels.map((l) => cell(l, { fill: fill || ACC, bold: true, color: "FFFFFF" }));
+    const hdr = (labels, fill) => labels.map((l) => cell(l, { fill: fill || ACC, bold: true, color: uni ? "1A1A1A" : "FFFFFF", align: uni ? "c" : "l" }));
     const table = (rows, w, o) => { o = o || {}; blocos.push({ t: "tb", w, rows, hdr: o.header !== false, keep: !!o.keep, va: o.va, zebra: o.zebra }); blocos.push({ t: "esp", h: 4 }); };
     const kv = (pares, w) => table(pares.filter((p) => p[1] != null && String(p[1]).trim() !== "").map(([k, v]) => [cell(k, { fill: ACCt, bold: true, color: ACCd }), cell(v)]), w || [2700, 6654], { header: false, va: "t" });
-    const corRisco = (n) => (uni && C.corRiscoOcra ? C.corRiscoOcra(n) : C.corRiscoHex(n));
+    // V 2.52 (Alexandre): seções no estilo do modelo Unimed — faixa-título CINZA + conteúdo na MESMA
+    // tabela (bordas contínuas). No padrão ElevaLife, caem nos títulos/kv/tabela de sempre.
+    const faixa = (t, span) => cell(t, { fill: "D9D9D9", bold: true, color: "1A1A1A", align: "c", span: span || 1 });
+    const secTxt = (titulo, txt, lvl) => { if (txt == null || String(txt).trim() === "") return; if (uni) table([[faixa(titulo, 1)], [cell(txt)]], [9354], { header: false, va: "t" }); else { H(titulo, lvl || 2); P(txt); } };
+    const secBul = (titulo, itens, lvl) => { itens = (itens || []).filter(Boolean); if (!itens.length) return; if (uni) table([[faixa(titulo, 1)], [{ p: itens.map((x) => ({ runs: runsDe("•  " + x), s: 8.5, al: "l" })) }]], [9354], { header: false, va: "t" }); else { H(titulo, lvl || 2); itens.forEach((x) => P(x, { ind: 16, mark: "•", markW: 11, sa: 3 })); } };
+    const secKV = (titulo, pares, w) => { const ps = (pares || []).filter((p) => p[1] != null && String(p[1]).trim() !== ""); if (!ps.length) return; if (uni) table([[faixa(titulo, 2)]].concat(ps.map(([k, v]) => [cell(k, { bold: true }), cell(v)])), w || [2700, 6654], { header: false, va: "t" }); else { H(titulo, 2); kv(ps, w); } };
+    const secTab = (titulo, cabs, linhas, w) => { if (!linhas.length) return; if (uni) table([[faixa(titulo, cabs.length)], cabs.map((c) => cell(c, { bold: true, fill: "EDEDED", align: "c" }))].concat(linhas), w, { header: false, va: "t" }); else { H(titulo, 2); table([hdr(cabs)].concat(linhas), w); } };
+    const faixaTitulo = (titulo) => { if (uni) table([[faixa(titulo, 1)]], [9354], { header: false, keep: true }); else H(titulo, 1); };
+    // V 2.52 (Alexandre): o modelo Unimed passou a usar a metodologia ElevaLife (matriz),
+    // então as cores de risco são sempre as da matriz (Trivial/Baixo/Moderado/Alto/Altíssimo).
+    const corRisco = (n) => C.corRiscoHex(n);
     const pill = (n) => { const hx = n ? corRisco(n) : null; return cell(n || "-", { fill: hx || undefined, bold: true, align: "c", color: hx ? C.textoSobreHex(hx) : COR.ink }); };
     const corNivel = (n) => corRisco(n) || "EADDE0";
     // V 1.66 (Alexandre): não imprimir no laudo textos de placeholder ("Aguardando",
@@ -132,12 +144,9 @@
     H("Análise de risco", 1);
     const ferrUsadas = op.ferramentasUsadas;
     const esc = C.escalaDaMatriz(mz); const n = esc.length;
-    if (uni) {
-      // V 1.85: modelo Unimed — só OCRA, sem matriz (sem cruzar severidade × probabilidade).
-      P("No modelo Unimed, o risco ergonômico de cada atividade é determinado pela ferramenta **Checklist OCRA** (ISO 11228-3 – movimentos repetitivos dos membros superiores). O resultado final da ferramenta, registrado no print anexado a cada atividade, define o grau de risco da atividade. Não é aplicada a combinação de severidade × probabilidade.");
-      P("**Graduações de risco (Checklist OCRA):**", { keepNext: true, keepNextH: 60, sa: 3, sb: 4 });
-      table([hdr(["Graduação", "Impacto"])].concat((C.NIVEIS_OCRA_UNIMED || []).map((nv) => { const hx = corNivel(nv); return [cell(nv, { fill: hx, bold: true, color: C.textoSobreHex(hx), size: 8, align: "c" }), cell(C.impactoRisco(nv), { size: 8 })]; })), [2600, 6754], { keep: true });
-    } else {
+    {
+      // V 2.52 (Alexandre): o modelo Unimed usa a MESMA metodologia da ElevaLife (matriz:
+      // ferramenta + severidade + probabilidade + graduação). Sem caminho OCRA-only.
       paras("AET Risco Intro");
       if (ferrUsadas.length) { P("Metodologias aplicadas nas atividades analisadas:", { keep: true }); ferrUsadas.forEach((f) => P([{ x: f.nome + ": ", b: true }, { x: (f.descricao || "").split(". ")[0] + "." }], { ind: 16, mark: "•", markW: 11, sa: 3 })); }
       // severidade / probabilidade / matriz
@@ -169,54 +178,52 @@
     for (const a of aets) {
       H(`${a.Setor || "-"} – ${a["Posto Trabalho"] || "-"} – ${C.rotuloCargos(a) || "-"}`, 0, { pb: true });
       kv([["AET", a["Nr AET"] ? "AET-" + String(a["Nr AET"]).padStart(3, "0") : "-"], ["Unidade", a.Unidade], ["Setor / GHE", a.Setor], ["Posto de trabalho", a["Posto Trabalho"]], [C.cargosDe(a).length > 1 ? "Funções / cargos" : "Função / cargo", C.rotuloCargos(a)], ["Data da análise", dataBR(a["Data Analise"])], ["Ergonomista", a.Ergonomista], ["Risco do posto (maior graduação dos fatores)", op.riscoPosto(a) || "-"]]);
-      if (limpoCampo(a["Descricao Setor"])) { H("Descrição do setor", 2); P(limpoCampo(a["Descricao Setor"])); }
+      secTxt("Descrição do Setor", limpoCampo(a["Descricao Setor"]));
       const pop = [a["Populacao Total"] ? `População de ${a["Populacao Total"]} colaboradores` : "", a["Populacao Masculina"] != null && a["Populacao Masculina"] !== "" ? `${a["Populacao Masculina"]} do sexo masculino` : "", a["Populacao Feminina"] != null && a["Populacao Feminina"] !== "" ? `${a["Populacao Feminina"]} do sexo feminino` : ""].filter(Boolean);
-      if (pop.length) { H("Descrição da população trabalhadora", 2); P(pop.join("; ") + "."); }
-      if (limpoCampo(a["Descricao Cargo"])) { H("Descrição do cargo / atividades", 2); String(limpoCampo(a["Descricao Cargo"])).split("\n").map((x) => x.replace(/^[-•\s]+/, "").trim()).filter(Boolean).forEach((x) => P(x, { ind: 16, mark: "•", markW: 11, sa: 3 })); }
-      const org = BI.AET.ORGANIZACAO.filter(([k]) => a[k]);
-      if (org.length) { H("Análise da organização do trabalho", 2); table([hdr(["Item", "Descrição"])].concat(org.map(([k, r]) => [cell(r, { bold: true }), cell(a[k])])), [2700, 6654]); }
-      const dm = BI.AET.DEMANDAS.filter(([k]) => a.Demandas && a.Demandas[k]);
-      if (dm.length) { H("Demandas cognitivas e psicossociais", 2); table([hdr(["Item", "Descrição"])].concat(dm.map(([k, r]) => [cell(r, { bold: true }), cell(a.Demandas[k])])), [2700, 6654]); }
-      H("Análise do posto de trabalho", 2);
-      if (limpoCampo(a["Descricao Posto"])) P(limpoCampo(a["Descricao Posto"]));
+      if (pop.length) secTxt("Descrição da população trabalhadora", pop.join("; ") + ".");
+      if (limpoCampo(a["Descricao Cargo"])) secBul("Descrição do cargo / atividades", String(limpoCampo(a["Descricao Cargo"])).split("\n").map((x) => x.replace(/^[-•\s]+/, "").trim()).filter(Boolean));
+      secKV("Análise da Organização do Trabalho", BI.AET.ORGANIZACAO.filter(([k]) => a[k]).map(([k, r]) => [r, a[k]]));
+      secKV("Demandas Cognitivas e psicossociais", BI.AET.DEMANDAS.filter(([k]) => a.Demandas && a.Demandas[k]).map(([k, r]) => [r, a.Demandas[k]]));
+      secTxt("Análise do Posto de Trabalho", limpoCampo(a["Descricao Posto"]) || " ");
       const fg = []; for (const f of a["Foto Geral"] || []) { const d = await imagem(f.chave); if (d) fg.push({ d, leg: `Figura ${++nFig} – ${f.legenda || "visão geral do posto de trabalho"}` }); }
       if (fg.length) blocos.push({ t: "fotos", itens: fg, alt: 170 });
-      const amb = BI.AET.AMBIENTE.filter(([k]) => a[k]);
-      if (amb.length || (a.Medicoes || []).some((m) => m.medicao || m.condicao)) {
-        H("Análise do ambiente", 2);
-        if (amb.length) table([hdr(["Item", "Descrição"])].concat(amb.map(([k, r]) => [cell(r, { bold: true }), cell(a[k])])), [2700, 6654]);
-        const med = (a.Medicoes || []).filter((m) => m.medicao || m.condicao || m.local);
-        if (med.length) table([hdr(["Fator", "Local / medição", "Medição", "Parâmetro", "Condição"])].concat(med.map((m) => [cell(m.fator, { bold: true }), cell(m.local || "-"), cell(m.medicao || "-"), cell(m.parametro || "-"), cell(m.condicao || "-", { bold: /n[aã]o conforme/i.test(m.condicao || ""), color: /n[aã]o conforme/i.test(m.condicao || "") ? "C62828" : undefined })])), [1500, 2300, 1600, 2200, 1754]);
-        if (a["Consideracoes Ambiente"]) P(a["Consideracoes Ambiente"]);
-      }
-      if (a.Manifestacoes) { H("Manifestações dos trabalhadores", 2); P(a.Manifestacoes); }
+      secKV("Visão Geral do Posto de Trabalho", BI.AET.AMBIENTE.filter(([k]) => a[k]).map(([k, r]) => [r, a[k]]));
+      const med = (a.Medicoes || []).filter((m) => m.medicao || m.condicao || m.local);
+      if (med.length) secTab("Medições ambientais", ["Fator", "Local / medição", "Medição", "Parâmetro", "Condição"], med.map((m) => [cell(m.fator, { bold: true }), cell(m.local || "-"), cell(m.medicao || "-"), cell(m.parametro || "-"), cell(m.condicao || "-", { bold: /n[aã]o conforme/i.test(m.condicao || ""), color: /n[aã]o conforme/i.test(m.condicao || "") ? "C62828" : undefined })]), [1500, 2300, 1600, 2200, 1754]);
+      if (a["Consideracoes Ambiente"]) secTxt("Considerações sobre o ambiente", a["Consideracoes Ambiente"]);
+      if (a.Manifestacoes) secTxt("Manifestações dos trabalhadores", a.Manifestacoes);
       const ciclos = (a.Ciclos || []).filter((c) => c.atividade || c.tempo);
-      if (ciclos.length) { H("Ciclo de trabalho", 2); table([hdr(["Atividade", "Tempo do ciclo", "Nº de ciclos por turno"])].concat(ciclos.map((c) => [cell(c.atividade), cell(c.tempo), cell(c.ciclos)])), [4000, 2600, 2754]); }
+      if (ciclos.length) secTab("Ciclo de Trabalho", ["Atividade", "Tempo do ciclo", "Nº de ciclos por turno"], ciclos.map((c) => [cell(c.atividade), cell(c.tempo), cell(c.ciclos)]), [4000, 2600, 2754]);
       const cargas = (a.Cargas || []).filter((c) => c.carga || c.peso);
-      if (cargas.length) { H("Movimentação manual de carga", 2); table([hdr(["Carga movimentada", "Peso da carga", "Padrão da movimentação", "Nº na jornada"])].concat(cargas.map((c) => [cell(c.carga), cell(c.peso), cell(c.padrao), cell(c.vezes)])), [2800, 1900, 2800, 1854]); }
+      if (cargas.length) secTab("Movimentação manual de carga", ["Carga movimentada", "Peso da carga", "Padrão da movimentação", "Nº na jornada"], cargas.map((c) => [cell(c.carga), cell(c.peso), cell(c.padrao), cell(c.vezes)]), [2800, 1900, 2800, 1854]);
       // atividades
-      H("Análise sistemática – fatores de riscos ergonômicos", 1);
+      faixaTitulo("Análise Sistemática – Fatores de Riscos Ergonômicos");
       for (let ai = 0; ai < (a.Atividades || []).length; ai++) {
         const at = a.Atividades[ai];
         // V 1.66: evita "Atividade 01: Atividade 01" quando a atividade não recebeu um nome próprio.
         const numAtiv = String(ai + 1).padStart(2, "0");
         const nomeAtiv = limpoCampo(at.nome);
         const tituloAtiv = (!nomeAtiv || new RegExp("^atividade\\s*0*" + (ai + 1) + "$", "i").test(nomeAtiv)) ? `Atividade ${numAtiv}` : `Atividade ${numAtiv}: ${nomeAtiv}`;
-        H(tituloAtiv, 2);
-        if (limpoCampo(at.descricao)) { P("**Descrição da atividade:**", { keepNext: true, keepNextH: 45, sa: 2 }); String(limpoCampo(at.descricao)).split(/\n\s*\n/).forEach((x) => P(x)); }
+        if (uni) faixaTitulo(tituloAtiv); else H(tituloAtiv, 2);
+        if (limpoCampo(at.descricao)) { if (uni) secTxt("Descrição da atividade", String(limpoCampo(at.descricao)).replace(/\n\s*\n/g, "\n")); else { P("**Descrição da atividade:**", { keepNext: true, keepNextH: 45, sa: 2 }); String(limpoCampo(at.descricao)).split(/\n\s*\n/).forEach((x) => P(x)); } }
         const fts = []; for (const f of at.fotos || []) { const d = await imagem(f.chave); if (d) fts.push({ d, leg: `Figura ${++nFig} – ${f.legenda || nomeAtiv || tituloAtiv}` }); }
         if (fts.length) { P("**Registro fotográfico**", { keepNext: true, sa: 3 }); blocos.push({ t: "fotos", itens: fts, alt: 140 }); }
         const linhasF = (at.fatores || []).map((fa) => ({ fa, row: op.linhaFator(a, fa) }));
         if (linhasF.length) {
           if (uni) {
-            // V 1.85 (Alexandre): modelo Unimed — tabela de 4 colunas (Fator | Demanda |
-            // Metodologia de estudo | Grau de risco). Sem Fonte/Consequências/Segmento/Sev/Prob.
-            table([hdr(["Fator de Risco", "Demanda", "Metodologia de estudo", "Grau de Risco"])].concat(linhasF.map(({ fa, row }) => {
+            // V 2.52 (Alexandre): modelo Unimed (SOU) — tabela de 6 colunas igual ao modelo enviado:
+            // Fator de Risco | Demanda | Metodologia de estudo | Criticidade | Probabilidade | Grau de Risco.
+            // Usa a metodologia ElevaLife (matriz): Criticidade = severidade; Probabilidade = categoria de exposição.
+            const expoU = BI.AET.exposicaoDe(mz);
+            table([hdr(["Fator de Risco", "Demanda", "Metodologia de estudo", "Criticidade", "Probabilidade", "Grau de Risco"])].concat(linhasF.map(({ fa, row }) => {
               const nome = (row && row.Fator) || (fa.fator === "__outro" ? fa.outro : fa.fator);
+              const demanda = fa.demanda || (Array.isArray(fa.segmento) ? fa.segmento.join(", ") : fa.segmento) || "-";
+              const metod = (row && row["Metodologia AET"]) || "-";
+              const crit = row && row.Criticidade ? C.rotuloEscala(mz, row.Criticidade, "severidade") : (row && row["Graduacao Risco"] ? "Pela ferramenta" : "-");
+              const prob = row && row.Probabilidade ? (expoU[esc.indexOf(row.Probabilidade)] || C.rotuloEscala(mz, row.Probabilidade)) : (row && row["Graduacao Risco"] ? "Pela ferramenta" : "-");
               const gr = row ? (row["Risco Eliminado"] === "Sim" ? "Eliminado" : row["Graduacao Risco"]) : (fa.riscoManual || "");
-              const metod = fa.pontuacaoOcra ? "Checklist OCRA · resultado " + fa.pontuacaoOcra : "Checklist OCRA";
-              return [cell(nome, { bold: true, size: 7.8 }), cell(fa.demanda || "-", { size: 7.8 }), cell(metod, { size: 7.8 }), pill(gr)];
-            })), [2400, 2900, 2600, 1454], { va: "t" });
+              return [cell(nome, { bold: true, size: 7.6 }), cell(demanda, { size: 7.6 }), cell(metod, { size: 7.6, align: "c" }), cell(crit, { size: 7.6, align: "c" }), cell(prob, { size: 7.6, align: "c" }), pill(gr)];
+            })), [1650, 1500, 1500, 1150, 2250, 1304], { va: "t" });
           } else {
           // V 1.83 (Alexandre): colunas distintas "Fonte geradora" (fa.fonte → Circunstância Geradora)
           // e "Consequências" (fa.consequencia). Antes a consequência saía sob o rótulo "Fonte geradora".
@@ -246,7 +253,7 @@
         // recomendacoes
         const acoes = linhasF.flatMap(({ row }) => (row ? (BI.dados.planoAcao || []).filter((p) => p["Fator Risco Id"] === row._id) : []));
         if (acoes.length || at.recomendacoes) {
-          P("**Recomendações específicas**", { keepNext: true, sa: 3, sb: 4 });
+          if (uni) table([[faixa("Recomendações específicas", 1)]], [9354], { header: false, keep: true }); else P("**Recomendações específicas**", { keepNext: true, sa: 3, sb: 4 });
           // V 1.97 (Alexandre): o número da ação (A-NNNN) saiu do laudo da AET.
           if (acoes.length) table([hdr(["Tipo", "Recomendação", "Efeito no risco"])].concat(acoes.map((ac) => [cell(BI.Acoes ? BI.Acoes.rotuloTipo(ac["Tipo Acao"]) : ac["Tipo Acao"] || "-"), cell(ac["Acao Recomendada"] || "-"), cell(ac["Reduz Risco"] === "Sim" || ac["Risco Apos Acao"] ? (ac["Risco Apos Acao"] === "Eliminado" ? "Elimina o risco" : "Reduz para " + C.rotuloNivel(ac["Risco Apos Acao"])) : "Organizacional / de controle")])), [2000, 5100, 2254], { va: "t" });
           if (at.recomendacoes) P(at.recomendacoes);
@@ -283,16 +290,28 @@
           });
         }
       }
-      if (limpoCampo(a["Diagnostico Global"])) { H("Diagnóstico global", 1); P(limpoCampo(a["Diagnostico Global"])); }
+      // Diagnóstico Global: usa o campo preenchido; no modelo Unimed, se vazio, sintetiza do risco do posto.
+      const rpDiag = op.riscoPosto(a);
+      const diagAuto = rpDiag ? `A função de ${C.rotuloCargos(a) || a["Posto Trabalho"] || "-"} apresenta risco ergonômico ${String(rpDiag).toLowerCase()} nas atividades analisadas, conforme avaliação pela matriz de risco (severidade × probabilidade).` : "";
+      const diag = limpoCampo(a["Diagnostico Global"]) || (uni ? diagAuto : "");
+      if (uni) secTxt("Diagnóstico Global", diag); else if (limpoCampo(a["Diagnostico Global"])) { H("Diagnóstico global", 1); P(limpoCampo(a["Diagnostico Global"])); }
     }
     // conclusao e encerramento
     // V 1.66 (Alexandre): conclusão parecida com a da AEP - traz os números do laudo, o quadro-resumo
     // dos postos (fatores determinantes e risco) e a distribuição dos fatores por graduação.
-    H("Conclusão", 0, { pb: true }); paras("AET Conclusao");
+    H("Conclusão", 0, { pb: true });
+    if (uni) {
+      // V 2.52 (Alexandre): Conclusão no modelo Unimed (SOU) — intro + 11.1 a 11.4, textos do modelo.
+      P("A presente Análise Ergonômica do Trabalho (AET) foi desenvolvida em conformidade com as diretrizes estabelecidas pela Norma Regulamentadora nº 17 (NR-17) – Ergonomia, com o objetivo de analisar as condições de trabalho, identificar e caracterizar os fatores de risco ergonômicos e estabelecer recomendações técnicas para adequação das atividades às características psicofisiológicas dos trabalhadores.");
+      P("A avaliação contemplou a análise das condições reais de execução das atividades, considerando as exigências físicas, posturais, cognitivas e organizacionais do trabalho, conforme aplicável, bem como as características dos postos, os equipamentos e ferramentas utilizados e os demais aspectos relevantes para a caracterização das situações de trabalho.");
+      P("Para subsidiar tecnicamente as análises, foram aplicadas ferramentas específicas de avaliação ergonômica, selecionadas conforme as características e exigências das atividades, permitindo a identificação, a análise e a interpretação dos fatores de risco presentes nas situações avaliadas.");
+      H("Síntese dos Resultados", 1);
+      P("Com base nas observações realizadas e nos resultados das ferramentas ergonômicas aplicadas, foram identificados e caracterizados os fatores de risco presentes nas atividades avaliadas. Os resultados foram interpretados conforme os critérios técnicos de cada ferramenta, permitindo identificar situações com diferentes níveis de exigência ergonômica e necessidade de intervenção.");
+    } else paras("AET Conclusao");
     {
-      // V 1.85 (Alexandre): no modelo Unimed a distribuição usa a escala OCRA (cliente sem matriz).
-      const niveisMz = uni ? (C.NIVEIS_OCRA_UNIMED || []).slice() : C.niveisDaMatriz(mz).slice().sort((x, y) => C.ordemNivel(x) - C.ordemNivel(y));
-      const canon = uni ? (x) => String(x == null ? "" : x).trim() : (x) => C.nivelCanonico(x);
+      // V 2.52 (Alexandre): sempre pela matriz ElevaLife (o modelo Unimed agora usa a mesma metodologia).
+      const niveisMz = C.niveisDaMatriz(mz).slice().sort((x, y) => C.ordemNivel(x) - C.ordemNivel(y));
+      const canon = (x) => C.nivelCanonico(x);
       const postosR = aets.map((a) => {
         const fatRows = (a.Atividades || []).flatMap((at) => (at.fatores || []).map((fa) => op.linhaFator(a, fa))).filter(Boolean).filter((r) => r["Existe Fator Risco"] !== "Nao" && r["Risco Eliminado"] !== "Sim");
         const r = op.riscoPosto(a);
@@ -318,7 +337,20 @@
         }
       }
     }
-    H("Encerramento e validação do documento", 0); paras("AET Encerramento");
+    if (uni) {
+      H("Recomendações e Prioridades das Ações", 1);
+      P("As recomendações apresentadas neste documento foram estabelecidas conforme os fatores de risco identificados e as características operacionais de cada atividade, visando à melhoria das condições de trabalho.");
+      P("A implementação das ações deverá considerar os resultados das avaliações e a prioridade técnica das intervenções, buscando, sempre que viável, atuar diretamente sobre as circunstâncias geradoras dos riscos. As situações de maior criticidade deverão receber tratamento prioritário, com adoção de medidas técnicas, administrativas e/ou organizacionais adequadas às condições identificadas.");
+      H("Integração ao Gerenciamento de Riscos Ocupacionais", 1);
+      P("Os fatores de risco ergonômicos identificados e as medidas recomendadas nesta AET deverão subsidiar o Gerenciamento de Riscos Ocupacionais (GRO), conforme as disposições da NR-01. As informações pertinentes deverão ser consideradas na atualização do Inventário de Riscos Ocupacionais e do Plano de Ação do Programa de Gerenciamento de Riscos (PGR). Compete à organização estabelecer os responsáveis, os prazos de implementação e acompanhar a eficácia das medidas adotadas.");
+      H("Acompanhamento e Revisão", 1);
+      P("As condições de trabalho deverão ser acompanhadas periodicamente, especialmente após a implementação das melhorias propostas, visando verificar a eficácia das medidas de controle. A AET deverá ser revisitada quando ocorrerem alterações relevantes nos processos, equipamentos, postos de trabalho ou organização das atividades, bem como diante de informações relacionadas à saúde dos trabalhadores que indiquem necessidade de reavaliação.");
+      P("A implementação das recomendações e o acompanhamento de sua eficácia são fundamentais para a redução da exposição aos fatores de risco ergonômicos, a prevenção de agravos à saúde e a melhoria contínua das condições de trabalho.");
+      H("Encerramento", 0);
+      P("A presente Análise Ergonômica do Trabalho (AET) foi elaborada com o propósito de fornecer subsídios técnicos para o conhecimento das condições de trabalho e o aprimoramento das medidas de prevenção dos fatores de risco ergonômicos identificados nas atividades avaliadas.");
+      P("Cabe à organização estabelecer um cronograma para implementação das recomendações apresentadas neste documento, considerando as prioridades de intervenção, os recursos necessários e os responsáveis pela execução das ações, visando à melhoria contínua das condições de trabalho e à preservação da saúde e segurança dos trabalhadores.");
+      P("Ressalta-se que os resultados apresentados refletem as condições observadas no período da avaliação, devendo ser consideradas eventuais alterações nos processos, equipamentos, postos de trabalho ou na organização das atividades que possam modificar as condições ergonômicas analisadas.");
+    } else { H("Encerramento e validação do documento", 0); paras("AET Encerramento"); }
     blocos.push({ t: "fech", assinantes: op.assinantes, cliente: op.cliente, tituloCliente: `Cliente – ${op.cliente}`, codigo: op.codigo, tituloValidacao: "Validação do documento", textoValidacao: BI.LaudoPadrao.TEXTO_VALIDACAO.replace("{nomes}", op.assinantes.map((a) => a.nome).join(" e ") || "o responsável técnico").replace("{emissao}", dataBR(op.emissao)).replace("{codigo}", op.codigo).replace("{revisao}", op.revisao) });
     // certificados
     if (op.instrumentos.length) {
@@ -495,7 +527,19 @@
     const nAt = o.aets.reduce((s, a) => s + (a.Atividades || []).length, 0);
     const nFat = o.aets.reduce((s, a) => s + (a.Atividades || []).reduce((t, at) => t + (at.fatores || []).length, 0), 0);
     const nAc = (BI.dados.planoAcao || []).filter((p) => o.aets.some((a) => fatores.some((f) => f["AET Id"] === (a._id || a.id) && f._id === p["Fator Risco Id"]))).length;
-    const capa = { logoEleva: logoBranco, lema: uni ? "SOU – Saúde Ocupacional Unimed" : "15 anos elevando pessoas e resultados", logoCliente: logoCli, nomeCliente: cliente, titulo: ["Análise Ergonômica", "do Trabalho"], subtitulo: uni ? "AET conforme NR-17 — metodologia Checklist OCRA (ISO 11228-3)" : "AET conforme NR-17",
+    // V 2.52 (Alexandre): dados cadastrais p/ a capa do modelo Unimed (da unidade quando única; cai p/ o cliente).
+    const uniCap = unidades.length === 1 ? (BI.dados.unidade || []).find((u) => u.Cliente === cliente && u.Unidade === unidades[0]) : null;
+    const cg = (k) => (uniCap && String(uniCap[k] || "").trim()) ? uniCap[k] : (docCliente[k] || "");
+    const endCapa = [cg("Logradouro"), cg("Numero"), cg("Complemento"), cg("Bairro")].filter(Boolean).join(", ");
+    const cidUF = [cg("Cidade") ? "Cidade: " + cg("Cidade") : "", cg("Estado") ? "UF: " + cg("Estado") : "", cg("CEP") ? "CEP: " + cg("CEP") : ""].filter(Boolean).join(" – ");
+    const cadastroCapa = ["Empresa: " + cliente,
+      unidades.length === 1 ? "Unidade: " + unidades[0] : (unidades.length ? "Unidades: " + unidades.join(", ") : null),
+      cg("CNPJ") ? "CNPJ: " + cg("CNPJ") : null, endCapa ? "Endereço: " + endCapa : null, cidUF || null].filter(Boolean);
+    const mesCap = MESES[dt.getMonth()]; const mesCapTit = mesCap.charAt(0).toUpperCase() + mesCap.slice(1);
+    const cidadeData = (cg("Cidade") ? cg("Cidade") + ", " : "") + mesCapTit + " - " + dt.getFullYear() + ".";
+    const capa = { logoEleva: logoBranco, lema: uni ? "SOU – Saúde Ocupacional Unimed" : "15 anos elevando pessoas e resultados", logoCliente: logoCli, nomeCliente: cliente,
+      titulo: uni ? "Análise Ergonômica do Trabalho" : ["Análise Ergonômica", "do Trabalho"], subtitulo: "AET conforme NR-17",
+      cadastro: cadastroCapa, cidadeData, // usados só pela capa do modelo Unimed
       // V 1.66 (Alexandre): sem "Abrangência"; a capa mostra o Responsável técnico E o Ergonomista responsável (executor).
       infos: [["Empresa avaliada", cliente, true], ["Unidades", unidades.join(" · ") || "-"], ["Data de emissão", dataBR(emissao)],
         ["Responsável técnico", rt ? rt.Nome : (ex ? ex.Nome : "-")],
@@ -504,19 +548,19 @@
       numeros: [[o.aets.length, "postos analisados"], [nAt, "atividades"], [nFat, "fatores de risco"], [nAc, "ações no plano"]],
       rodape: uni ? "Documento desenvolvido pela UNIMED – Saúde Ocupacional (SOU)." : undefined };
     const cabecalho = (uni ? "UNIMED – Saúde Ocupacional (SOU)" : "ElevaLife") + " · Análise Ergonômica do Trabalho (AET)"; const rodape = `${cliente}${unidades.length ? " – " + unidades.join(" · ") : ""}`;
-    // V 1.85 (Alexandre): no modelo Unimed, a paleta do laudo (faixa da capa, títulos, cabeçalho,
-    // bordas das tabelas) passa para o verde Unimed. Troca temporária e restauro em seguida.
+    // V 2.52 (Alexandre): no modelo Unimed, a paleta do laudo (títulos, fios, cabeçalho, bordas das
+    // tabelas) passa para o AZUL do modelo SOU/Unimed. Troca temporária e restauro em seguida.
     const PALp = BI.LaudoPadrao && BI.LaudoPadrao.PAL; const CORp = BI.LaudoBlocos && BI.LaudoBlocos.COR;
-    const tema0 = uni && PALp && CORp ? { v: PALp.vinho, ve: PALp.vinhoE, vm: PALp.vinhoM, w: CORp.wine, d: CORp.deep, t: CORp.tint } : null;
-    if (tema0) { PALp.vinho = [0, 150, 57]; PALp.vinhoE = [0, 102, 42]; PALp.vinhoM = [67, 160, 71]; CORp.wine = "009639"; CORp.deep = "00662A"; CORp.tint = "E3F3E8"; }
+    const tema0 = uni && PALp && CORp ? { v: PALp.vinho, ve: PALp.vinhoE, vm: PALp.vinhoM, w: CORp.wine, d: CORp.deep, t: CORp.tint, m: CORp.mid } : null;
+    if (tema0) { PALp.vinho = [28, 117, 188]; PALp.vinhoE = [20, 87, 150]; PALp.vinhoM = [46, 134, 193]; CORp.wine = "1C75BC"; CORp.deep = "14579E"; CORp.tint = "E3EEF8"; CORp.mid = "2E86C1"; }
     let blob, blobWord = null;
     try {
-    blob = BI.LaudoBlocos.renderPDF(blocos, { toc: TOC, logo: logoCor, rodape, cabecalho, codigo, revisao, capa });
+    blob = BI.LaudoBlocos.renderPDF(blocos, { toc: TOC, logo: logoCor, rodape, cabecalho, codigo, revisao, capa, unimed: uni, logoSou: uni ? (BI.LOGO_UNIMED || null) : null, logoCliente: logoCli });
     const nPag = String(blob.totalPaginas || "");
     const trocarPag = (x) => (typeof x === "string" ? x.replace(/\{totalPaginas\}/g, nPag) : Array.isArray(x) ? x.map(trocarPag) : x && typeof x === "object" && !(x instanceof Blob) && !(x instanceof ArrayBuffer) && !ArrayBuffer.isView(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, trocarPag(v)])) : x);
       try { const ab = await BI.LaudoDocx.deBlocos(trocarPag(blocos), { capa, cabecalho, codigo, revisao, rodape, titulo: "Análise Ergonômica do Trabalho – " + cliente, palavras: "NR-17, AET, ergonomia" }); blobWord = ab instanceof Blob ? ab : new Blob([ab], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }); } catch (e) { console.error("Word AET", e); }
     } finally {
-      if (tema0) { PALp.vinho = tema0.v; PALp.vinhoE = tema0.ve; PALp.vinhoM = tema0.vm; CORp.wine = tema0.w; CORp.deep = tema0.d; CORp.tint = tema0.t; }
+      if (tema0) { PALp.vinho = tema0.v; PALp.vinhoE = tema0.ve; PALp.vinhoM = tema0.vm; CORp.wine = tema0.w; CORp.deep = tema0.d; CORp.tint = tema0.t; CORp.mid = tema0.m; }
     }
     const nomeBase = `Laudo AET - ${cliente.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\\/:*?"<>|]/g, "").slice(0, 50)} - ${codigo}`;
     baixar(blob, nomeBase + ".pdf"); if (blobWord) baixar(blobWord, nomeBase + ".docx");

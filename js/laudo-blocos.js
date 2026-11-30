@@ -60,7 +60,8 @@
       }
       // V 1.30: titulos no padrao ElevaLife (1. Titulo com fio vinho; 1.1 Subtitulo; 1.1.1 em vinho escuro)
       function titulo(b){
-        const PAD=window.BI&&BI.LaudoPadrao?BI.LaudoPadrao.PAL:null, vinhoM=PAD?"A34E56":COR.mid;
+        // V 2.52: usa COR.mid (trocado pelo tema; azul no modelo Unimed) em vez do vinho fixo.
+        const vinhoM=COR.mid;
         // V 1.66/1.68: reserva espaço para o título não ficar órfão no fim da página (precisa caber
         // o título + o começo do conteúdo logo abaixo). V 1.68: valores moderados (72/60/64) em vez de
         // 130/150 - o suficiente para evitar título órfão sem deixar grandes vãos em branco no rodapé.
@@ -103,12 +104,15 @@
         const itens=opc.toc.map((t,i)=>({titulo:t.title,nivel:t.level,pagina:final?mapa.paginas[i]:0}));
         y=BI.LaudoPadrao.sumario(doc,itens,y,{links:final,proximaPagina:()=>{ novaPag(); return TOP+12; }}); }
       // ---- capa ----
-      if(opc.capa){ BI.LaudoPadrao.capa(doc,opc.capa); novaPag(); }
+      // V 2.52: modelo Unimed usa capa própria (logo do cliente, título cinza, bloco cadastral).
+      if(opc.capa){ if(opc.unimed) BI.LaudoPadrao.capaUnimed(doc,opc.capa); else BI.LaudoPadrao.capa(doc,opc.capa); novaPag(); }
       // ---- corpo ----
       blocos.forEach(b=>{ if(b.t==="fotos") fotos(b); else if(b.t==="p") paragrafo(b); else if(b.t==="h") titulo(b); else if(b.t==="tb") tabela(b); else if(b.t==="img") imagem(b); else if(b.t==="toc") sumario(); else if(b.t==="pb"){ if(y>TOP) novaPag(); } else if(b.t==="esp") { y+=b.h||8; } else if(b.t==="fech") fechamento(b); });
       // ---- cabeçalho e rodapé ----
       const total=doc.getNumberOfPages();
-      if(final) BI.LaudoPadrao.cabecalhoRodape(doc,{logoCor:opc.logo,titulo:opc.cabecalho,codigo:opc.codigo,revisao:opc.revisao,rodape:opc.rodape,desde:opc.capa?2:1});
+      // V 2.52: modelo Unimed usa cabeçalho próprio (logo do cliente à esquerda + SOU/Unimed à direita).
+      if(final){ if(opc.unimed) BI.LaudoPadrao.cabecalhoRodapeUnimed(doc,{logoCliente:opc.logoCliente,logoSou:opc.logoSou,desde:opc.capa?2:1});
+        else BI.LaudoPadrao.cabecalhoRodape(doc,{logoCor:opc.logo,titulo:opc.cabecalho,codigo:opc.codigo,revisao:opc.revisao,rodape:opc.rodape,desde:opc.capa?2:1}); }
       return {doc,tocPos,total};
     };
     const p1=desenhar(false); mapa={paginas:p1.tocPos,total:p1.total};
