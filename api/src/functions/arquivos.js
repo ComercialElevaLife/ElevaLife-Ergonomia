@@ -95,6 +95,16 @@ const REGRAS_POR_COLECAO = {
     tiposAceitos: ["image/jpeg", "image/png"],
     tamanhoMaximoBytes: 2 * 1024 * 1024,
   },
+  // V 2.52 (Alexandre): mídia antes/depois dos cases (foto OU vídeo), gravada com o
+  // EmpresaId do cliente (igual avaliacaoErgonomica/aet). Faltava a regra, por isso o
+  // upload falhava com "Coleção sem upload de arquivo: caseErgo".
+  caseErgo: {
+    tiposAceitos: [
+      "image/jpeg", "image/png", "image/webp", "image/gif",
+      "video/mp4", "video/quicktime", "video/webm", "video/3gpp", "video/x-matroska", "video/x-msvideo",
+    ],
+    tamanhoMaximoBytes: LIMITE_GRANDE,
+  },
 };
 
 // V 1.7: so a equipe ElevaLife grava arquivo destas colecoes (mesma lista de

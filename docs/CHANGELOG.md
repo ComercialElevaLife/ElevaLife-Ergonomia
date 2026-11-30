@@ -15,7 +15,11 @@ A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodap
 - **Conclusão** com 11.1 Síntese dos Resultados, 11.2 Recomendações e Prioridades das Ações, 11.3 Integração ao Gerenciamento de Riscos Ocupacionais, 11.4 Acompanhamento e Revisão, e **Encerramento**, com os textos do modelo. (A numeração das seções é automática conforme o nº de cargos.)
 - Correção: o título de nível 1 (ex.: "7.1") passou a respeitar a cor do tema (antes ficava sempre vinho).
 
-*(`js/laudo-aet.js`, `js/laudo-padrao.js`, `js/laudo-blocos.js`.)* Service worker subiu para `sige-v167`.
+*(`js/laudo-aet.js`, `js/laudo-padrao.js`, `js/laudo-blocos.js`.)*
+
+**Correção — upload de mídia dos Cases.** Ao anexar foto/vídeo (antes/depois) de um case, o envio falhava com "Falha no envio: Coleção sem upload de arquivo: caseErgo". A coleção `caseErgo` não estava na lista de coleções autorizadas a receber upload no backend. Adicionada a regra (fotos e vídeos — JPEG/PNG/WEBP/GIF e MP4/MOV/WEBM/3GP/MKV/AVI), gravada com o EmpresaId do cliente. *(`api/src/functions/arquivos.js`.)*
+
+Service worker subiu para `sige-v167`.
 
 ## V 2.51 — 27/11/2026
 
