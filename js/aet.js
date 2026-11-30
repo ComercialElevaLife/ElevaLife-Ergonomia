@@ -206,8 +206,12 @@
     const topo = h("div", "aet-topo"); const titulo = h("div", "aet-topo-titulo"); topo.appendChild(titulo);
     const acoesTopo = h("div", "aet-topo-acoes"); const msg = h("div", "aet-msg"); msg.hidden = true;
     const bFechar = h("button", "btn-cad-secundario", "Fechar"); bFechar.type = "button";
+    // V 2.59 (Alexandre): "Salvar rascunho" grava a AET como está (Em elaboração) para continuar
+    // depois — exige só a identificação (cliente/unidade/setor/posto/cargo/data), sem os fatores.
+    const bRascunho = h("button", "btn-cad-secundario", "Salvar rascunho"); bRascunho.type = "button"; bRascunho.hidden = !editar;
+    bRascunho.title = "Salva a AET como está (Em elaboração) para você continuar depois, sem exigir todos os campos.";
     const bSalvar = h("button", "btn-cad-primario", "Salvar AET"); bSalvar.type = "button"; bSalvar.hidden = !editar;
-    acoesTopo.appendChild(bFechar); acoesTopo.appendChild(bSalvar); topo.appendChild(acoesTopo);
+    acoesTopo.appendChild(bFechar); acoesTopo.appendChild(bRascunho); acoesTopo.appendChild(bSalvar); topo.appendChild(acoesTopo);
     caixa.appendChild(topo); caixa.appendChild(msg);
     if (rascunho && opcAbrir && opcAbrir.duplicada) { const av = h("div", "aet-msg"); av.textContent = `Cópia da ${rascunho["Duplicada De"] || "AET"}. Escolha a empresa, a unidade, o setor, o posto e o cargo da nova AET, revise e clique em Salvar AET. As ações propostas foram copiadas (sem responsável e prazo).`; caixa.appendChild(av); }
     else if (rascunho && opcAbrir && opcAbrir.daAEP) { const av = h("div", "aet-msg"); av.textContent = "AET gerada a partir da AEP deste posto. Os fatores selecionados foram trazidos com a fonte geradora, as consequências, o segmento e a graduação da AEP. Revise, descreva a atividade, anexe as fotos, aplique as ferramentas e complete o que faltar; depois clique em Salvar AET. A AEP de origem não é alterada."; caixa.appendChild(av); }
@@ -327,7 +331,7 @@
       // V 2.02 (Alexandre): status da AET para o indicador/KPI. "A validar" é o inicial;
       // "Concluída" (já validada) exige a data de conclusão (define o mês no KPI).
       if (!st["Status Avaliacao"]) st["Status Avaliacao"] = "A validar";
-      g1.appendChild(campoSelect(st, "Status Avaliacao", "Status *", ["A validar", "Concluída"]));
+      g1.appendChild(campoSelect(st, "Status Avaliacao", "Status *", ["Em elaboração", "A validar", "Concluída"]));
       g1.appendChild(campoTexto(st, "Dt Conclusao Avaliacao", "Data de conclusão (quando concluída/validada)", { tipo: "date" }));
       // V 2.03 (Alexandre): o "Cliente no KPI" é confirmado num painel na própria página ao
       // FINALIZAR (Salvar) a AET (ver salvar()), não mais num campo fixo aqui.
@@ -590,9 +594,12 @@
       fundo2.appendChild(cx); document.body.appendChild(fundo2); mostrar();
     }
 
-    function validar() {
+    function validar(rascunho) {
       const falta = ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Cargo", "Data Analise"].filter((k) => !st[k]);
       if (falta.length) return "Identificação: preencha " + falta.map((k) => T(k).replace("Posto Trabalho", "Posto de trabalho").replace("Data Analise", "Data da análise")).join(", ") + ".";
+      // V 2.59 (Alexandre): rascunho (Salvar rascunho) exige só a identificação acima — o resto fica
+      // para completar depois. A validação completa (fatores, graduação, etc.) é só no "Salvar AET".
+      if (rascunho) return null;
       // V 2.02 (Alexandre): "Concluída" exige data de conclusão (mês do KPI).
       if (st["Status Avaliacao"] === "Concluída" && !st["Dt Conclusao Avaliacao"]) return "Para marcar a AET como “Concluída”, informe a data de conclusão.";
       if (!st.Atividades.length) return "Cadastre ao menos uma atividade.";
@@ -626,11 +633,11 @@
       }
     }
 
-    async function salvar() {
-      const erro = validar(); if (erro) { msg.hidden = false; msg.className = "aet-msg erro"; msg.textContent = erro; msg.scrollIntoView({ block: "nearest" }); return; }
+    async function salvar(rascunho) {
+      const erro = validar(rascunho); if (erro) { msg.hidden = false; msg.className = "aet-msg erro"; msg.textContent = erro; msg.scrollIntoView({ block: "nearest" }); return; }
       // V 2.12 (Alexandre): vínculo com o KPI agora é por linha do KPI (cliente+unidade), então
       // não se pergunta mais o cliente do KPI ao finalizar a AET — a contagem é automática.
-      bSalvar.disabled = true; msg.hidden = false; msg.className = "aet-msg"; msg.textContent = "Salvando a AET…";
+      bSalvar.disabled = true; bRascunho.disabled = true; msg.hidden = false; msg.className = "aet-msg"; msg.textContent = rascunho ? "Salvando o rascunho…" : "Salvando a AET…";
       try {
         // V 1.38: unidade/setor/posto/cargo novos entram no Cadastro Empresa
         if (BI.garantirHierarquia) await BI.garantirHierarquia({ Cliente: st.Cliente, Unidade: st.Unidade, Setor: st.Setor, "Posto Trabalho": st["Posto Trabalho"], Cargo: st.Cargo });
@@ -646,15 +653,21 @@
         const mz = matrizDe(st.Cliente);
         doc.Atividades = st.Atividades.map((at) => Object.assign({}, at, { fatores: at.fatores.map((fa) => { const o = Object.assign({}, fa); delete o._av; delete o._acoesCopia; return o; }) }));
         doc["Ultima Atualizacao Em"] = new Date().toISOString();
+        // V 2.59 (Alexandre): rascunho fica "Em elaboração"; ao finalizar (Salvar AET), promove de volta.
+        if (rascunho) { doc["Status Avaliacao"] = "Em elaboração"; st["Status Avaliacao"] = "Em elaboração"; }
+        else if (doc["Status Avaliacao"] === "Em elaboração") { doc["Status Avaliacao"] = "A validar"; st["Status Avaliacao"] = "A validar"; }
         await BI.DB.salvar("aet", id, doc, novo);
-        // Inventario de riscos
+        // Inventario de riscos. V 2.59: no rascunho, os fatores ainda SEM NOME são pulados (não viram
+        // lixo no Inventário); os já nomeados entram normalmente (mesmo incompletos — caem nas
+        // notificações do ergonomista) para que as ações e a graduação fiquem salvas e voltem ao reabrir.
         const existentes = (BI.dados.fatorRisco || []).filter((f) => f["AET Id"] === id); const vistos = new Set();
         const uniSalvar = Calc().ehModeloUnimed(BI.dados.cliente || [], st.Cliente);
         for (const at of st.Atividades) {
           for (const fa of at.fatores) {
             fa.modoUnimed = false;
-            const r = avaliarFator(fa, mz);
-            const nome = fa.fator === "__outro" ? fa.outro : fa.fator; const sig = assinaturaFator(fa);
+            const nome = fa.fator === "__outro" ? fa.outro : fa.fator;
+            if (rascunho && !String(nome || "").trim()) continue; // rascunho: pula fator ainda sem nome
+            const r = avaliarFator(fa, mz); const sig = assinaturaFator(fa);
             // V 1.84 (Alexandre): um fator pode acometer vários segmentos. Gera um
             // registro no Inventário por segmento. O 1º mantém o id padrão (laudo e
             // Plano de Ação ligam a ele); os demais recebem sufixo "-s<i>".
@@ -691,12 +704,13 @@
         if (BI.Tempo) BI.Tempo.salvar("aet:editor", { RefId: id, RefNome: [st.Setor, st["Posto Trabalho"], st.Cargo].filter(Boolean).join(" › "), Acao: novo ? "criar" : "editar", Cliente: st.Cliente, Unidade: st.Unidade, Setor: st.Setor, "Posto Trabalho": st["Posto Trabalho"], Cargo: st.Cargo, EmpresaId: doc.EmpresaId });
         if (BI.recarregar) await BI.recarregar();
         fundo.remove(); document.body.classList.remove("aet-aberta"); renderPainel();
-        if (BI.avisar) BI.avisar("AET salva. Riscos no Inventário e ações no Plano de Ação (origem AET).");
+        if (BI.avisar) BI.avisar(rascunho ? "Rascunho salvo. Continue depois em AET › AETs (status “Em elaboração”)." : "AET salva. Riscos no Inventário e ações no Plano de Ação (origem AET).");
       } catch (e) {
         console.error("AET", e); msg.className = "aet-msg erro"; msg.textContent = "Não foi possível salvar: " + (e && e.message ? e.message : e);
-      } finally { bSalvar.disabled = false; }
+      } finally { bSalvar.disabled = false; bRascunho.disabled = false; }
     }
-    bSalvar.addEventListener("click", salvar);
+    bSalvar.addEventListener("click", () => salvar(false));
+    bRascunho.addEventListener("click", () => salvar(true));
     desenhar();
   }
 

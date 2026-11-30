@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.59 — 30/11/2026
+
+**AET — botão "Salvar rascunho" (salvar e continuar depois).** No editor da AET há agora um botão **"Salvar rascunho"** ao lado do "Salvar AET". Ele grava a AET **como está** (status **"Em elaboração"**) para você sair e continuar depois, exigindo apenas a **identificação** (cliente, unidade, setor, posto, cargo e data) — não cobriga a preencher fatores, graduação, ferramentas, etc. Os fatores já nomeados (e suas ações) são salvos e voltam ao reabrir a AET em **AET › AETs**; fatores ainda sem nome são ignorados para não poluir o Inventário. Ao finalizar depois no "Salvar AET", a validação completa volta a valer e o status é promovido de "Em elaboração" para "A validar". *(`js/aet.js`.)*
+
+Service worker subiu para `sige-v174`.
+
 ## V 2.58 — 30/11/2026
 
 **Cases em lista (linhas).** A aba Cases deixou de abrir todos os cases expandidos (com vídeo) e passou a mostrar uma **tabela em linhas**: Cliente · Unidade · Mês · Risco (antes → depois) · Impacto · Ergonomista · Status. **Clicar numa linha expande** a mídia (antes/depois) e as ações (Gerar PPT, Aprovar/Reprovar, Editar/Excluir). O "Mês" é mostrado por extenso (ex.: "Setembro 2026"), pela data do case. *(`js/cases.js`, `css/style.css`.)*
