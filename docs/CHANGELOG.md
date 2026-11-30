@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.58 — 30/11/2026
+
+**Cases em lista (linhas).** A aba Cases deixou de abrir todos os cases expandidos (com vídeo) e passou a mostrar uma **tabela em linhas**: Cliente · Unidade · Mês · Risco (antes → depois) · Impacto · Ergonomista · Status. **Clicar numa linha expande** a mídia (antes/depois) e as ações (Gerar PPT, Aprovar/Reprovar, Editar/Excluir). O "Mês" é mostrado por extenso (ex.: "Setembro 2026"), pela data do case. *(`js/cases.js`, `css/style.css`.)*
+
+Lembrete (sem mudança): o case **aprovado** abastece automaticamente a coluna "Cases reportados" do KPI operacional no **mês da data do case**, casando por cliente + unidade (um case de setembro entra no KPI de setembro). Cases pendentes não contam até serem aprovados.
+
+Service worker subiu para `sige-v173`.
+
 ## V 2.57 — 30/11/2026
 
 **Correção — case reportado pela ergonomista não aparecia para o ADM.** O campo "Cliente" do case é de texto livre (com sugestões). Quando o nome digitado não batia exatamente com um cliente cadastrado, o case era salvo com `EmpresaId = "GLOBAL"` e a listagem o descartava (regra que esconde dados de empresas não cadastradas) — então sumia para todos, inclusive o Administrador. Corrigido em dois pontos:

@@ -2603,6 +2603,13 @@ table.kpi-grade-fixa tr.kpi-total td:first-child { background: var(--fundo-suave
 .case-up { border: 1px dashed var(--linha, #ddd); border-radius: 10px; padding: 10px; }
 .case-up-prev { margin: 6px 0; }
 @media (max-width: 640px) { .case-midias, .case-form-midias { grid-template-columns: 1fr; } }
+/* V 2.58 (Alexandre): Cases em tabela de linhas (clica para expandir mídia/ações). */
+.case-tabela td { vertical-align: middle; }
+.case-tabela tr.linha-clicavel { cursor: pointer; }
+.case-tabela tr.linha-clicavel:hover td { background: var(--fundo-suave, #f5efea); }
+.case-exp-ind { text-align: center; color: var(--texto-suave, #9a8b89); width: 28px; }
+.case-detalhe-row td { background: var(--fundo-suave, #f7f2ee); padding: 4px 12px 14px; }
+.case-detalhe { max-width: 900px; }
 .contratos-scroll { max-height: 72vh; overflow: auto; }
 table.contratos-grade thead th { position: sticky; top: 0; z-index: 5; }
 /* Saldos: positivo = verde destacado; zerado/negativo = vermelho destacado. */

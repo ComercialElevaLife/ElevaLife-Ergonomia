@@ -46,6 +46,10 @@
 
   let filtroStatus = "todos";
   let editId = null;
+  // V 2.58 (Alexandre): visualização em LINHAS; clicar na linha expande a mídia/ações.
+  let expandedId = null;
+  const MESES_EXT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  function mesAnoDe(iso) { const m = /^(\d{4})-(\d{2})/.exec(String(iso || "")); return m ? MESES_EXT[Number(m[2]) - 1] + " " + m[1] : "—"; }
 
   function render() {
     const grade = document.getElementById("grade-cases");
@@ -65,7 +69,9 @@
     box.appendChild(h("div", "coord-sub", "O ergonomista reporta o case (antes/depois, risco e impacto) e vincula a um cliente. Depois da aprovação do coordenador, o case entra na coluna “Cases reportados” do KPI (pela data do case)."));
     grade.appendChild(box);
 
-    if (editId) grade.appendChild(formCase(editId));
+    // V 2.58 (Alexandre): o form do topo é só para NOVO case; a edição de um case existente
+    // aparece inline no detalhe expandido da linha (ver detalheCase).
+    if (editId === "novo") grade.appendChild(formCase("novo"));
 
     // Filtro de status
     const fbox = h("div", "cartao col-12");
@@ -76,8 +82,30 @@
     lab.appendChild(sel); fb.appendChild(lab); fbox.appendChild(fb);
 
     const lista = casesVisiveis().filter((c) => filtroStatus === "todos" || (c.Status || "Pendente") === filtroStatus);
-    if (!lista.length) fbox.appendChild(h("div", "coord-vazio", "Nenhum case." ));
-    else lista.forEach((c) => fbox.appendChild(cardCase(c)));
+    if (!lista.length) { fbox.appendChild(h("div", "coord-vazio", "Nenhum case.")); grade.appendChild(fbox); return; }
+    // V 2.58 (Alexandre): tabela em linhas (Cliente · Unidade · Mês · Risco antes→depois · Impacto ·
+    // Ergonomista · Status). Clicar na linha expande a mídia (antes/depois) e as ações.
+    const wrap = h("div", "tabela-scroll"); const tb = h("table", "tabela-dados case-tabela");
+    const thead = h("thead"); const tr0 = h("tr");
+    ["Cliente", "Unidade", "Mês", "Risco (antes → depois)", "Impacto", "Ergonomista", "Status", ""].forEach((t) => tr0.appendChild(h("th", null, t)));
+    thead.appendChild(tr0); tb.appendChild(thead);
+    const tbody = h("tbody");
+    lista.forEach((c) => {
+      const id = c._id || c.id; const st = c.Status || "Pendente"; const aberto = expandedId === id;
+      const tr = h("tr", "linha-clicavel");
+      tr.appendChild(h("td", null, c.Cliente || "—"));
+      tr.appendChild(h("td", null, c.Unidade || "—"));
+      tr.appendChild(h("td", null, mesAnoDe(c.DataCase)));
+      tr.appendChild(h("td", null, (c.RiscoAntigo || "—") + "  →  " + (c.RiscoAtual || "—")));
+      tr.appendChild(h("td", null, (c.ImpactoTipo || "—") + (c.ImpactoDesc ? " — " + c.ImpactoDesc : "")));
+      tr.appendChild(h("td", null, c.EmailErgonomista || "—"));
+      const tdSt = h("td"); tdSt.appendChild(h("span", "case-badge case-" + st.toLowerCase(), st)); tr.appendChild(tdSt);
+      tr.appendChild(h("td", "case-exp-ind", aberto ? "▲" : "▼"));
+      tr.addEventListener("click", () => { expandedId = aberto ? null : id; if (!aberto && editId && editId !== id) editId = null; render(); });
+      tbody.appendChild(tr);
+      if (aberto) { const trD = h("tr", "case-detalhe-row"); const td = h("td"); td.colSpan = 8; td.appendChild(detalheCase(c)); trD.appendChild(td); tbody.appendChild(trD); }
+    });
+    tb.appendChild(tbody); wrap.appendChild(tb); fbox.appendChild(wrap);
     grade.appendChild(fbox);
   }
 
@@ -113,6 +141,29 @@
     card.appendChild(rod);
     if (editId === (c._id || c.id)) card.appendChild(formCase(c._id || c.id));
     return card;
+  }
+  // V 2.58 (Alexandre): detalhe expandido de um case na tabela — mídia (antes/depois) + ações.
+  // O cabeçalho (cliente, unidade, mês, risco, impacto, ergonomista, status) já está na linha.
+  function detalheCase(c) {
+    const st = c.Status || "Pendente"; const id = c._id || c.id;
+    const box = h("div", "case-detalhe");
+    const mid = h("div", "case-midias");
+    mid.appendChild(midiaBox("Antes", c.MidiaAntesChave, c.MidiaAntesTipo));
+    mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo));
+    box.appendChild(mid);
+    if (c.ImpactoDesc) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Descrição do impacto", c.ImpactoDesc)); box.appendChild(info); }
+    if (st === "Aprovado" && c.AprovadoPor) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Aprovado por", c.AprovadoPor + (c.AprovadoEm ? " em " + dataBR(c.AprovadoEm) : ""))); box.appendChild(info); }
+    const rod = h("div", "case-acoes");
+    const bPpt = h("button", "btn-cad-secundario", "⬇ Gerar PPT"); bPpt.type = "button"; bPpt.addEventListener("click", () => gerarPPT(c, bPpt)); rod.appendChild(bPpt);
+    if (podeAprovar() && st !== "Aprovado") { const b = h("button", "btn-cad-primario", "Aprovar"); b.type = "button"; b.addEventListener("click", () => mudarStatus(c, "Aprovado")); rod.appendChild(b); }
+    if (podeAprovar() && st !== "Reprovado") { const b = h("button", "btn-cad-secundario", "Reprovar"); b.type = "button"; b.addEventListener("click", () => mudarStatus(c, "Reprovado")); rod.appendChild(b); }
+    if (ehAdmin() || norm(c.EmailErgonomista) === norm(emailAtual())) {
+      const be = h("button", "btn-acao-linha btn-acao-editar", "Editar"); be.type = "button"; be.addEventListener("click", () => { editId = id; render(); }); rod.appendChild(be);
+      const bx = h("button", "btn-acao-linha", "Excluir"); bx.type = "button"; bx.addEventListener("click", () => excluir(c)); rod.appendChild(bx);
+    }
+    box.appendChild(rod);
+    if (editId === id) box.appendChild(formCase(id));
+    return box;
   }
   function linhaInfo(rot, val) { const d = h("div", "case-linha"); d.appendChild(h("span", "case-rot", rot + ": ")); d.appendChild(h("span", null, val)); return d; }
   function midiaBox(rot, chave, tipo) {
