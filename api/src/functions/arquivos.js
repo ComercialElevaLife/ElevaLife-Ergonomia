@@ -173,7 +173,7 @@ async function tratarUploadEmPedacos(corpo, identidade) {
   if (erroDestino) return erroDestino;
 
   const containerCliente = obterContainerCliente(Colecao);
-  if (Colecao === "planoAcao" || Colecao === "ergonomista") await containerCliente.createIfNotExists();
+  if (Colecao === "planoAcao" || Colecao === "ergonomista" || Colecao === "caseErgo") await containerCliente.createIfNotExists();
 
   // ---- Confirmação final: fecha a lista de blocos e monta o arquivo ----
   if (Commit) {
@@ -266,7 +266,7 @@ async function tratarUpload(request, identidade) {
   const chave = `${EmpresaId}/${Colecao}/${crypto.randomUUID()}-${nomeSeguro}`;
 
   const containerCliente = obterContainerCliente(Colecao);
-  if (Colecao === "planoAcao" || Colecao === "ergonomista") await containerCliente.createIfNotExists(); // containers novos (V 1.2 / V 1.3)
+  if (Colecao === "planoAcao" || Colecao === "ergonomista" || Colecao === "caseErgo") await containerCliente.createIfNotExists(); // containers novos (V 1.2 / V 1.3)
   const blocoCliente = containerCliente.getBlockBlobClient(chave);
   await blocoCliente.uploadData(buffer, { blobHTTPHeaders: { blobContentType: TipoConteudo } });
 

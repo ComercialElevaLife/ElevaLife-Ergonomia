@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.55 — 30/11/2026
+
+**Correção — upload de mídia dos Cases (parte 2: "Erro interno").** Depois de liberar a coleção `caseErgo` para upload (v2.52), o envio passou a dar "Falha no envio: Erro interno" (500). Faltavam duas coisas no backend: (1) o mapeamento do **container de blobs** da coleção `caseErgo` (container `cases-midias`), e (2) a **criação do container sob demanda** no primeiro upload (como já era feito para `planoAcao` e `ergonomista`). Ambos corrigidos — agora o upload de foto/vídeo dos cases grava normalmente. *(`api/src/shared/blob.js`, `api/src/functions/arquivos.js`.)*
+
+Service worker subiu para `sige-v170`.
+
 ## V 2.54 — 30/11/2026
 
 **Correção urgente — AET no modelo Unimed voltou a usar a metodologia ElevaLife completa.** Na confecção da AET, clientes no modelo Unimed estavam presos ao "Checklist OCRA" (print + grau escolhido à mão, sem matriz e sem outras ferramentas). Agora o modelo Unimed usa a **mesma metodologia do padrão**: o ergonomista aplica **qualquer ferramenta** ergonômica e/ou informa **severidade × probabilidade** na matriz do cliente, e a graduação é calculada normalmente. O único extra do modelo Unimed continua sendo o campo livre **"Demanda"** (que sai na tabela do laudo Unimed). O antigo modo "só OCRA" foi aposentado. *(`js/aet.js`.)*

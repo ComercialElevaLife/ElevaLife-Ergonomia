@@ -31,6 +31,9 @@ const CONTAINER_POR_COLECAO = {
   planoAcao: "planoacao-evidencias",
   // V 1.3: imagem da assinatura do ergonomista (cadastro global).
   ergonomista: "ergonomistas-assinaturas",
+  // V 2.54 (Alexandre): mídia antes/depois dos cases (foto ou vídeo). Container criado sob
+  // demanda no primeiro upload (ver arquivos.js).
+  caseErgo: "cases-midias",
 };
 
 let clienteBlob = null;
