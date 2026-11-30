@@ -2,6 +2,27 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.57 — 30/11/2026
+
+**Correção — case reportado pela ergonomista não aparecia para o ADM.** O campo "Cliente" do case é de texto livre (com sugestões). Quando o nome digitado não batia exatamente com um cliente cadastrado, o case era salvo com `EmpresaId = "GLOBAL"` e a listagem o descartava (regra que esconde dados de empresas não cadastradas) — então sumia para todos, inclusive o Administrador. Corrigido em dois pontos:
+
+- **Bloqueio na gravação:** agora não dá para salvar um case sem **cliente cadastrado** — se o nome não corresponder a um cliente da lista, o sistema avisa e não grava (sem mais fallback "GLOBAL"). *(`js/cases.js`.)*
+- **Recuperação dos cases órfãos:** os cases já salvos como "GLOBAL" voltam a aparecer para o **Administrador** (que vê tudo), para ele corrigir o cliente e aprovar. *(`api/src/functions/entidades.js`.)*
+
+Service worker subiu para `sige-v172`.
+
+## V 2.56 — 30/11/2026
+
+**Notificações por papel (Administrador × Ergonomista × Cliente).** As notificações passaram a respeitar o papel do usuário:
+
+- **Cliente (UsuarioCliente):** não vê **nenhuma** notificação (badge zerado e painel com "Você não tem notificações").
+- **Administrador:** vê só o que é dele — a **cobrança do Plano de Ação** (ações atrasadas / perto do vencimento / não iniciadas, da carteira dele) e os **cases aguardando aprovação**. **Não** vê mais as pendências de ajuste técnico.
+- **Ergonomista (Consultor):** vê as **pendências de ajuste** (análises faltando informações/fotos, avaliações sem fator, fatores sem graduação, sem criticidade e sem segmento corporal, importações pendentes).
+
+**Nova notificação — Cases a aprovar.** Quem pode aprovar cases (Administrador ou e-mail na lista de aprovadores) passa a ser notificado dos **cases pendentes de aprovação** (aba Notificações + sininho de entrada + contador), com Cliente, Unidade, Data, Impacto e quem reportou, e botão "Abrir" que leva aos Cases. *(`js/app.js`, `js/cases.js`.)*
+
+Service worker subiu para `sige-v171`.
+
 ## V 2.55 — 30/11/2026
 
 **Correção — upload de mídia dos Cases (parte 2: "Erro interno").** Depois de liberar a coleção `caseErgo` para upload (v2.52), o envio passou a dar "Falha no envio: Erro interno" (500). Faltavam duas coisas no backend: (1) o mapeamento do **container de blobs** da coleção `caseErgo` (container `cases-midias`), e (2) a **criação do container sob demanda** no primeiro upload (como já era feito para `planoAcao` e `ergonomista`). Ambos corrigidos — agora o upload de foto/vídeo dos cases grava normalmente. *(`api/src/shared/blob.js`, `api/src/functions/arquivos.js`.)*

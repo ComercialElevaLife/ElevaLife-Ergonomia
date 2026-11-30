@@ -167,8 +167,11 @@
       bSalvar.disabled = true; msg.style.color = "#1E6B44"; msg.textContent = "Salvando…";
       try {
         const cid = idDoCliente(l.Cliente);
+        // V 2.57 (Alexandre): o case PRECISA de um cliente cadastrado (senão era salvo com
+        // EmpresaId "GLOBAL" e sumia da listagem — inclusive para o ADM). Bloqueia o salvamento.
+        if (!cid) { msg.textContent = "Selecione um cliente CADASTRADO (escolha na lista). O nome digitado não corresponde a nenhum cliente."; msg.style.color = "#C62828"; bSalvar.disabled = false; return; }
         const doc = {
-          EmpresaId: cid || "GLOBAL", Cliente: String(l.Cliente).trim(), Unidade: l.Unidade || "", DataCase: l.DataCase,
+          EmpresaId: cid, Cliente: String(l.Cliente).trim(), Unidade: l.Unidade || "", DataCase: l.DataCase,
           RiscoAntigo: l.RiscoAntigo || "", RiscoAtual: l.RiscoAtual || "", ImpactoTipo: l.ImpactoTipo || "", ImpactoDesc: iDesc.value || l.ImpactoDesc || "",
           MidiaAntesChave: l.MidiaAntesChave || "", MidiaAntesTipo: l.MidiaAntesTipo || "", MidiaDepoisChave: l.MidiaDepoisChave || "", MidiaDepoisTipo: l.MidiaDepoisTipo || "",
           Status: novo ? "Pendente" : (l.Status || "Pendente"), EmailErgonomista: novo ? emailAtual() : (l.EmailErgonomista || emailAtual()),
@@ -293,5 +296,7 @@
   function campo(grid, rot, tipo, val, onIn) { const w = h("label", "case-campo"); w.appendChild(h("span", "aet-rot", rot)); const i = h("input", "kpi-inp kpi-inp-txt"); i.type = tipo || "text"; i.value = val || ""; i.addEventListener("input", () => onIn(i.value)); w.appendChild(i); grid.appendChild(w); return i; }
   function campoSelect(grid, rot, opcoes, val, onCh) { const w = h("label", "case-campo"); w.appendChild(h("span", "aet-rot", rot)); const s = h("select", "kpi-inp"); const o0 = h("option", null, "—"); o0.value = ""; s.appendChild(o0); opcoes.forEach((v) => { const o = h("option", null, v); o.value = v; if (v === val) o.selected = true; s.appendChild(o); }); s.addEventListener("change", () => onCh(s.value)); w.appendChild(s); grid.appendChild(w); return s; }
 
-  BI.Cases = { render, reportadosDoMes };
+  // V 2.56 (Alexandre): cases pendentes de aprovação do usuário atual (para a notificação do ADM/aprovador).
+  function pendentesAprovacao() { if (!podeAprovar()) return []; return casesVisiveis().filter((c) => (c.Status || "Pendente") === "Pendente"); }
+  BI.Cases = { render, reportadosDoMes, podeAprovar, pendentesAprovacao };
 })(window);

@@ -296,6 +296,10 @@ async function idsEmpresasCadastradas() {
 async function semEmpresaExcluida(colecao, docs) {
   if (colecao === "cliente" || COLECOES_GLOBAIS.includes(colecao)) return docs;
   const ids = await idsEmpresasCadastradas();
+  // V 2.57 (Alexandre): cases órfãos (EmpresaId "GLOBAL", salvos quando o nome do cliente não
+  // resolveu para um cliente cadastrado) não podem sumir — o Administrador precisa vê-los para
+  // corrigir/aprovar. Mantém os "GLOBAL" além dos de empresas cadastradas.
+  if (colecao === "caseErgo") return (docs || []).filter((d) => !d.EmpresaId || d.EmpresaId === EMPRESA_GLOBAL || ids.has(d.EmpresaId));
   return (docs || []).filter((d) => !d.EmpresaId || ids.has(d.EmpresaId));
 }
 

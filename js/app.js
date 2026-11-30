@@ -9264,6 +9264,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // análises (AEP/AET) dos clientes visíveis que estão faltando informações ou fotos.
   // ------------------------------------------------------------------
   function ehEquipeNotif() { const i = window.BI.DB && window.BI.DB.estado.identidade; return !!(i && (i.papel === "Administrador" || i.papel === "Consultor")); }
+  // V 2.56 (Alexandre): o ERGONOMISTA (papel Consultor) é quem vê as pendências de AJUSTE (fatores
+  // sem graduação/criticidade/segmento, análises incompletas/fotos, avaliações sem fator, importações
+  // pendentes). O ADMINISTRADOR NÃO vê essas — só vê o que precisa APROVAR (cases) e a cobrança do
+  // Plano de Ação da carteira dele. O cliente (UsuarioCliente) não vê notificação nenhuma.
+  function ehErgonomistaNotif() { const i = window.BI.DB && window.BI.DB.estado.identidade; return !!(i && i.papel === "Consultor"); }
+  function casesAprovarNotif() { try { return (window.BI.Cases && window.BI.Cases.podeAprovar && window.BI.Cases.podeAprovar()) ? (window.BI.Cases.pendentesAprovacao() || []) : []; } catch (e) { return []; } }
   // V 2.50 (Alexandre - solicitação 5): carteira de cobrança do ADM. Se o usuário é Administrador
   // E definiu "Clientes sob gestão", as notificações (sininho/aba) mostram SÓ os clientes da carteira.
   // Carteira vazia, ou outro papel, = todos (o Consultor já recebe os dados filtrados pelo servidor).
@@ -9381,8 +9387,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const badge = document.getElementById("badge-aba-notificacoes");
     if (!badge) return;
     try {
+      if (ehUsuarioCliente()) { badge.hidden = true; return; } // V 2.56: cliente não vê notificações
       const c = contarNotificacoes();
-      const n = c.atrasadas.length + c.perto.length + (ehEquipeNotif() ? analisesIncompletasNotif().length + pendenciasImportacaoNotif().length + avaliacoesSemFatorNotif().length + fatoresSemGraduacaoNotif().length + fatoresSemCriticidadeNotif().length + fatoresSemSegmentoNotif().length : 0);
+      const ergo = ehErgonomistaNotif();
+      const n = c.atrasadas.length + c.perto.length + casesAprovarNotif().length
+        + (ergo ? analisesIncompletasNotif().length + pendenciasImportacaoNotif().length + avaliacoesSemFatorNotif().length + fatoresSemGraduacaoNotif().length + fatoresSemCriticidadeNotif().length + fatoresSemSegmentoNotif().length : 0);
       badge.hidden = n === 0; badge.textContent = n > 99 ? "99+" : String(n);
     } catch (e) { badge.hidden = true; }
   }
@@ -9393,6 +9402,34 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
     const c = contarNotificacoes();
     el.appendChild(h("h2", "notif-titulo", "Notificações"));
+    // V 2.56 (Alexandre): o cliente (UsuarioCliente) NÃO vê notificações.
+    if (ehUsuarioCliente()) { el.appendChild(h("p", "aet-nota", "Você não tem notificações.")); return; }
+    // V 2.56 (Alexandre): cases pendentes de aprovação — para quem pode aprovar (Administrador/aprovador).
+    const casesAprovar = casesAprovarNotif();
+    if (window.BI.Cases && window.BI.Cases.podeAprovar && window.BI.Cases.podeAprovar()) {
+      el.appendChild(h("h3", "notif-sub", `Cases aguardando sua aprovação (${casesAprovar.length})`));
+      if (!casesAprovar.length) {
+        el.appendChild(h("p", "aet-nota", "Nenhum case aguardando aprovação. 👍"));
+      } else {
+        el.appendChild(h("p", "aet-nota", "Estes cases foram reportados e aguardam sua aprovação para entrar no KPI (coluna “Cases reportados”). Clique para abrir os Cases e aprovar."));
+        const wrapK = h("div", "tabela-scroll"); const tbK = h("table", "tabela-dados");
+        const thK = h("thead"); const trK0 = h("tr"); ["Cliente", "Unidade", "Data do case", "Impacto", "Reportado por", ""].forEach((t) => trK0.appendChild(h("th", null, t))); thK.appendChild(trK0); tbK.appendChild(thK);
+        const tbodyK = h("tbody");
+        casesAprovar.slice(0, 300).forEach((x) => {
+          const tr = h("tr");
+          tr.appendChild(h("td", null, x.Cliente || "-"));
+          tr.appendChild(h("td", null, x.Unidade || "-"));
+          tr.appendChild(h("td", null, x.DataCase ? (window.BI.Datas ? window.BI.Datas.isoParaBR(x.DataCase) : x.DataCase) : "-"));
+          tr.appendChild(h("td", null, x.ImpactoTipo || "-"));
+          tr.appendChild(h("td", null, x.EmailErgonomista || "-"));
+          const td = h("td"); const b = h("button", "btn-cad-primario", "Abrir"); b.type = "button";
+          b.addEventListener("click", () => { try { ativarAba("cases"); } catch (e) { /* */ } });
+          td.appendChild(b); tr.appendChild(td);
+          tbodyK.appendChild(tr);
+        });
+        tbK.appendChild(tbodyK); wrapK.appendChild(tbK); el.appendChild(wrapK);
+      }
+    }
     el.appendChild(h("p", "aet-nota", "Resumo do Plano de Ação das empresas que você acompanha. Clique num cartão para abrir o Plano de Ação."));
     const cards = h("div", "notif-cards");
     [["Ações não iniciadas", c.naoIniciadas.length, "#8a6d3b", "nao"], ["Ações atrasadas", c.atrasadas.length, "#b02a37", "atraso"], ["Perto do vencimento (7 dias)", c.perto.length, "#1f6f8b", "perto"]].forEach(([rot, n, cor, key]) => {
@@ -9406,7 +9443,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     cards.style.cssText = "display:flex;gap:12px;flex-wrap:wrap;margin:10px 0 18px";
     el.appendChild(cards);
 
-    if (ehEquipeNotif()) {
+    // V 2.56 (Alexandre): as pendências de AJUSTE são do ergonomista (Consultor). O Administrador
+    // não vê essas — só cobrança (acima) e cases a aprovar.
+    if (ehErgonomistaNotif()) {
       const inc = analisesIncompletasNotif();
       el.appendChild(h("h3", "notif-sub", `Análises faltando informações ou fotos (${inc.length})`));
       if (!inc.length) {
@@ -10112,15 +10151,22 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   function mostrarNotificacoesAoEntrar() {
     if (_notifEntradaMostrada || !ehEquipeNotif()) return;
     if (document.getElementById("sige-notif-entrada")) return;
-    let c, inc = [], semFat = [], semGrad = [], semCrit = [], semSeg = [], pend = [];
+    // V 2.56 (Alexandre): o ADM vê só cobrança + cases a aprovar; as pendências de ajuste (sem-X)
+    // são do ergonomista (Consultor). Cliente não entra aqui (gate ehEquipeNotif acima).
+    const ergo = ehErgonomistaNotif();
+    let c, inc = [], semFat = [], semGrad = [], semCrit = [], semSeg = [], pend = [], casesAp = [];
     try { c = contarNotificacoes(); } catch (e) { c = { atrasadas: [], perto: [], naoIniciadas: [] }; }
-    try { inc = analisesIncompletasNotif(); } catch (e) { /* */ }
-    try { semFat = avaliacoesSemFatorNotif(); } catch (e) { /* */ }
-    try { semGrad = fatoresSemGraduacaoNotif(); } catch (e) { /* */ }
-    try { semCrit = fatoresSemCriticidadeNotif(); } catch (e) { /* */ }
-    try { semSeg = fatoresSemSegmentoNotif(); } catch (e) { /* */ }
-    try { pend = pendenciasImportacaoNotif(); } catch (e) { /* */ }
+    try { casesAp = casesAprovarNotif(); } catch (e) { /* */ }
+    if (ergo) {
+      try { inc = analisesIncompletasNotif(); } catch (e) { /* */ }
+      try { semFat = avaliacoesSemFatorNotif(); } catch (e) { /* */ }
+      try { semGrad = fatoresSemGraduacaoNotif(); } catch (e) { /* */ }
+      try { semCrit = fatoresSemCriticidadeNotif(); } catch (e) { /* */ }
+      try { semSeg = fatoresSemSegmentoNotif(); } catch (e) { /* */ }
+      try { pend = pendenciasImportacaoNotif(); } catch (e) { /* */ }
+    }
     const grupos = [
+      { rot: "Cases aguardando sua aprovação", n: casesAp.length, cor: "#1E6B44" },
       { rot: "Ações atrasadas", n: c.atrasadas.length, cor: "#b02a37" },
       { rot: "Ações perto do vencimento (7 dias)", n: c.perto.length, cor: "#1f6f8b" },
       { rot: "Análises faltando informações ou fotos", n: inc.length, cor: "#8a6d3b" },
