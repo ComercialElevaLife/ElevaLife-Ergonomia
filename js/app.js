@@ -9365,12 +9365,24 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       ergonomista: f.Ergonomista || f["Ergonomista Responsavel"] || f.Autor || "",
     }));
   }
+  // V 2.53 (Alexandre): fatores ATIVOS sem o SEGMENTO CORPORAL acometido — vira notificação para o
+  // ergonomista preencher. Psicossocial fica de fora (não tem segmento corporal).
+  function fatoresSemSegmentoNotif() {
+    const C = window.BI.Calc; if (!C || !C.riscoAtivo) return [];
+    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => C.riscoAtivo(f) && (!C.origemDe || C.origemDe(f) !== "Psicossocial") && !String(f["Segmento Corporal"] || "").trim()).map((f) => ({
+      id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
+      local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
+      fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe ? C.origemDe(f) : "",
+      graduacao: f["Graduacao Risco"] || "",
+      ergonomista: f.Ergonomista || f["Ergonomista Responsavel"] || f.Autor || "",
+    }));
+  }
   function atualizarBadgeAbaNotificacoes() {
     const badge = document.getElementById("badge-aba-notificacoes");
     if (!badge) return;
     try {
       const c = contarNotificacoes();
-      const n = c.atrasadas.length + c.perto.length + (ehEquipeNotif() ? analisesIncompletasNotif().length + pendenciasImportacaoNotif().length + avaliacoesSemFatorNotif().length + fatoresSemGraduacaoNotif().length + fatoresSemCriticidadeNotif().length : 0);
+      const n = c.atrasadas.length + c.perto.length + (ehEquipeNotif() ? analisesIncompletasNotif().length + pendenciasImportacaoNotif().length + avaliacoesSemFatorNotif().length + fatoresSemGraduacaoNotif().length + fatoresSemCriticidadeNotif().length + fatoresSemSegmentoNotif().length : 0);
       badge.hidden = n === 0; badge.textContent = n > 99 ? "99+" : String(n);
     } catch (e) { badge.hidden = true; }
   }
@@ -9548,6 +9560,33 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tbodyC.appendChild(tr);
         });
         tbC.appendChild(tbodyC); wrapC.appendChild(tbC); el.appendChild(wrapC);
+      }
+
+      // V 2.53 (Alexandre): fatores ativos SEM o segmento corporal acometido — o ergonomista precisa preencher.
+      const semSeg = fatoresSemSegmentoNotif();
+      el.appendChild(h("h3", "notif-sub", `Fatores sem segmento corporal — revisar (${semSeg.length})`));
+      if (!semSeg.length) {
+        el.appendChild(h("p", "aet-nota", "Todo fator de risco ativo dos seus clientes tem o segmento corporal acometido preenchido. 👍"));
+      } else {
+        el.appendChild(h("p", "aet-nota", "Estes fatores estão ativos mas sem o segmento corporal acometido. Abra e informe o segmento (ex.: Coluna, Ombro, Punho, Membros Superiores) para completar a análise."));
+        const wrapSe = h("div", "tabela-scroll"); const tbSe = h("table", "tabela-dados");
+        const thSe = h("thead"); const trSe0 = h("tr"); ["Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Graduação", "Ergonomista", ""].forEach((t) => trSe0.appendChild(h("th", null, t))); thSe.appendChild(trSe0); tbSe.appendChild(thSe);
+        const tbodySe = h("tbody");
+        semSeg.slice(0, 300).forEach((x) => {
+          const tr = h("tr");
+          tr.appendChild(h("td", null, x.origem));
+          tr.appendChild(h("td", null, x.cliente));
+          tr.appendChild(h("td", null, x.unidade || "-"));
+          tr.appendChild(h("td", null, x.local || "-"));
+          tr.appendChild(h("td", null, x.fator || "-"));
+          tr.appendChild(h("td", null, x.graduacao ? (window.BI.Rotulos ? window.BI.Rotulos.texto(x.graduacao) : x.graduacao) : "-"));
+          tr.appendChild(h("td", null, x.ergonomista || "-"));
+          const td = h("td"); const b = h("button", "btn-cad-secundario", "Abrir"); b.type = "button";
+          b.addEventListener("click", () => { const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); if (f) { try { abrirDetalheRisco(f); } catch (e) { console.error("abrir fator", e); } } });
+          td.appendChild(b); tr.appendChild(td);
+          tbodySe.appendChild(tr);
+        });
+        tbSe.appendChild(tbodySe); wrapSe.appendChild(tbSe); el.appendChild(wrapSe);
       }
     }
   }
@@ -10073,12 +10112,13 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   function mostrarNotificacoesAoEntrar() {
     if (_notifEntradaMostrada || !ehEquipeNotif()) return;
     if (document.getElementById("sige-notif-entrada")) return;
-    let c, inc = [], semFat = [], semGrad = [], semCrit = [], pend = [];
+    let c, inc = [], semFat = [], semGrad = [], semCrit = [], semSeg = [], pend = [];
     try { c = contarNotificacoes(); } catch (e) { c = { atrasadas: [], perto: [], naoIniciadas: [] }; }
     try { inc = analisesIncompletasNotif(); } catch (e) { /* */ }
     try { semFat = avaliacoesSemFatorNotif(); } catch (e) { /* */ }
     try { semGrad = fatoresSemGraduacaoNotif(); } catch (e) { /* */ }
     try { semCrit = fatoresSemCriticidadeNotif(); } catch (e) { /* */ }
+    try { semSeg = fatoresSemSegmentoNotif(); } catch (e) { /* */ }
     try { pend = pendenciasImportacaoNotif(); } catch (e) { /* */ }
     const grupos = [
       { rot: "Ações atrasadas", n: c.atrasadas.length, cor: "#b02a37" },
@@ -10087,6 +10127,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       { rot: "Avaliações sem fator de risco", n: semFat.length, cor: "#8a6d3b" },
       { rot: "Fatores sem graduação", n: semGrad.length, cor: "#8a6d3b" },
       { rot: "Fatores sem criticidade (severidade)", n: semCrit.length, cor: "#8a6d3b" },
+      { rot: "Fatores sem segmento corporal", n: semSeg.length, cor: "#8a6d3b" },
       { rot: "Importações com pendência", n: pend.length, cor: "#8a6d3b" },
     ].filter((g) => g.n > 0);
     const total = grupos.reduce((s, g) => s + g.n, 0);

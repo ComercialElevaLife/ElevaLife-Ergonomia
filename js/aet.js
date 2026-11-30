@@ -393,9 +393,11 @@
 
     function cartaoFator(at, fa, fi, mz) {
       const C = Calc(); const card = h("div", "aet-fator");
-      // V 1.85 (Alexandre): modelo Unimed (cliente sem matriz, só OCRA). O flag fica no
-      // fator para a avaliação/salvamento (avaliarFator) seguirem o modo correto.
-      const uni = C.ehModeloUnimed(BI.dados.cliente || [], st.Cliente); fa.modoUnimed = uni;
+      // V 2.53 (Alexandre): o modelo Unimed passou a usar a METODOLOGIA ELEVALIFE (matriz:
+      // severidade × probabilidade + qualquer ferramenta), igual ao padrão. O "uni" agora só
+      // habilita o campo livre "Demanda" (que sai na tabela do laudo Unimed). O antigo modo
+      // "só OCRA" (modoUnimed) foi aposentado.
+      const uni = C.ehModeloUnimed(BI.dados.cliente || [], st.Cliente); fa.modoUnimed = false;
       const cab = h("div", "aet-fator-cab"); const tit = h("strong", null, `Fator ${fi + 1}`); cab.appendChild(tit);
       const pill = h("span", "plano-pilula aet-grau"); cab.appendChild(pill);
       if (editar) { const x = h("button", "btn-excluir", "Excluir fator"); x.type = "button"; x.addEventListener("click", () => { if (!window.confirm("Excluir este fator de risco (e as ações dele ainda não trabalhadas)?")) return; at.fatores.splice(fi, 1); editores.delete(fa.uid); marcar(); desenhar(); }); cab.appendChild(x); }
@@ -444,20 +446,11 @@
         if (!editar && wSeg.setDisabled) wSeg.setDisabled(true);
         const lab = h("div", "aet-campo aet-campo--largo"); lab.appendChild(h("span", "aet-rot", "Segmento(s) acometido(s) * — escolha um ou mais")); lab.appendChild(wSeg);
         g.appendChild(lab); }
-      // V 1.85 (Alexandre): modelo Unimed — campo livre "Demanda", print do OCRA e grau de
-      // risco escolhido pelo ergonomista (sem ferramentas calculadas, sem severidade×probabilidade).
-      if (uni) {
-        g.appendChild(campoTexto(fa, "demanda", "Demanda (ex.: Biomecânica / Coluna lombar e membros inferiores)", { largo: true }));
-        if (!Array.isArray(fa.printsOcra)) fa.printsOcra = [];
-        const blocoU = h("div", "aet-ferramentas");
-        blocoU.appendChild(h("div", "aet-subtitulo", "Metodologia de estudo: Checklist OCRA"));
-        blocoU.appendChild(h("p", "aet-nota", "Anexe o print do resultado final do OCRA (vale como o risco da atividade) e escolha o grau de risco abaixo. Não é necessário cruzar probabilidade × severidade."));
-        blocoU.appendChild(blocoFotos(fa.printsOcra, Infinity, "Print do resultado OCRA"));
-        card.appendChild(blocoU);
-        const gradeU = grade(card);
-        gradeU.appendChild(campoSelect(fa, "riscoManual", "Grau de risco (OCRA) *", (C.NIVEIS_OCRA_UNIMED || []).map((x) => [x, x]), pintar));
-        gradeU.appendChild(campoTexto(fa, "pontuacaoOcra", "Pontuação / índice OCRA (opcional)", {}));
-      } else {
+      // V 2.53 (Alexandre): no modelo Unimed, mantém só o campo livre "Demanda" (sai na tabela do
+      // laudo). A avaliação segue a metodologia normal da ElevaLife — ferramentas + severidade ×
+      // probabilidade — igual ao padrão (o ergonomista pode aplicar QUALQUER ferramenta).
+      if (uni) g.appendChild(campoTexto(fa, "demanda", "Demanda (ex.: Biomecânica / Coluna lombar e membros inferiores)", { largo: true }));
+      {
       // ferramentas
       const blocoF = h("div", "aet-ferramentas"); blocoF.appendChild(h("div", "aet-subtitulo", "Ferramentas ergonômicas (metodologia de estudo)"));
       const listaF = h("div", "aet-ferr-lista"); blocoF.appendChild(listaF);
@@ -608,7 +601,7 @@
       for (const at of st.Atividades) {
         if (!String(at.nome || "").trim()) return "Há atividade sem nome.";
         for (const fa of at.fatores) {
-          fa.modoUnimed = uni;
+          fa.modoUnimed = false;
           const nome = fa.fator === "__outro" ? fa.outro : fa.fator;
           if (!nome) return `Atividade “${at.nome}”: escolha o fator de risco.`;
           if (!fa.consequencia) return `Atividade “${at.nome}”, fator “${nome}”: informe as consequências.`;
@@ -659,7 +652,7 @@
         const uniSalvar = Calc().ehModeloUnimed(BI.dados.cliente || [], st.Cliente);
         for (const at of st.Atividades) {
           for (const fa of at.fatores) {
-            fa.modoUnimed = uniSalvar;
+            fa.modoUnimed = false;
             const r = avaliarFator(fa, mz);
             const nome = fa.fator === "__outro" ? fa.outro : fa.fator; const sig = assinaturaFator(fa);
             // V 1.84 (Alexandre): um fator pode acometer vários segmentos. Gera um
@@ -672,8 +665,8 @@
               const base = { Cliente: st.Cliente, EmpresaId: doc.EmpresaId, Unidade: st.Unidade, Setor: st.Setor, "Posto Trabalho": st["Posto Trabalho"], Cargo: st.Cargo, Cargos: st.Cargos, Atividade: at.nome, Origem: "AET", "AET Id": id, "AET Fator": fa.uid,
                 "Atualizar Informacoes": fa.semGraduacaoImportada && !r.graduacao ? "Sim" : null,
                 Grupo: fa.grupo || ((Calc().GRUPOS_FATOR_RISCO || []).find((g0) => (Calc().fatoresDoGrupo(g0) || []).includes(fa.fator))) || "Outros", Fator: nome, "Existe Fator Risco": "Sim", Consequencia: fa.consequencia, "Circunstancia Geradora": fa.fonte || at.nome, "Segmento Corporal": segs[si],
-                Demanda: fa.modoUnimed ? (fa.demanda || null) : null,
-                "Metodologia AET": fa.modoUnimed ? "Checklist OCRA" : ((fa.ferramentas || []).map((it) => (F().porId(it.id) || {}).sigla).filter(Boolean).join(", ") || "Matriz de risco"), Matriz: fa.modoUnimed ? null : mz, "Dt Identificacao": st["Data Analise"], "Assinatura AET": sig };
+                Demanda: fa.demanda || null,
+                "Metodologia AET": ((fa.ferramentas || []).map((it) => (F().porId(it.id) || {}).sigla).filter(Boolean).join(", ") || "Matriz de risco"), Matriz: mz, "Dt Identificacao": st["Data Analise"], "Assinatura AET": sig };
               let dados;
               if (ex) {
                 dados = {}; Object.keys(ex).forEach((k) => { if (k[0] !== "_" && k !== "id") dados[k] = ex[k]; }); Object.assign(dados, base);

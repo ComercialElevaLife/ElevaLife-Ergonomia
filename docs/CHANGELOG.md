@@ -2,6 +2,20 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.54 — 30/11/2026
+
+**Correção urgente — AET no modelo Unimed voltou a usar a metodologia ElevaLife completa.** Na confecção da AET, clientes no modelo Unimed estavam presos ao "Checklist OCRA" (print + grau escolhido à mão, sem matriz e sem outras ferramentas). Agora o modelo Unimed usa a **mesma metodologia do padrão**: o ergonomista aplica **qualquer ferramenta** ergonômica e/ou informa **severidade × probabilidade** na matriz do cliente, e a graduação é calculada normalmente. O único extra do modelo Unimed continua sendo o campo livre **"Demanda"** (que sai na tabela do laudo Unimed). O antigo modo "só OCRA" foi aposentado. *(`js/aet.js`.)*
+
+Service worker subiu para `sige-v169`.
+
+## V 2.53 — 30/11/2026
+
+**Gestão de Riscos — tabela do Inventário usa a tela toda.** A tabela do Inventário de Riscos ficava presa numa caixa de 360px, deixando muito espaço vazio embaixo. Agora ela cresce conforme a altura da janela (com mínimo de 360px), aproveitando a tela. *(`css/style.css`.)*
+
+**Notificação — fatores sem segmento corporal.** Os fatores de risco ativos que estão **sem o segmento corporal acometido** viram notificação para o ergonomista (aba Notificações + sininho de pendências + contador). Psicossocial fica de fora (não tem segmento). Cada item tem botão "Abrir" que leva direto ao detalhe do fator para preencher o segmento. *(`js/app.js`.)*
+
+Service worker subiu para `sige-v168`.
+
 ## V 2.52 — 30/11/2026
 
 **Laudo de AET — modelo Unimed/SOU reformulado (igual ao modelo mais recente do cliente).** O modelo de laudo "Unimed" passou a sair com a formatação do modelo mais novo enviado pelo cliente (FedEx/SOU), **mantendo a metodologia ElevaLife** (ferramenta + severidade + probabilidade + graduação na matriz) — só muda o visual/edição do documento. Principais mudanças (só no modo Unimed; o modelo Padrão ElevaLife continua igual):

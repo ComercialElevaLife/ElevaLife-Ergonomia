@@ -2379,7 +2379,9 @@ body.aet-aberta { overflow: hidden; }
 /* V 1.35: inventario na Gestao de Riscos */
 .inventario-controles { margin: 6px 0 8px; }
 .inventario-controles input { width: 100%; max-width: 360px; padding: 7px 10px; border: 1px solid var(--linha, #e5d8d8); border-radius: 8px; font: inherit; font-size: 13px; background: var(--card, #fff); color: inherit; }
-.inventario-scroll { max-height: 360px; overflow: auto; }
+/* V 2.53 (Alexandre): a tabela do Inventário usa a altura disponível da tela (antes ficava
+   presa em 360px, deixando muito espaço vazio embaixo). */
+.inventario-scroll { max-height: calc(100vh - 230px); min-height: 360px; overflow: auto; }
 table.tabela-dados#tabela-inventario { white-space: normal; }
 #tabela-inventario td { vertical-align: top; }
 #tabela-inventario tr.linha-clicavel { cursor: pointer; }
