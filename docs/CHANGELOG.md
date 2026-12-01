@@ -2,6 +2,22 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.72 — 01/12/2026
+
+**1:1 e Feedback (novo módulo).** Três telas + notificação + e-mail:
+
+- **Coordenação › “1:1 e Feedback”** (coordenadores = Administrador): defina em **Vínculos** quem coordena quem (os ergonomistas e também Dani/Felipe, que podem ser vinculados a você). Para cada liderado, marque mês a mês se o **1:1** e o **Feedback** foram realizados — **dois campos separados**, que salvam na hora, com a tira do ano para ver o histórico. Filtro por coordenador (abre no seu login).
+- **Ergonomista › “1:1 e Feedback”**: o usuário vê o próprio histórico mês a mês (só leitura) e quem é o coordenador dele. Cada um só vê o seu (filtro no servidor por e-mail).
+- **Coordenação › “Dashboard 1:1 e Feedback”**: previstos x realizados por mês (gráfico), por coordenador e por liderado.
+- **Notificação + e-mail de pendência**: a partir do **dia 15**, o coordenador vê nas Notificações os liderados ainda sem 1:1/Feedback no mês, e recebe um **e-mail** (job `/api/jobs/lembretes-1a1-feedback`, dispara no dia 15).
+- **Contabilização a partir de janeiro/2027** — meses anteriores não contam (dashboard, notificações e e-mail). As telas já abrem em 2027.
+
+Coleções GLOBAIS novas: `umUmFeedback` (1 doc por liderado/ano) e `umUmConfig` (vínculos). Só o Administrador grava; o liderado lê só o dele. *(`js/umum.js`, `js/coordenacao.js`, `js/agenda-ergo.js`, `js/app.js`, `api/src/functions/entidades.js`, `api/src/functions/lembretesPlanoAcao.js`, `js/db.js`, `css/style.css`, `index.html`.)*
+
+> Para o e-mail do dia 15 funcionar, é preciso agendar a chamada de `POST /api/jobs/lembretes-1a1-feedback` (cabeçalho `x-job-key`) — pode reaproveitar o mesmo agendamento (GitHub Actions) do lembrete do Plano de Ação; o job se auto-limita ao dia 15 e a 2027+.
+
+Service worker subiu para `sige-v187`.
+
 ## V 2.71 — 01/12/2026
 
 **Cases — vínculo com a ação concluída que o case representa.** No formulário de case (antes/depois), além do posto de trabalho, o ergonomista agora escolhe no campo **“Ação concluída vinculada”** qual ação do Plano de Ação aquele case representa. A lista mostra **apenas as ações concluídas** do cliente/unidade do case (nº da ação, setor/posto, descrição e data de conclusão) e se atualiza ao trocar o cliente ou a unidade. O vínculo é salvo no case e aparece no detalhe. *(`js/cases.js`.)*

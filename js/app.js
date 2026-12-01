@@ -9272,6 +9272,18 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // Plano de Ação da carteira dele. O cliente (UsuarioCliente) não vê notificação nenhuma.
   function ehErgonomistaNotif() { const i = window.BI.DB && window.BI.DB.estado.identidade; return !!(i && i.papel === "Consultor"); }
   function casesAprovarNotif() { try { return (window.BI.Cases && window.BI.Cases.podeAprovar && window.BI.Cases.podeAprovar()) ? (window.BI.Cases.pendentesAprovacao() || []) : []; } catch (e) { return []; } }
+  // V 2.72 (Alexandre): 1:1 e Feedback pendentes do MÊS — só para o coordenador (Administrador),
+  // e só a partir do dia 15 (lembrete). Lista os liderados dele sem 1:1 e/ou feedback marcados.
+  function umUmPendentesNotif() {
+    try {
+      const i = window.BI.DB && window.BI.DB.estado.identidade;
+      if (!i || i.papel !== "Administrador") return [];
+      if (new Date().getDate() < 15) return [];
+      if (!(window.BI.UmUm && window.BI.UmUm.pendenciasDoCoordenador)) return [];
+      const hoje = new Date();
+      return window.BI.UmUm.pendenciasDoCoordenador(String(i.email || "").toLowerCase(), hoje.getFullYear(), hoje.getMonth());
+    } catch (e) { return []; }
+  }
   // V 2.62 (Alexandre): para um fator de risco, devolve o Nº da avaliação (AEP-NNN / AET-NNN) com a
   // inconsistência e como ABRIR para editar o que falta: AET → editor da AET; AEP → checklist do
   // Inventário daquele posto; sem avaliação casada → detalhe do fator.
@@ -9419,7 +9431,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       if (ehUsuarioCliente()) { badge.hidden = true; return; } // V 2.56: cliente não vê notificações
       const c = contarNotificacoes();
       const ergo = ehErgonomistaNotif();
-      const n = c.atrasadas.length + c.perto.length + casesAprovarNotif().length
+      const n = c.atrasadas.length + c.perto.length + casesAprovarNotif().length + umUmPendentesNotif().length
         + (ergo ? analisesIncompletasNotif().length + pendenciasImportacaoNotif().length + avaliacoesSemFatorNotif().length + fatoresSemGraduacaoNotif().length + fatoresSemCriticidadeNotif().length + fatoresSemSegmentoNotif().length : 0);
       badge.hidden = n === 0; badge.textContent = n > 99 ? "99+" : String(n);
     } catch (e) { badge.hidden = true; }
@@ -9457,6 +9469,29 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tbodyK.appendChild(tr);
         });
         tbK.appendChild(tbodyK); wrapK.appendChild(tbK); el.appendChild(wrapK);
+      }
+    }
+    // V 2.72 (Alexandre): 1:1 e Feedback pendentes do mês (a partir do dia 15) — coordenador (Administrador).
+    { const ident = window.BI.DB && window.BI.DB.estado.identidade;
+      if (ident && ident.papel === "Administrador" && new Date().getDate() >= 15) {
+        const umPend = umUmPendentesNotif();
+        el.appendChild(h("h3", "notif-sub", `1:1 e Feedback pendentes este mês (${umPend.length})`));
+        if (!umPend.length) { el.appendChild(h("p", "aet-nota", "Todos os seus liderados já têm o 1:1 e o Feedback marcados neste mês. 👍")); }
+        else {
+          el.appendChild(h("p", "aet-nota", "Estes liderados ainda estão sem o 1:1 e/ou o Feedback marcados neste mês. Clique em Abrir para registrar."));
+          const wrapU = h("div", "tabela-scroll"); const tbU = h("table", "tabela-dados");
+          const thU = h("thead"); const trU0 = h("tr"); ["Liderado", "Pendente", ""].forEach((t) => trU0.appendChild(h("th", null, t))); thU.appendChild(trU0); tbU.appendChild(thU);
+          const tbodyU = h("tbody");
+          umPend.forEach((x) => {
+            const tr = h("tr");
+            tr.appendChild(h("td", null, x.nome));
+            tr.appendChild(h("td", null, [x.falta1a1 ? "1:1" : "", x.faltaFb ? "Feedback" : ""].filter(Boolean).join(" e ")));
+            const td = h("td"); const b = h("button", "btn-cad-primario", "Abrir"); b.type = "button";
+            b.addEventListener("click", () => { try { const hj = new Date(); window.BI.UmUm && window.BI.UmUm.abrirPreenchimento(String(ident.email || "").toLowerCase(), hj.getFullYear(), hj.getMonth()); ativarAba("coordenacao"); } catch (e) { console.error(e); } });
+            td.appendChild(b); tr.appendChild(td); tbodyU.appendChild(tr);
+          });
+          tbU.appendChild(tbodyU); wrapU.appendChild(tbU); el.appendChild(wrapU);
+        }
       }
     }
     el.appendChild(h("p", "aet-nota", "Resumo do Plano de Ação das empresas que você acompanha. Clique num cartão para abrir o Plano de Ação."));

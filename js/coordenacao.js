@@ -112,6 +112,9 @@
     { chave: "dashboardkpi", rotulo: "Dashboard KPI Recorrentes", montar: renderKpiDashboard, papeis: ["Administrador"] },
     { chave: "preenchimentokpi", rotulo: "Preenchimento KPI recorrentes", montar: renderKpiPreench, papeis: ["Administrador"] },
     { chave: "inconsistencias", rotulo: "Inconsistências Sólides", montar: renderKpiInc, papeis: ["Administrador"] },
+    // V 2.72 (Alexandre): 1:1 e Feedback — preenchimento (por coordenador) e dashboard.
+    { chave: "umum", rotulo: "1:1 e Feedback", montar: (area) => { if (BI.UmUm) BI.UmUm.renderCoordenacao(area); }, papeis: ["Administrador"] },
+    { chave: "umumdash", rotulo: "Dashboard 1:1 e Feedback", montar: (area) => { if (BI.UmUm) BI.UmUm.renderDashboard(area); }, papeis: ["Administrador"] },
     // V 2.18 (Alexandre): gerar apresentação (PPT) dos KPIs do mês.
     { chave: "apresentacao", rotulo: "Gerar apresentação", montar: (area) => { if (BI.Apresentacao) BI.Apresentacao.render(area); }, papeis: ["Administrador"] },
   ];

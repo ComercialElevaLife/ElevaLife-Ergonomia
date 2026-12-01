@@ -108,17 +108,21 @@ const COLECOES = [
   // V 2.17: cases. "caseErgo" = 1 doc por case (amarrado ao cliente/EmpresaId); "caseConfig" =
   // doc "aprovadores" (GLOBAL) com a lista de quem pode aprovar.
   "caseErgo", "caseConfig",
+  // V 2.72: 1:1 e Feedback. "umUmFeedback" = 1 doc por liderado/ano (meses com 1:1 e feedback
+  // realizados). GLOBAL; só o Administrador (coordenador) grava; o liderado (Consultor) lê só o
+  // dele. "umUmConfig" = doc "vinculos" (GLOBAL) com o mapa liderado→coordenador.
+  "umUmFeedback", "umUmConfig",
 ];
 
 // Colecoes sem dono (nenhuma amarrada a uma empresa-cliente especifica) -
 // todo usuario autenticado com papel liberado ve e edita, independente de
 // quais empresas estao vinculadas a ele. Gravadas sempre com
 // EmpresaId=EMPRESA_GLOBAL (constante fixa, nunca uma empresa real).
-const COLECOES_GLOBAIS = ["certificadoCalibracao", "modeloLaudo", "configuracao", "ergonomista", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaErgo", "agendaConfig", "contratoCoord", "budgetMensal", "contratoConfig", "cronograma", "caseConfig"];
+const COLECOES_GLOBAIS = ["certificadoCalibracao", "modeloLaudo", "configuracao", "ergonomista", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaErgo", "agendaConfig", "contratoCoord", "budgetMensal", "contratoConfig", "cronograma", "caseConfig", "umUmFeedback", "umUmConfig"];
 // Colecoes em que so o Administrador grava/exclui (todos podem ler).
 // V 2.01: agendaConfig (horas de cada ergonomista) so o coordenador monta;
 // agendaErgo NAO entra aqui - cada ergonomista grava a propria agenda.
-const COLECOES_SO_ADMIN_GRAVA = ["configuracao", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaConfig"];
+const COLECOES_SO_ADMIN_GRAVA = ["configuracao", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaConfig", "umUmFeedback", "umUmConfig"];
 // V 1.99: colecoes que SO o Administrador pode ler (KPIs operacionais - restrito ao coordenador).
 const COLECOES_SO_ADMIN_LE = ["kpiOperacional", "kpiInconsistencia"];
 // V 2.05: colecoes restritas a uma LISTA DE USUARIOS (allowlist em configuracao/contratosAcesso).
@@ -339,6 +343,14 @@ async function listarComFiltro(container, colecao, identidade) {
     const meu = String(identidade.email || "").toLowerCase();
     return (resources || []).filter((d) => String(d.EmailErgonomista || "").toLowerCase() === meu);
   }
+  // V 2.72: 1:1 e Feedback — o Administrador (coordenador) vê todos; o liderado (Consultor) vê
+  // APENAS o registro com o e-mail dele.
+  if (colecao === "umUmFeedback") {
+    const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
+    if (identidade.papel === "Administrador") return resources;
+    const meu = String(identidade.email || "").toLowerCase();
+    return (resources || []).filter((d) => String(d.Liderado || "").toLowerCase() === meu);
+  }
   // V 1.99: KPIs operacionais / inconsistências - SÓ o Administrador (coordenador) lê.
   if (COLECOES_SO_ADMIN_LE.includes(colecao)) {
     if (identidade.papel !== "Administrador") return [];
@@ -488,7 +500,7 @@ async function tratar(request, context) {
     };
   }
 
-  const container = ["configuracao", "ergonomista", "colaborador", "tempoTrabalho", "acaoAbsenteismo", "psicoLaudo", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaErgo", "agendaConfig", "contratoCoord", "budgetMensal", "contratoConfig", "cronograma", "caseErgo", "caseConfig"].includes(colecao) ? await garantirContainer(colecao) : obterContainer(colecao);
+  const container = ["configuracao", "ergonomista", "colaborador", "tempoTrabalho", "acaoAbsenteismo", "psicoLaudo", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaErgo", "agendaConfig", "contratoCoord", "budgetMensal", "contratoConfig", "cronograma", "caseErgo", "caseConfig", "umUmFeedback", "umUmConfig"].includes(colecao) ? await garantirContainer(colecao) : obterContainer(colecao);
   const id = request.params.id;
 
   // V 2.05: Contratos & Budget — acesso SÓ para quem está na allowlist (independe do papel).
@@ -521,9 +533,13 @@ async function tratar(request, context) {
           const visivelAgenda = colecao === "agendaErgo" && item
             ? (identidade.papel === "Administrador" || String(item.EmailErgonomista || "").toLowerCase() === String(identidade.email || "").toLowerCase())
             : null;
+          // V 2.72: 1:1 e Feedback por id — Administrador vê qualquer um; os demais só o próprio.
+          const visivelUmUm = colecao === "umUmFeedback" && item
+            ? (identidade.papel === "Administrador" || String(item.Liderado || "").toLowerCase() === String(identidade.email || "").toLowerCase())
+            : null;
           // V 1.99: KPIs - só o Administrador lê por id.
           const visivelKpi = COLECOES_SO_ADMIN_LE.includes(colecao) && item ? (identidade.papel === "Administrador") : null;
-          const visivel = item && (visivelKpi !== null ? visivelKpi : (visivelAgenda !== null ? visivelAgenda : (visivelAvalErg !== null ? visivelAvalErg : (COLECOES_GLOBAIS.includes(colecao) || podeVerDocumento(identidade, colecao, item)))));
+          const visivel = item && (visivelUmUm !== null ? visivelUmUm : (visivelKpi !== null ? visivelKpi : (visivelAgenda !== null ? visivelAgenda : (visivelAvalErg !== null ? visivelAvalErg : (COLECOES_GLOBAIS.includes(colecao) || podeVerDocumento(identidade, colecao, item))))));
           if (!visivel) {
             return { status: 404, jsonBody: { erro: "Não encontrado." } };
           }

@@ -2579,6 +2579,35 @@ table.kpi-grade-fixa tr.kpi-total td:first-child { background: var(--fundo-suave
   .kpi-fill-grid .kpi-inp { width: 72px; }
   .kpi-fill-grid .kpi-inp-txt, .kpi-fill-grid .kpi-inp-obs { width: 100%; }
 }
+/* V 2.72: 1:1 e Feedback */
+.umum-vinc { margin: 8px 0 12px; border: 1px solid var(--linha, #e5d8d8); border-radius: 10px; padding: 6px 12px; background: var(--fundo-suave, #f7f1ee); }
+.umum-vinc summary { cursor: pointer; font-weight: 700; color: var(--vinho-escuro, #5a2a33); padding: 6px 0; }
+.umum-vinc-corpo { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
+.umum-vinc-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.umum-vinc-nome { min-width: 220px; font-size: 13.5px; }
+.umum-vinc select, .umum-card select { padding: 5px 8px; border: 1px solid var(--linha, #e0d2d2); border-radius: 8px; font: inherit; }
+.umum-lista { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.umum-card { border: 1px solid var(--linha, #e5d8d8); border-radius: 14px; padding: 12px 14px; background: var(--card, #fff); }
+.umum-card-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.umum-card-nome { font-weight: 800; font-size: 15px; color: var(--vinho-escuro, #5a2a33); }
+.umum-card-sub { font-size: 12.5px; color: var(--texto-suave, #7a6a6c); }
+.umum-check-linha { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 8px 0; }
+.umum-check { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; }
+.umum-check input { width: 18px; height: 18px; }
+.umum-mes-rot { margin-left: auto; font-size: 12px; color: var(--texto-suave, #7a6a6c); font-weight: 600; }
+.umum-tira { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin-top: 4px; }
+.umum-mes { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid var(--linha, #ece0e0); border-radius: 8px; padding: 5px 2px; background: var(--card, #fff); cursor: pointer; }
+.umum-mes.sel { border-color: var(--vinho, #6b2f37); box-shadow: 0 0 0 1px var(--vinho, #6b2f37) inset; }
+.umum-mes-nome { font-size: 10.5px; color: var(--texto-suave, #7a6a6c); }
+.umum-dots { display: inline-flex; gap: 3px; }
+.umum-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.umum-dot.ok { background: #2E7D5B; }
+.umum-dot.no { background: #e0d2d2; }
+.umum-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.umum-badge.ok { background: #E8F5E9; color: #1E6B44; }
+.umum-badge.no { background: #FDECEA; color: #C62828; }
+.umum-aviso { background: #FFF8E1; border: 1px solid #ffe0a3; color: #8a6d3b; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin: 6px 0 10px; }
+@media (max-width: 640px) { .umum-tira { grid-template-columns: repeat(6, 1fr); } .umum-vinc-nome { min-width: 140px; } }
 .coord-kpi { background: var(--card, #fff); border: 1px solid var(--linha, #e5d8d8); border-radius: 12px; padding: 14px 16px; }
 .coord-kpi .coord-kpi-valor { font-size: 24px; font-weight: 800; color: var(--vinho-escuro, #5a2a33); }
 .coord-kpi .coord-kpi-rot { font-size: 12.5px; color: var(--texto-suave, #7a6a6c); margin-top: 2px; }

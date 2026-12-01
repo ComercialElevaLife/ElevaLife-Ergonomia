@@ -79,6 +79,8 @@
     "cronograma",
     // V 2.17: cases (reporte antes/depois) — caseErgo por cliente; caseConfig = aprovadores (GLOBAL).
     "caseErgo", "caseConfig",
+    // V 2.72: 1:1 e Feedback — umUmFeedback (1 doc por liderado/ano) + umUmConfig (vínculos).
+    "umUmFeedback", "umUmConfig",
     // V 2.05: Contratos & Budget (aba própria, restrita a uma lista de usuários).
     // GLOBAIS. contratoCoord = clientes/contratos; budgetMensal = análise mensal;
     // contratoConfig = doc "acesso" com a allowlist. O backend só devolve/aceita

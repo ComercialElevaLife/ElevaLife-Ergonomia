@@ -20,7 +20,7 @@
 
 "use strict";
 
-const VERSAO = "sige-v186";
+const VERSAO = "sige-v187";
 const CACHE_SITE = `${VERSAO}-site`;
 const CACHE_EXTERNO = `${VERSAO}-externo`;
 
@@ -59,6 +59,7 @@ const ARQUIVOS_BASE = [
   "/js/aval-ergonomista.js",
   "/js/kpi-dados-2026.js",
   "/js/kpi-operacional.js",
+  "/js/umum.js",
   "/js/coordenacao.js",
   "/js/agenda-ergo.js",
   "/js/contratos-dados.js",

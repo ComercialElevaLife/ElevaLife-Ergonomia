@@ -199,6 +199,7 @@
   const SUBABAS = [
     { chave: "minhaaval", rotulo: "Minha avaliação", montar: renderMinhaAval, papeis: ["Administrador", "Consultor"] },
     { chave: "minhaagenda", rotulo: "Minha agenda", montar: renderMinhaAgenda, papeis: ["Administrador", "Consultor"] },
+    { chave: "meu1a1", rotulo: "1:1 e Feedback", montar: (area) => { if (BI.UmUm) BI.UmUm.renderMeu(area); }, papeis: ["Administrador", "Consultor"] },
     { chave: "montaragendas", rotulo: "Montar agendas", montar: renderMontarAgendas, papeis: ["Administrador"] },
     { chave: "painel", rotulo: "Painel da agenda", montar: renderPainel, papeis: ["Administrador"] },
     // V 2.16 (Alexandre): Cronogramas (avaliações/validação/blitz) — módulo próprio (js/cronogramas.js).

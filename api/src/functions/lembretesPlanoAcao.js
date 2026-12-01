@@ -502,7 +502,8 @@ async function executarSimulacao(dias, context) {
 
 // POST /api/jobs/lembretes-plano-acao (despachado por entidades.js).
 async function tratar(request, context) {
-  if (request.params.id !== "lembretes-plano-acao") {
+  const job = request.params.id;
+  if (job !== "lembretes-plano-acao" && job !== "lembretes-1a1-feedback") {
     return { status: 404, jsonBody: { erro: "Job desconhecido." } };
   }
   if (request.method !== "POST") {
@@ -514,6 +515,12 @@ async function tratar(request, context) {
   }
   if (!chaveConfere(request.headers.get("x-job-key"), esperada)) {
     return { status: 401, jsonBody: { erro: "Chave do job inválida." } };
+  }
+  // V 2.72 (Alexandre): lembrete de 1:1 e Feedback — dispara no dia 15 (ou ?force=1), e só
+  // contabiliza a partir de jan/2027. Avisa cada coordenador dos liderados ainda sem registro no mês.
+  if (job === "lembretes-1a1-feedback") {
+    try { return { status: 200, jsonBody: await executar1a1Feedback(request, context) }; }
+    catch (erro) { context.error("Falha no job de 1:1 e Feedback", erro); return { status: 500, jsonBody: { erro: "Falha ao executar lembrete de 1:1 e Feedback." } }; }
   }
   if (request.query && request.query.get("simular") === "1") {
     const dias = Math.min(Math.max(parseInt(request.query.get("dias"), 10) || 90, 0), 365);
@@ -544,5 +551,44 @@ async function tratar(request, context) {
   }
 }
 
+// V 2.72 (Alexandre): lembrete mensal de 1:1 e Feedback. Lê os vínculos (umUmConfig) e as
+// marcações do mês (umUmFeedback) e envia um e-mail para cada coordenador listando os liderados
+// que ainda estão sem o 1:1 e/ou o Feedback. Só a partir de jan/2027. Dispara no dia 15 (UTC),
+// salvo ?force=1. ?ano= e ?mes= (0-11) permitem testar outro mês.
+const ANO_INICIO_1A1 = 2027;
+function esc1a1(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+async function lerTudo1a1(container) { try { const { resources } = await container.items.query("SELECT * FROM c").fetchAll(); return resources || []; } catch (e) { return []; } }
+async function executar1a1Feedback(request, context) {
+  const q = request.query;
+  const forcar = q && q.get("force") === "1";
+  const agora = new Date();
+  const dia = agora.getUTCDate();
+  const ANO = q && q.get("ano") ? Number(q.get("ano")) : agora.getUTCFullYear();
+  const MES = (q && q.get("mes") != null && q.get("mes") !== "") ? Number(q.get("mes")) : agora.getUTCMonth();
+  if (ANO < ANO_INICIO_1A1) return { job: "lembretes-1a1-feedback", ignorado: true, motivo: `contabiliza a partir de jan/${ANO_INICIO_1A1}`, ano: ANO };
+  if (dia !== 15 && !forcar) return { job: "lembretes-1a1-feedback", ignorado: true, motivo: "só dispara no dia 15 (use ?force=1 para testar)", dia };
+
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const cfgC = obterContainer("umUmConfig"); const fbC = obterContainer("umUmFeedback"); const usC = obterContainer("usuarios");
+  const cfgs = await lerTudo1a1(cfgC); const vinc = ((cfgs.find((d) => d.id === "vinculos")) || {}).vinculos || {};
+  const todosFb = await lerTudo1a1(fbC); const fbs = todosFb.filter((d) => Number(d.Ano) === ANO);
+  const usuarios = await lerTudo1a1(usC);
+  const nomeDe = (email) => { const e = String(email || "").toLowerCase(); const u = usuarios.find((x) => String(x.Email || "").toLowerCase() === e); return (u && u.Nome) || email; };
+  const marc = (email) => { const d = fbs.find((x) => String(x.Liderado || "").toLowerCase() === String(email).toLowerCase()); const m = (d && d.Meses && d.Meses[MES]) || {}; return { u: !!m.u, f: !!m.f }; };
+
+  const porCoord = {};
+  Object.keys(vinc).forEach((lid) => { const c = String(vinc[lid] || "").toLowerCase(); if (!c) return; const s = marc(lid); if (!s.u || !s.f) { (porCoord[c] = porCoord[c] || []).push({ nome: nomeDe(lid), falta1a1: !s.u, faltaFb: !s.f }); } });
+
+  let enviados = 0, falhas = 0; const detalhe = [];
+  for (const coord of Object.keys(porCoord)) {
+    const pend = porCoord[coord];
+    const itens = pend.map((p) => `<li><b>${esc1a1(p.nome)}</b> — pendente: ${[p.falta1a1 ? "1:1" : "", p.faltaFb ? "Feedback" : ""].filter(Boolean).join(" e ")}</li>`).join("");
+    const html = `${logoEmailHtml()}<p>Olá, ${esc1a1(nomeDe(coord))}.</p><p>Os seguintes liderados ainda estão <b>sem o 1:1 e/ou o Feedback</b> registrados em <b>${MESES[MES]}/${ANO}</b>:</p><ul>${itens}</ul><p>Registre em <b>Coordenação → 1:1 e Feedback</b> no SIGE.</p>`;
+    try { await enviarEmail({ para: coord, assunto: `Lembrete: 1:1 e Feedback pendentes — ${MESES[MES]}/${ANO}`, htmlCorpo: html }); enviados++; detalhe.push({ coord, pendentes: pend.length, ok: true }); }
+    catch (e) { falhas++; context.error("Falha ao enviar e-mail de 1:1", e); detalhe.push({ coord, erro: String((e && e.message) || e) }); }
+  }
+  return { job: "lembretes-1a1-feedback", ano: ANO, mes: MES, coordenadoresComPendencia: Object.keys(porCoord).length, enviados, falhas, detalhe };
+}
+
 module.exports = {
-  processarEvidencia, tratar, executarLembretes, executarSimulacao, executarCertificados };
+  processarEvidencia, tratar, executarLembretes, executarSimulacao, executarCertificados, executar1a1Feedback };
