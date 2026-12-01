@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.73 — 01/12/2026
+
+**Desempenho — correção de gargalo que travava com muitos dados.** Teste de carga com ~100× dos dados atuais (100 mil ações, 100 mil fatores, 40 mil avaliações). As agregações (dashboard, KPI, status) já eram rápidas (< 100 ms para 100 mil linhas). O problema estava numa verificação **O(n²)**: para cada ação do Plano de Ação o sistema varria TODA a lista de fatores de risco (para marcar ações “órfãs”), e isso roda no filtro do Plano **e na contagem de notificações a cada atualização de tela** — com muitos dados, ~1,7 s de congelamento por atualização (e pior em escala). Agora usa um índice (Set) reconstruído só quando os fatores mudam: **100 mil linhas em ~80 ms** (O(n²) → O(n)). As listas grandes já abrem paginadas (10–12 por página), então a tela não cresce sem limite. *(`js/app.js`.)*
+
+Service worker subiu para `sige-v188`.
+
 ## V 2.72 — 01/12/2026
 
 **1:1 e Feedback (novo módulo).** Três telas + notificação + e-mail:

@@ -10577,10 +10577,20 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // V 2.43 (Alexandre): ação ÓRFÃ = tem vínculo com um fator de risco que não existe mais (o fator/
   // a avaliação foi excluído). Some das listas/indicadores do Plano de Ação. Ações sem "Fator Risco Id"
   // (ex.: psicossocial) nunca são consideradas órfãs.
+  // V 2.73 (Alexandre - desempenho): acaoOrfaCad era O(n²) — varria TODO o fatorRisco para CADA
+  // ação (no filtro do Plano de Ação e na contagem de notificações, a cada render). Com muitos
+  // dados isso travava o navegador. Agora usa um Set de ids, reconstruído só quando a coleção
+  // fatorRisco muda (a referência do array troca ao recarregar). O(n²) → O(n).
+  let _idsFatorCache = null, _idsFatorRef = null;
+  function idsFatorRisco() {
+    const arr = (window.BI.dados && window.BI.dados.fatorRisco) || [];
+    if (_idsFatorRef !== arr) { _idsFatorRef = arr; _idsFatorCache = new Set(arr.map((f) => f._id || f.id)); }
+    return _idsFatorCache;
+  }
   function acaoOrfaCad(a) {
     if (!a || a.Origem === "Riscos Psicossociais") return false;
     const fid = a["Fator Risco Id"]; if (!fid) return false;
-    return !(window.BI.dados.fatorRisco || []).some((f) => (f._id || f.id) === fid);
+    return !idsFatorRisco().has(fid);
   }
   function filtroListaPlano(lista) {
     const f = estadoPlanoLista; const hoje = hojeMeiaNoite();
