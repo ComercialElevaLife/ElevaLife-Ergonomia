@@ -96,6 +96,12 @@
   let riscoAno = null, riscoMeses = []; // riscoAno null = usa o ano do topo; riscoMeses vazio = todos com dados
   let viewDash = "analises"; // (legado) visão escolhida no Dashboard KPI Recorrentes
   let compMes = null; // V 2.24: mês do gráfico "Composição das Ações ElevaLife" (filtro próprio)
+  // V 2.67 (Alexandre): lembra quais linhas (cliente||unidade) estão ABERTAS no preenchimento,
+  // para reabri-las após qualquer re-render (antes, digitar um número disparava um salvamento
+  // automático que re-renderizava a aba e FECHAVA os cards abertos). Agora o salvamento é só
+  // ao trocar de mês/ano, sair da página ou fechar — e os cards permanecem abertos.
+  let kpiAbertas = { ano: null, mes: null, chaves: [] };
+  let kpiRascunho = null; // cópia de trabalho viva do mês ({ano,mes,linhas}) — preserva edições e cards abertos entre re-renders
 
   async function recarregar() {
     try { await DB().recarregar(["kpiOperacional", "kpiInconsistencia"]); } catch (e) { console.error(e); }
@@ -245,16 +251,43 @@
     });
   }
 
-  // V 2.64 (Alexandre): preenchimento por CLIENTE/UNIDADE escolhido (sem a planilha larga
-  // que obrigava a rolar/arrastar), podendo abrir mais de uma linha, e com SALVAMENTO
-  // AUTOMÁTICO a cada número digitado (não precisa mais clicar em "Salvar").
+  // V 2.67 (Alexandre): junta linhas repetidas do MESMO cliente+unidade (nome normalizado)
+  // numa só — evita a mesma linha aparecer duas vezes. Mantém o maior valor de cada campo e
+  // o primeiro texto não vazio. (Nomes DIFERENTES de cliente não são fundidos — isso é ajuste
+  // de cadastro, feito com "Remover do mês".)
+  function deduplicarLinhas(linhas) {
+    const vistos = {};
+    for (let i = 0; i < linhas.length; i++) {
+      const l = linhas[i]; if (!normNome(l.Cliente)) continue;
+      const k = normNome(l.Cliente) + "||" + normNome(l.Unidade);
+      if (vistos[k] === undefined) { vistos[k] = l; continue; }
+      const base = vistos[k];
+      CAMPOS_NUM.forEach((c) => { base[c] = Math.max(n0(base[c]), n0(l[c])); });
+      AUTO_METRICAS.forEach((m) => { const a = "_auto_" + m.campo; base[a] = Math.max(n0(base[a]), n0(l[a])); });
+      if (!String(base.Gestor || "").trim() && String(l.Gestor || "").trim()) base.Gestor = l.Gestor;
+      if (!String(base.outrasObs || "").trim() && String(l.outrasObs || "").trim()) base.outrasObs = l.outrasObs;
+      linhas.splice(i, 1); i--;
+    }
+    return linhas;
+  }
+
+  // V 2.64 (Alexandre): preenchimento por CLIENTE/UNIDADE escolhido, em LISTA de linhas
+  // (cada uma abre/fecha para preencher, como na planilha antiga), podendo abrir várias; e
+  // com salvamento automático ao sair/trocar de mês/fechar (não a cada tecla — ver V 2.67).
   function renderPreenchimento(area) {
     area.innerHTML = "";
     if (!ehAdmin()) { area.appendChild(cartaoVazio("KPIs operacionais", "Área restrita ao coordenador (Administrador).")); return; }
-    const st = { ano: anoOp, mes: mesOp, linhas: linhasDoMes(anoOp, mesOp) };
-    // V 2.02: abastecimento automático (Etapa 2) — preenche o Real das linhas com o
-    // que foi feito no SIGE no mês (nov/2026+), de forma idempotente e editável.
-    aplicarAutoNasLinhas(st.linhas, st.ano, st.mes);
+    let st;
+    if (kpiRascunho && kpiRascunho.ano === anoOp && kpiRascunho.mes === mesOp) {
+      st = kpiRascunho; // reusa a cópia de trabalho (preserva edições não salvas e linhas abertas entre re-renders)
+    } else {
+      st = { ano: anoOp, mes: mesOp, linhas: linhasDoMes(anoOp, mesOp) };
+      // V 2.02: abastecimento automático (Etapa 2) — preenche o Real das linhas com o
+      // que foi feito no SIGE no mês (nov/2026+), de forma idempotente e editável.
+      aplicarAutoNasLinhas(st.linhas, st.ano, st.mes);
+      deduplicarLinhas(st.linhas); // V 2.67: junta linhas repetidas do mesmo cliente+unidade
+      kpiRascunho = st;
+    }
 
     const box = h("div", "cartao col-12");
     const cab = h("div", "cadastro-cabecalho");
@@ -271,23 +304,27 @@
     ctrls.appendChild(bNovoAno);
     cab.appendChild(ctrls);
     box.appendChild(cab);
-    box.appendChild(h("p", "aet-nota", "Escolha o cliente e a unidade para preencher — abre só aquela linha (dá para abrir mais de uma, se você atende mais de um cliente). Cada número é SALVO AUTOMATICAMENTE ao digitar; não precisa clicar em salvar. “Ações ElevaLife · Realizado” é a soma de Jurídico + PCD + DDS + COERGO + Outras demandas; % é automático."));
+    box.appendChild(h("p", "aet-nota", "As linhas do mês aparecem na lista abaixo — clique numa linha (cliente · unidade) para abrir e preencher, como na planilha antiga; pode abrir quantas quiser e usar o filtro para achar. Para incluir um cliente/unidade que ainda não está na lista, use “Adicionar / abrir”. O que você digita é SALVO AUTOMATICAMENTE ao trocar de mês/ano, mudar de página ou fechar — não precisa clicar em salvar (há o botão “Salvar agora”, se quiser). “Ações ElevaLife · Realizado” é a soma de Jurídico + PCD + DDS + COERGO + Outras demandas; % é automático."));
     if (autoAtivo(st.ano, st.mes)) box.appendChild(h("p", "aet-nota", "Abastecimento automático (a partir de nov/2026): cada linha só é abastecida se tiver Cliente E Unidade vinculados. Análises vêm das AEP/AET criadas no mês e Validações, das concluídas; Ações Cliente: Previsto = vencimentos do mês no Plano de Ação, Real = concluídas; PCD/Restritos, dos restritos do mês; Outras demandas recebe 1 quando houve lançamento de absenteísmo. O valor é somado ao que você digitou (sem duplicar) e continua editável."));
 
     // datalist de clientes do cadastro
     const dlCli = h("datalist"); dlCli.id = "kpi-cli-dl"; clientesCadastro().forEach((c) => { const o = h("option"); o.value = c.nome; dlCli.appendChild(o); }); box.appendChild(dlCli);
 
-    // -------- salvamento automático --------
+    // -------- salvamento (ao SAIR/trocar de mês/ano/fechar — NUNCA a cada tecla) --------
+    // V 2.67 (Alexandre): o salvamento a cada tecla re-renderizava a aba e fechava os cards
+    // abertos. Agora as alterações ficam marcadas como "não salvas" e são gravadas quando o
+    // coordenador troca de mês/ano, muda de página/aba ou fecha a página (ou no botão "Salvar agora").
     let docId = (() => { const ex = acharOp(st.ano, st.mes); return ex ? (ex._id || ex.id) : null; })();
-    let timer = null, salvando = false, pendente = false;
+    let salvando = false, pendente = false, sujo = false;
     const statusEl = h("span", "kpi-salvo-status", "");
     function setStatus(tipo, extra) {
       if (tipo === "salvando") { statusEl.textContent = "Salvando…"; statusEl.className = "kpi-salvo-status salvando"; }
-      else if (tipo === "salvo") { const t = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); statusEl.textContent = "✓ Salvo automaticamente · " + t; statusEl.className = "kpi-salvo-status ok"; }
-      else if (tipo === "pendente") { statusEl.textContent = "Alterações pendentes…"; statusEl.className = "kpi-salvo-status pend"; }
+      else if (tipo === "salvo") { const t = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); statusEl.textContent = "✓ Salvo · " + t; statusEl.className = "kpi-salvo-status ok"; }
+      else if (tipo === "pendente") { statusEl.textContent = "Alterações não salvas — salvam ao trocar de mês, sair ou fechar a página"; statusEl.className = "kpi-salvo-status pend"; }
       else if (tipo === "erro") { statusEl.textContent = "⚠ Não salvou (tente “Salvar agora”): " + ((extra && extra.message) || extra || ""); statusEl.className = "kpi-salvo-status erro"; }
       else { statusEl.textContent = ""; statusEl.className = "kpi-salvo-status"; }
     }
+    function marcarSujo() { sujo = true; setStatus("pendente"); }
     function montarDoc() {
       const limpas = st.linhas.filter((l) => String(l.Cliente || "").trim());
       return { EmpresaId: "GLOBAL", Ano: st.ano, Mes: st.mes, Linhas: limpas.map((l) => { const o = { Cliente: String(l.Cliente).trim(), Unidade: String(l.Unidade || "").trim(), Gestor: String(l.Gestor || "").trim() }; CAMPOS_NUM.forEach((c) => (o[c] = n0(l[c]))); o.acoesElevaReal = elevaReal(l); o.outrasObs = String(l.outrasObs || "").trim(); AUTO_METRICAS.forEach((m) => { o["_auto_" + m.campo] = n0(l["_auto_" + m.campo]); }); return o; }) };
@@ -295,14 +332,22 @@
     function upsertCache(id, doc) { BI.dados = BI.dados || {}; const arr = BI.dados.kpiOperacional = BI.dados.kpiOperacional || []; const rec = Object.assign({}, doc, { _id: id, id: id }); const i = arr.findIndex((d) => (d._id || d.id) === id); if (i >= 0) arr[i] = rec; else arr.push(rec); }
     async function salvarAgora() {
       if (salvando) { pendente = true; return; }
-      clearTimeout(timer); timer = null; salvando = true; setStatus("salvando");
-      try { const doc = montarDoc(); const novo = !docId; const id = docId || idOp(st.ano, st.mes); await DB().salvar("kpiOperacional", id, doc, novo); docId = id; upsertCache(id, doc); setStatus("salvo"); }
-      catch (e) { setStatus("erro", e); console.error("KPI auto-save", e); }
+      salvando = true; setStatus("salvando");
+      try { const doc = montarDoc(); const novo = !docId; const id = docId || idOp(st.ano, st.mes); await DB().salvar("kpiOperacional", id, doc, novo); docId = id; upsertCache(id, doc); sujo = false; setStatus("salvo"); }
+      catch (e) { setStatus("erro", e); console.error("KPI save", e); }
       salvando = false;
-      if (pendente) { pendente = false; agendar(); }
+      if (pendente) { pendente = false; salvarAgora(); }
     }
-    function agendar() { setStatus("pendente"); clearTimeout(timer); timer = setTimeout(salvarAgora, 700); }
-    function flush() { if (timer || pendente) { clearTimeout(timer); timer = null; salvarAgora(); } } // salva pendências ao trocar de mês/ano
+    function flush() { if (sujo || pendente) salvarAgora(); } // grava pendências ao sair/trocar de mês/ano/fechar
+
+    // grava automaticamente ao fechar/esconder a página ou ao sair desta tela (troca de aba/sub-aba)
+    const aoEsconder = () => { if (document.visibilityState === "hidden") flush(); };
+    const aoSairPagina = () => { flush(); };
+    document.addEventListener("visibilitychange", aoEsconder);
+    g.addEventListener("pagehide", aoSairPagina);
+    let obsSaida = null;
+    function limparSaida() { try { obsSaida && obsSaida.disconnect(); } catch (e) {} document.removeEventListener("visibilitychange", aoEsconder); g.removeEventListener("pagehide", aoSairPagina); }
+    try { obsSaida = new MutationObserver(() => { if (!box.isConnected) { flush(); limparSaida(); } }); obsSaida.observe(area, { childList: true }); } catch (e) {}
 
     // -------- resumo do mês (atualiza ao vivo) --------
     const cards = h("div", "coord-kpis"); box.appendChild(cards);
@@ -317,34 +362,28 @@
     }
 
     // -------- seletor: escolher cliente + unidade e abrir --------
-    const abertas = [];
-    const areaCards = h("div", "kpi-fill-cards");
+    // lembra os cards abertos entre re-renders (por mês/ano)
+    if (kpiAbertas.ano !== st.ano || kpiAbertas.mes !== st.mes) kpiAbertas = { ano: st.ano, mes: st.mes, chaves: [] };
+    const keyDe = (l) => normNome(l.Cliente) + "||" + normNome(l.Unidade);
+    const lembrarAberta = (l) => { const k = keyDe(l); if (kpiAbertas.chaves.indexOf(k) < 0) kpiAbertas.chaves.push(k); };
+    const esquecerAberta = (l) => { const k = keyDe(l); const i = kpiAbertas.chaves.indexOf(k); if (i >= 0) kpiAbertas.chaves.splice(i, 1); };
     const acharLinha = (cli, uni) => { const c = normNome(cli), u = normNome(uni); return st.linhas.find((l) => normNome(l.Cliente) === c && normNome(l.Unidade) === u); };
 
     function numInput(l, campo, onAfter) {
       const inp = h("input"); inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.inputMode = "numeric"; inp.className = "kpi-inp"; inp.value = l[campo] != null ? l[campo] : 0;
       inp.addEventListener("focus", () => inp.select());
-      inp.addEventListener("input", () => { l[campo] = inp.value === "" ? 0 : Number(inp.value); if (onAfter) onAfter(); recomputarTotais(); agendar(); });
+      inp.addEventListener("input", () => { l[campo] = inp.value === "" ? 0 : Number(inp.value); if (onAfter) onAfter(); recomputarTotais(); marcarSujo(); });
       return inp;
     }
     function txtInput(l, campo, ph, cls) {
       const inp = h("input"); inp.type = "text"; inp.className = "kpi-inp kpi-inp-txt" + (cls ? " " + cls : ""); inp.placeholder = ph || ""; inp.value = l[campo] || "";
-      inp.addEventListener("input", () => { l[campo] = inp.value; agendar(); });
+      inp.addEventListener("input", () => { l[campo] = inp.value; marcarSujo(); });
       return inp;
     }
     function secao(titulo, preencher) { const s = h("div", "kpi-fill-sec"); s.appendChild(h("div", "kpi-fill-sec-t", titulo)); const g = h("div", "kpi-fill-grid"); preencher(g); s.appendChild(g); return s; }
 
-    function montarCard(l) {
+    function montarCorpo(l) {
       const card = h("div", "kpi-fill-card");
-      const head = h("div", "kpi-fill-head");
-      head.appendChild(h("div", "kpi-fill-titu", (l.Cliente || "—") + (l.Unidade ? " · " + l.Unidade : " · (sem unidade)")));
-      const acoes = h("div", "kpi-fill-head-acoes");
-      const bFechar = h("button", "btn-cad-secundario kpi-mini", "Fechar"); bFechar.type = "button"; bFechar.title = "Fecha esta linha (os dados continuam salvos).";
-      bFechar.addEventListener("click", () => { const i = abertas.indexOf(l); if (i >= 0) abertas.splice(i, 1); card.remove(); renderChips(); });
-      const bRem = h("button", "btn-excluir kpi-mini", "Remover do mês"); bRem.type = "button"; bRem.title = "Remove esta linha do mês.";
-      bRem.addEventListener("click", () => { if (!window.confirm("Remover " + (l.Cliente || "") + (l.Unidade ? " · " + l.Unidade : "") + " deste mês?")) return; const i = st.linhas.indexOf(l); if (i >= 0) st.linhas.splice(i, 1); const j = abertas.indexOf(l); if (j >= 0) abertas.splice(j, 1); card.remove(); renderChips(); recomputarTotais(); agendar(); });
-      acoes.appendChild(bFechar); acoes.appendChild(bRem); head.appendChild(acoes); card.appendChild(head);
-
       card.appendChild(secao("Identificação", (g) => { g.appendChild(rotuloCampo("Gestor", txtInput(l, "Gestor", "gestor"))); }));
       card.appendChild(secao("Riscos do inventário", (g) => { RISCOS.forEach((r) => g.appendChild(rotuloCampo(r.rotulo, numInput(l, r.chave)))); }));
 
@@ -373,7 +412,41 @@
       upPct(); upEleva();
       return card;
     }
-    function abrirLinha(l) { if (abertas.indexOf(l) < 0) { abertas.push(l); areaCards.appendChild(montarCard(l)); renderChips(); } }
+    const estaAberta = (l) => kpiAbertas.chaves.indexOf(keyDe(l)) >= 0;
+    const tituloLinha = (l) => (l.Cliente || "—") + (l.Unidade ? " · " + l.Unidade : " · (sem unidade)");
+    const areaLinhas = h("div", "kpi-acc"); // lista de LINHAS (abre/fecha cada uma, como na planilha antiga)
+    let filtro;
+    function montarLinha(l) {
+      const item = h("div", "kpi-acc-item" + (estaAberta(l) ? " aberta" : ""));
+      const head = h("div", "kpi-acc-head");
+      const btn = h("button", "kpi-acc-toggle"); btn.type = "button";
+      const seta = h("span", "kpi-acc-seta", estaAberta(l) ? "▾" : "▸");
+      btn.appendChild(seta); btn.appendChild(h("span", "kpi-acc-titulo", tituloLinha(l)));
+      const bRem = h("button", "btn-excluir kpi-mini", "Remover"); bRem.type = "button"; bRem.title = "Remove esta linha do mês.";
+      bRem.addEventListener("click", (e) => { e.stopPropagation(); if (!window.confirm("Remover " + tituloLinha(l) + " deste mês?")) return; const i = st.linhas.indexOf(l); if (i >= 0) st.linhas.splice(i, 1); esquecerAberta(l); renderLinhas(); recomputarTotais(); marcarSujo(); });
+      head.appendChild(btn); head.appendChild(bRem);
+      const corpo = h("div", "kpi-acc-corpo");
+      const aplicar = (abrir) => { if (abrir) { lembrarAberta(l); corpo.innerHTML = ""; corpo.appendChild(montarCorpo(l)); corpo.hidden = false; seta.textContent = "▾"; item.classList.add("aberta"); } else { esquecerAberta(l); corpo.innerHTML = ""; corpo.hidden = true; seta.textContent = "▸"; item.classList.remove("aberta"); } };
+      btn.addEventListener("click", () => aplicar(!estaAberta(l)));
+      if (estaAberta(l)) aplicar(true); else corpo.hidden = true;
+      item.appendChild(head); item.appendChild(corpo);
+      return item;
+    }
+    function linhasUnicas() { const vistos = {}; return st.linhas.filter((l) => { if (!String(l.Cliente || "").trim()) return false; const k = keyDe(l); if (vistos[k]) return false; vistos[k] = 1; return true; }); }
+    function renderLinhas() {
+      areaLinhas.innerHTML = "";
+      const todas = linhasUnicas();
+      if (!todas.length) { areaLinhas.appendChild(h("div", "aet-nota", "Nenhuma linha neste mês ainda. Use “Adicionar / abrir” acima para incluir um cliente/unidade.")); return; }
+      const termo = normNome((filtro && filtro.value) || "");
+      const vis = termo ? todas.filter((l) => normNome((l.Cliente || "") + " " + (l.Unidade || "")).indexOf(termo) >= 0) : todas;
+      const barra = h("div", "kpi-acc-barra");
+      barra.appendChild(h("span", "aet-rot", vis.length + " de " + todas.length + " linha(s)"));
+      const bT = h("button", "btn-cad-secundario kpi-mini", "Abrir todas"); bT.type = "button"; bT.addEventListener("click", () => { vis.forEach((l) => lembrarAberta(l)); renderLinhas(); });
+      const bN = h("button", "btn-cad-secundario kpi-mini", "Fechar todas"); bN.type = "button"; bN.addEventListener("click", () => { kpiAbertas.chaves = []; renderLinhas(); });
+      barra.appendChild(bT); barra.appendChild(bN); areaLinhas.appendChild(barra);
+      if (!vis.length) { areaLinhas.appendChild(h("div", "aet-nota", "Nenhuma linha encontrada para “" + (filtro ? filtro.value : "") + "”.")); return; }
+      vis.forEach((l) => areaLinhas.appendChild(montarLinha(l)));
+    }
 
     const seletor = h("div", "kpi-fill-seletor");
     const inCli = h("input"); inCli.type = "text"; inCli.className = "kpi-inp kpi-inp-txt"; inCli.setAttribute("list", "kpi-cli-dl"); inCli.placeholder = "cliente";
@@ -384,30 +457,27 @@
       const cli = String(inCli.value).trim(); if (!cli) { inCli.focus(); return; }
       const uni = String(inUni.value).trim();
       let l = acharLinha(cli, uni);
-      if (!l) { l = { Cliente: cli, Unidade: uni, Gestor: "" }; st.linhas.push(l); aplicarAutoNasLinhas(st.linhas, st.ano, st.mes); }
-      abrirLinha(l); inCli.value = ""; inUni.value = ""; encherUni(); recomputarTotais(); agendar(); inCli.focus();
+      if (!l) { l = { Cliente: cli, Unidade: uni, Gestor: "" }; st.linhas.push(l); aplicarAutoNasLinhas(st.linhas, st.ano, st.mes); marcarSujo(); }
+      lembrarAberta(l); inCli.value = ""; inUni.value = ""; encherUni(); if (filtro) filtro.value = ""; renderLinhas(); recomputarTotais();
+      const alvo = Array.from(areaLinhas.querySelectorAll(".kpi-acc-item.aberta")).pop(); if (alvo && alvo.scrollIntoView) { try { alvo.scrollIntoView({ block: "nearest" }); } catch (e) {} }
     };
-    const bAbrir = h("button", "btn-cad-primario", "Abrir para preencher"); bAbrir.type = "button"; bAbrir.addEventListener("click", abrirDoSeletor);
+    const bAbrir = h("button", "btn-cad-primario", "Adicionar / abrir"); bAbrir.type = "button"; bAbrir.addEventListener("click", abrirDoSeletor);
     inUni.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); abrirDoSeletor(); } });
     seletor.appendChild(rotuloCampo("Cliente", inCli)); seletor.appendChild(rotuloCampo("Unidade", inUni)); seletor.appendChild(dlU);
     { const w = h("div", "kpi-campo"); w.appendChild(h("span", "aet-rot", " ")); w.appendChild(bAbrir); seletor.appendChild(w); }
     box.appendChild(seletor);
 
-    // chips das linhas já existentes no mês (acesso rápido, sem rolar grade)
-    const chips = h("div", "kpi-fill-chips");
-    function renderChips() {
-      chips.innerHTML = "";
-      const comCli = st.linhas.filter((l) => String(l.Cliente || "").trim());
-      if (!comCli.length) { chips.appendChild(h("span", "aet-nota", "Nenhuma linha neste mês ainda. Escolha um cliente acima para começar.")); return; }
-      chips.appendChild(h("span", "aet-rot", "Abrir rápido:"));
-      comCli.forEach((l) => { const b = h("button", "kpi-chip" + (abertas.indexOf(l) >= 0 ? " ativo" : ""), (l.Cliente || "—") + (l.Unidade ? " · " + l.Unidade : "")); b.type = "button"; b.addEventListener("click", () => abrirLinha(l)); chips.appendChild(b); });
-    }
-    box.appendChild(chips);
-    box.appendChild(areaCards);
+    // filtro + lista de linhas (ver tudo em linhas, abrir uma a uma)
+    const barraFiltro = h("div", "kpi-fill-chips");
+    barraFiltro.appendChild(h("span", "aet-rot", "Filtrar linhas:"));
+    filtro = h("input", "kpi-inp kpi-inp-txt"); filtro.type = "text"; filtro.placeholder = "digite cliente ou unidade"; filtro.addEventListener("input", () => renderLinhas());
+    barraFiltro.appendChild(filtro);
+    box.appendChild(barraFiltro);
+    box.appendChild(areaLinhas);
 
     const rodape = h("div", "kpi-fill-rodape");
     const bSync = h("button", "btn-cad-secundario", "↻ Atualizar do SIGE"); bSync.type = "button"; bSync.title = "Relê os registros do SIGE e reaplica o abastecimento automático neste mês (sem duplicar).";
-    bSync.addEventListener("click", async () => { flush(); bSync.disabled = true; try { await DB().recarregar(["kpiOperacional", "kpiInconsistencia", "avaliacaoErgonomica", "aet", "planoAcao", "compativeis", "absenteismo", "cronograma"]); } catch (e) { console.error(e); } anoOp = st.ano; mesOp = st.mes; renderPreenchimento(area); if (BI.avisar) BI.avisar("KPIs atualizados com o que foi feito no SIGE."); });
+    bSync.addEventListener("click", async () => { flush(); bSync.disabled = true; try { await DB().recarregar(["kpiOperacional", "kpiInconsistencia", "avaliacaoErgonomica", "aet", "planoAcao", "compativeis", "absenteismo", "cronograma"]); } catch (e) { console.error(e); } anoOp = st.ano; mesOp = st.mes; kpiRascunho = null; renderPreenchimento(area); if (BI.avisar) BI.avisar("KPIs atualizados com o que foi feito no SIGE."); });
     const bSalvarAgora = h("button", "btn-cad-secundario", "Salvar agora"); bSalvarAgora.type = "button"; bSalvarAgora.title = "O preenchimento já é salvo sozinho; use este botão só se quiser forçar o salvamento na hora.";
     bSalvarAgora.addEventListener("click", () => salvarAgora());
     rodape.appendChild(bSync); rodape.appendChild(bSalvarAgora);
@@ -416,7 +486,7 @@
     box.appendChild(rodape);
     area.appendChild(box);
 
-    recomputarTotais(); renderChips(); setStatus("");
+    renderLinhas(); recomputarTotais(); setStatus(sujo ? "pendente" : "");
   }
 
   // meses com doc de KPI no ano; seleção efetiva do dashboard (vazio = todos com dados).

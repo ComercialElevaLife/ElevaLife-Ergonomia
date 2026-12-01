@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.67 — 01/12/2026
+
+**KPIs recorrentes — não fecha mais ao digitar, visão em linhas e sem duplicatas.** Três ajustes no preenchimento:
+
+- **Digitar não fecha mais o card.** O salvamento a cada tecla disparava um re-render da aba que fechava a linha aberta. Agora o que você digita fica marcado como “não salvo” e é **gravado automaticamente ao trocar de mês/ano, mudar de página/aba ou fechar a página** (e no botão “Salvar agora”). Os cards permanecem abertos enquanto você preenche, mesmo que a tela atualize.
+- **Visão em linhas (como antes).** As linhas do mês aparecem numa **lista**; clique em cada uma (cliente · unidade) para abrir e preencher — dá para abrir várias, com **filtro** para achar a linha e botões “Abrir todas / Fechar todas”. Para incluir um cliente/unidade novo, use “Adicionar / abrir”.
+- **Sem linhas repetidas.** Linhas idênticas (mesmo cliente **e** unidade) são **mescladas** numa só automaticamente. Obs.: quando aparecem dois NOMES diferentes de cliente (ex.: “Haiku, a GCO” e “Haiku, a GCO do Brasil”), são dois cadastros distintos nos dados — use “Remover” na linha errada; o sistema não funde nomes diferentes sozinho para não apagar o cliente errado.
+
+*(`js/kpi-operacional.js`, `css/style.css`.)*
+
+Service worker subiu para `sige-v182`.
+
 ## V 2.66 — 01/12/2026
 
 **Cases — campo “Posto de trabalho”.** O formulário de case (novo e edição) ganhou o campo **Posto de trabalho** para o ergonomista preencher (logo depois de Unidade). Ele aparece no título do case, no detalhe expandido da linha e também no cabeçalho do PPT gerado. *(`js/cases.js`.)*

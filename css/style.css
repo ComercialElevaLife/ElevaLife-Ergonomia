@@ -2539,6 +2539,19 @@ table.kpi-grade-fixa tr.kpi-total td:first-child { background: var(--fundo-suave
 .kpi-chip:hover { background: #fcf7f5; }
 .kpi-chip.ativo { background: var(--vinho, #6b2f37); color: #fff; border-color: var(--vinho, #6b2f37); }
 .kpi-fill-cards { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+/* V 2.67: lista de linhas (acordeão) — abrir/fechar cada cliente·unidade */
+.kpi-acc { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.kpi-acc-barra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 2px; }
+.kpi-acc-item { border: 1px solid var(--linha, #e5d8d8); border-radius: 12px; overflow: hidden; background: var(--card, #fff); }
+.kpi-acc-item.aberta { border-color: var(--vinho, #6b2f37); box-shadow: 0 1px 6px rgba(107,47,55,.08); }
+.kpi-acc-head { display: flex; align-items: center; gap: 8px; }
+.kpi-acc-toggle { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 12px 14px; font: inherit; font-weight: 700; color: var(--vinho-escuro, #5a2a33); cursor: pointer; }
+.kpi-acc-toggle:hover { background: #fcf7f5; }
+.kpi-acc-seta { color: var(--vinho, #6b2f37); font-size: 13px; width: 14px; display: inline-block; }
+.kpi-acc-titulo { font-size: 15px; }
+.kpi-acc-head .kpi-mini { margin-right: 10px; }
+.kpi-acc-corpo { padding: 0 14px 14px; }
+.kpi-acc-corpo .kpi-fill-card { border: 0; padding: 0; }
 .kpi-fill-card { border: 1px solid var(--linha, #e5d8d8); border-radius: 14px; padding: 14px 16px; background: var(--card, #fff); }
 .kpi-fill-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .kpi-fill-titu { font-weight: 800; font-size: 16px; color: var(--vinho-escuro, #5a2a33); }
