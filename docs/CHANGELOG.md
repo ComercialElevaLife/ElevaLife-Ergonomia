@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.70 — 01/12/2026
+
+**Cadastro Interno — exclusivo do Administrador.** A aba **Cadastro Interno** (Ergonomistas, Certificado de Calibração, Usuários) estava aparecendo para o ergonomista (perfil Consultor). Agora ela só aparece para o **Administrador** (coordenador); ergonomista e cliente não veem mais essa aba. Reforço no código para também bloquear o acesso direto por link. *(`css/style.css`, `js/app.js`.)*
+
+Service worker subiu para `sige-v185`.
+
+## V 2.69 — 01/12/2026
+
+**Laudo AET — sumário funcional no estilo do modelo.** O sumário foi refeito para ficar como o modelo enviado: título **“Sumário” centralizado** com régua; **nível 1 em MAIÚSCULAS e negrito** (número sem ponto, ex.: “5 MÉTODOS E METODOLOGIA UTILIZADA”); **nível 2 indentado em maiúsculas** (ex.: “5.1 ANÁLISE DA ORGANIZAÇÃO DO TRABALHO”); e agora também o **nível 3** (ex.: “5.4.1 Iluminação”, “5.4.2 Conforto acústico”, “5.4.3 Conforto térmico”), que antes não aparecia. Títulos longos (atividades) **quebram em duas linhas** com o número de página na última linha, linha pontilhada até a página (à direita) e cada item **clicável** (com marcadores no painel do PDF). Os subitens repetidos internos de cada atividade ficam fora do sumário, deixando a lista limpa como no modelo. *(`js/laudo-aet.js`, `js/laudo-padrao.js`, `js/laudo-blocos.js`.)*
+
+Service worker subiu para `sige-v184`.
+
 ## V 2.68 — 01/12/2026
 
 **Correção definitiva do desfoque “que fugia ao salvar” (fotos em pé).** Causa-raiz encontrada: ao girar a foto para a horizontal (automático nas fotos em pé, ou pelo botão “Girar”), a função de rotação deixava o contexto do canvas com a rotação de 90° AINDA ativa. Na conferência o preview usava uma cópia limpa, então aparecia certo; mas ao GRAVAR, o desfoque era desenhado nesse canvas com a transformação pendente e saía girado/fora do lugar (ou sumia). Agora a rotação zera a transformação ao terminar (save/restore), e o desfoque é gravado exatamente onde foi marcado — confirmado com foto real de celular (orientação EXIF), em pé e deitada, no toque e no arraste. *(`js/fotos.js`.)*

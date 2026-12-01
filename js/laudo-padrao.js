@@ -210,27 +210,48 @@
   // ---------------------------------------------------------------- sumario
   // itens = [{ titulo, nivel (1|2), pagina }]; devolve o y final. Quebra de pagina via
   // callback proximaPagina() -> novo y.
+  // V 2.69 (Alexandre): sumário com 3 níveis, no estilo do modelo — nível 1 em MAIÚSCULAS e
+  // negrito (número sem ponto: "1 TÍTULO"), nível 2 indentado e em MAIÚSCULAS, nível 3 mais
+  // indentado e em caixa normal; linha pontilhada até o número de página (à direita) e item
+  // clicável. itens = [{ titulo, nivel (1|2|3), pagina }]; devolve o y final.
   function sumario(doc, itens, y, o) {
     o = o || {};
     const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight(); const L = W - M * 2; const f = fontes(doc);
+    const CFG = {
+      1: { ind: 0, size: 9.6, peso: "bold", up: true, gapAntes: 7, gapDepois: 7 },
+      2: { ind: 16, size: 8.6, peso: "bold", up: true, gapAntes: 1, gapDepois: 2 },
+      3: { ind: 30, size: 8.2, peso: "normal", up: false, gapAntes: 0, gapDepois: 2 },
+    };
     itens.forEach((t) => {
-      const sub = t.nivel === 2;
-      if (y > H - BASE - 6 && o.proximaPagina) y = o.proximaPagina();
-      f.texto(sub ? "normal" : "bold", sub ? 8.4 : 9.4); f.cor(PAL.texto);
-      const x0 = M + (sub ? 14 : 0); const num = String(t.pagina || "-");
-      const wn = doc.getTextWidth(num); let tx = t.titulo; const maxT = L - (x0 - M) - wn - 18;
-      while (doc.getTextWidth(tx) > maxT && tx.length > 4) tx = tx.slice(0, -2);
-      if (tx !== t.titulo) tx = tx.trim() + "…";
-      doc.text(tx, x0, y);
-      const wt = doc.getTextWidth(tx);
-      const pontos = Math.max(0, Math.floor((L - (x0 - M) - wt - wn - 10) / doc.getTextWidth(".")));
-      f.cor(PAL.suave2); doc.text(".".repeat(pontos), x0 + wt + 4, y); f.cor(PAL.texto); doc.text(num, M + L - wn, y);
-      if (o.links && t.pagina) doc.link(M, y - 11, L, 15, { pageNumber: t.pagina });
-      y += sub ? 15.5 : 19;
+      const nv = t.nivel >= 1 && t.nivel <= 3 ? t.nivel : 1; const c = CFG[nv];
+      y += c.gapAntes;
+      f.texto(c.peso, c.size); f.cor(PAL.texto);
+      const x0 = M + c.ind; const num = String(t.pagina || "-"); const wn = doc.getTextWidth(num);
+      // nível 1: tira o ponto depois do número ("1. Título" -> "1 Título") e deixa em MAIÚSCULAS
+      let tx = nv === 1 ? String(t.titulo).replace(/^(\d+)\.\s/, "$1 ") : String(t.titulo);
+      if (c.up) tx = tx.toUpperCase();
+      // título longo QUEBRA em várias linhas (como o modelo); o número de página e os pontinhos
+      // ficam na ÚLTIMA linha.
+      const linhas = doc.splitTextToSize(tx, L - c.ind - 2);
+      const lh = c.size + 4; const yIni = y;
+      linhas.forEach((ln, li) => {
+        if (y > H - BASE - 10 && o.proximaPagina) y = o.proximaPagina();
+        f.texto(c.peso, c.size); f.cor(PAL.texto); doc.text(ln, x0, y);
+        if (li === linhas.length - 1) {
+          const wt = doc.getTextWidth(ln);
+          const espaco = L - c.ind - wt - wn - 10;
+          const pontos = Math.max(0, Math.floor(espaco / doc.getTextWidth(".")));
+          f.cor(PAL.suave2); if (pontos > 0) doc.text(".".repeat(pontos), x0 + wt + 4, y);
+          f.cor(PAL.texto); doc.text(num, M + L - wn, y);
+        }
+        if (li < linhas.length - 1) y += lh;
+      });
+      if (o.links && t.pagina) doc.link(M, yIni - c.size - 1, L, (y - yIni) + c.size + 6, { pageNumber: t.pagina });
+      y += c.size + 5 + c.gapDepois;
     });
     f.texto("normal", 7.5); f.cor(PAL.cinza);
-    doc.text(doc.splitTextToSize("Clique em um item do sumário para ir direto à página correspondente. Os marcadores do arquivo PDF (painel lateral do leitor) seguem a mesma estrutura.", L), M, y + 10);
-    return y + 30;
+    doc.text(doc.splitTextToSize("Clique em um item do sumário para ir direto à página correspondente. Os marcadores do arquivo PDF (painel lateral do leitor) seguem a mesma estrutura.", L), M, y + 12);
+    return y + 32;
   }
 
   // ---------------------------------------------------------------- fechamento

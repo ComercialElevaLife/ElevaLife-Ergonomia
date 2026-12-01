@@ -8624,6 +8624,8 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // Ocup/Compativeis recolhe as duas.
   function ativarAba(aba) {
     if ((aba === "cadastro" || aba === "interno") && ehUsuarioCliente()) aba = "ergo";
+    // V 2.70 (Alexandre): "Cadastro Interno" é só do Administrador — ergonomista (Consultor) não entra.
+    if (aba === "interno" && !ehAdministradorAtual()) aba = "ergo";
     // V 1.94: Coordenação deixa de ser exclusiva do Administrador. O Consultor
     // entra para ver a própria avaliação de desempenho (a Contabilidade de tempo
     // continua só do Administrador, filtrada dentro da aba). Cliente segue fora.

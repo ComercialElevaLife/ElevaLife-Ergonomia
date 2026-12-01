@@ -80,7 +80,10 @@
     // ao modelo enviado), em vez do cabeçalho colorido do padrão ElevaLife.
     const ACC = uni ? "D9D9D9" : COR.wine; const ACCd = uni ? "1A1A1A" : COR.deep; const ACCt = uni ? "EDEDED" : COR.tint;
     const blocos = []; const TOC = []; const tocN = [0, 0, 0];
-    const H = (t, l, o) => { l = l || 0; tocN[l]++; for (let k = l + 1; k < 3; k++) tocN[k] = 0; const x = `${tocN.slice(0, l + 1).join(".")}${l === 0 ? "." : ""} ${t}`; if (l <= 1) TOC.push({ title: x, level: l + 1 }); blocos.push({ t: "h", l, x, toc: l <= 1, pb: !!(o && o.pb) }); };
+    // V 2.69 (Alexandre): sumário funcional com 3 níveis (como o modelo). o.noToc deixa o título
+    // fora do sumário (ex.: subitem interno de cada atividade, que polui a lista). O número leva
+    // ponto só no nível 1 (ex.: "1.", "5.1", "5.4.1").
+    const H = (t, l, o) => { l = l || 0; o = o || {}; tocN[l]++; for (let k = l + 1; k < 3; k++) tocN[k] = 0; const x = `${tocN.slice(0, l + 1).join(".")}${l === 0 ? "." : ""} ${t}`; const noToc = !!o.noToc; const entra = l <= 2 && !noToc; if (entra) TOC.push({ title: x, level: l + 1 }); blocos.push({ t: "h", l, x, toc: entra, pb: !!o.pb }); };
     const P = (txt, o) => { o = o || {}; blocos.push({ t: "p", runs: Array.isArray(txt) ? txt : runsDe(subst(txt, vars)), al: o.al || "j", s: o.s, sa: o.sa, sb: o.sb, keep: !!o.keep, keepNext: !!o.keepNext, keepNextH: o.keepNextH, ind: o.ind, mark: o.mark, markW: o.markW, lh: o.lh }); };
     const paras = (campo) => String(subst(texto(campo), vars)).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => P(x));
     const bullets = (campo) => String(subst(texto(campo), vars)).split("\n").map((x) => x.trim()).filter(Boolean).forEach((x) => P(x, { ind: 16, mark: "•", markW: 11, sa: 3 }));
@@ -204,7 +207,7 @@
         const numAtiv = String(ai + 1).padStart(2, "0");
         const nomeAtiv = limpoCampo(at.nome);
         const tituloAtiv = (!nomeAtiv || new RegExp("^atividade\\s*0*" + (ai + 1) + "$", "i").test(nomeAtiv)) ? `Atividade ${numAtiv}` : `Atividade ${numAtiv}: ${nomeAtiv}`;
-        if (uni) faixaTitulo(tituloAtiv); else H(tituloAtiv, 2);
+        if (uni) faixaTitulo(tituloAtiv); else H(tituloAtiv, 2, { noToc: true });
         if (limpoCampo(at.descricao)) { if (uni) secTxt("Descrição da atividade", String(limpoCampo(at.descricao)).replace(/\n\s*\n/g, "\n")); else { P("**Descrição da atividade:**", { keepNext: true, keepNextH: 45, sa: 2 }); String(limpoCampo(at.descricao)).split(/\n\s*\n/).forEach((x) => P(x)); } }
         const fts = []; for (const f of at.fotos || []) { const d = await imagem(f.chave); if (d) fts.push({ d, leg: `Figura ${++nFig} – ${f.legenda || nomeAtiv || tituloAtiv}` }); }
         if (fts.length) { P("**Registro fotográfico**", { keepNext: true, sa: 3 }); blocos.push({ t: "fotos", itens: fts, alt: 140 }); }

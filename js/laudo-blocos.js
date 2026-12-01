@@ -100,7 +100,8 @@
       function imagem(b){ const w=Math.min(b.w,CW), h=b.h*(w/b.w); garantir(h+8); try{ doc.addImage(b.d,"PNG",ML+(CW-w)/2,y,w,h,undefined,"FAST"); }catch{} y+=h+8; }
       // V 1.30: sumario no padrao ElevaLife
       function sumario(){
-        fonte(true,15,true); corT(COR.wine); doc.text("Sumário",ML,y+15); y+=22; corL(COR.wine,1.2); doc.line(ML,y,ML+CW,y); y+=26;
+        // V 2.69: "Sumário" centralizado com régua abaixo (como o modelo)
+        corL(COR.wine,1.4); doc.line(ML,y+2,ML+CW,y+2); fonte(true,15,true); corT(COR.wine); doc.text("Sumário",ML+CW/2,y+20,{align:"center"}); y+=28; corL(COR.wine,0.8); doc.line(ML,y,ML+CW,y); y+=24;
         const itens=opc.toc.map((t,i)=>({titulo:t.title,nivel:t.level,pagina:final?mapa.paginas[i]:0}));
         y=BI.LaudoPadrao.sumario(doc,itens,y,{links:final,proximaPagina:()=>{ novaPag(); return TOP+12; }}); }
       // ---- capa ----

@@ -2509,6 +2509,9 @@ body.perfil-admin .sidebar-nav button.nav-so-equipe,
 body.perfil-equipe .sidebar-nav button.nav-so-equipe { display: flex; }
 body.perfil-admin .sidebar-nav .sidebar-nav-grupo.nav-so-equipe,
 body.perfil-equipe .sidebar-nav .sidebar-nav-grupo.nav-so-equipe { display: flex; }
+/* V 2.70 (Alexandre): "Cadastro Interno" é exclusivo do Administrador. O ergonomista
+   (Consultor) e o cliente não veem essa aba. */
+body:not(.perfil-admin) .sidebar-nav-grupo[data-grupo-nav="interno"] { display: none !important; }
 .coord-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 /* V 1.99: grade editável dos KPIs operacionais / inconsistências (Coordenação). */
 .kpi-ctrls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-left: auto; }
