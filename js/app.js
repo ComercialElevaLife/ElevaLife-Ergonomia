@@ -9270,6 +9270,23 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // Plano de Ação da carteira dele. O cliente (UsuarioCliente) não vê notificação nenhuma.
   function ehErgonomistaNotif() { const i = window.BI.DB && window.BI.DB.estado.identidade; return !!(i && i.papel === "Consultor"); }
   function casesAprovarNotif() { try { return (window.BI.Cases && window.BI.Cases.podeAprovar && window.BI.Cases.podeAprovar()) ? (window.BI.Cases.pendentesAprovacao() || []) : []; } catch (e) { return []; } }
+  // V 2.62 (Alexandre): para um fator de risco, devolve o Nº da avaliação (AEP-NNN / AET-NNN) com a
+  // inconsistência e como ABRIR para editar o que falta: AET → editor da AET; AEP → checklist do
+  // Inventário daquele posto; sem avaliação casada → detalhe do fator.
+  function avaliacaoDoFator(f) {
+    const C = window.BI.Calc; if (!f) return { num: "—", abrir: () => {} };
+    const aetId = f["AET Id"];
+    if (aetId || (C && C.origemDe && C.origemDe(f) === "AET")) {
+      const aet = (window.BI.dados.aet || []).find((a) => (a._id || a.id) === aetId);
+      return { num: aet && aet["Nr AET"] ? "AET-" + String(aet["Nr AET"]).padStart(3, "0") : "AET",
+        abrir: () => { try { ativarAba("aet"); } catch (e) { /* */ } if (aet && window.BI.AET && window.BI.AET.abrirEditor) { try { window.BI.AET.abrirEditor(aet); } catch (e) { console.error("abrir AET", e); abrirDetalheRisco(f); } } else abrirDetalheRisco(f); } };
+    }
+    const mk = (x) => ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Cargo"].map((k) => String((x && x[k]) || "").trim().toLowerCase()).join("¦");
+    const chave = mk(f);
+    const aep = (window.BI.dados.avaliacaoErgonomica || []).filter((a) => mk(a) === chave).sort((a, b) => (Number(b["Nr Avaliacao"]) || 0) - (Number(a["Nr Avaliacao"]) || 0))[0];
+    return { num: aep ? nrAvaliacaoTexto(aep) : "—",
+      abrir: () => { if (aep) { try { abrirInventarioChecklist(aep); } catch (e) { console.error("abrir checklist AEP", e); abrirDetalheRisco(f); } } else abrirDetalheRisco(f); } };
+  }
   // V 2.50 (Alexandre - solicitação 5): carteira de cobrança do ADM. Se o usuário é Administrador
   // E definiu "Clientes sob gestão", as notificações (sininho/aba) mostram SÓ os clientes da carteira.
   // Carteira vazia, ou outro papel, = todos (o Consultor já recebe os dados filtrados pelo servidor).
@@ -9335,11 +9352,21 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       ergonomista: a.Ergonomista || a["Ergonomista Responsavel"] || a.Autor || "",
     }));
   }
+  // V 2.62 (Alexandre): um fator só entra nas notificações de AJUSTE quando está REALMENTE
+  // SELECIONADO — tem um Fator escolhido (nome) E "Existe Fator Risco = Sim". Antes, registros
+  // incompletos/lixo (sem fator escolhido, com "Existe Fator Risco" em branco) apareciam como
+  // "sem graduação" mesmo sem o fator estar selecionado (caso relatado pela ergonomista Vivian).
+  function fatorSelecionadoNotif(f) {
+    const C = window.BI.Calc;
+    return !!f && C.riscoAtivo(f)
+      && String(f["Existe Fator Risco"] || "").trim().toLowerCase() === "sim"
+      && !!String(f.Fator || f["Fator Risco Nome"] || "").trim();
+  }
   // V 2.30 (Alexandre): fatores ATIVOS sem graduação — não entram em "Fatores vigentes" nem nos
   // gráficos; o ergonomista precisa lançar a graduação. (Dados já vêm filtrados por cliente.)
   function fatoresSemGraduacaoNotif() {
     const C = window.BI.Calc; if (!C || !C.temGraduacao) return [];
-    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => C.riscoAtivo(f) && !C.temGraduacao(f)).map((f) => ({
+    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && !C.temGraduacao(f)).map((f) => ({
       id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
       local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
       fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe(f),
@@ -9363,7 +9390,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   }
   function fatoresSemCriticidadeNotif() {
     const C = window.BI.Calc; if (!C || !C.temGraduacao) return [];
-    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => C.riscoAtivo(f) && C.temGraduacao(f) && !f.Criticidade && fatorPrecisaCriticidade(f)).map((f) => ({
+    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && C.temGraduacao(f) && !f.Criticidade && fatorPrecisaCriticidade(f)).map((f) => ({
       id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
       local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
       fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe(f),
@@ -9375,7 +9402,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // ergonomista preencher. Psicossocial fica de fora (não tem segmento corporal).
   function fatoresSemSegmentoNotif() {
     const C = window.BI.Calc; if (!C || !C.riscoAtivo) return [];
-    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => C.riscoAtivo(f) && (!C.origemDe || C.origemDe(f) !== "Psicossocial") && !String(f["Segmento Corporal"] || "").trim()).map((f) => ({
+    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && (!C.origemDe || C.origemDe(f) !== "Psicossocial") && !String(f["Segmento Corporal"] || "").trim()).map((f) => ({
       id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
       local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
       fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe ? C.origemDe(f) : "",
@@ -9555,10 +9582,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       } else {
         el.appendChild(h("p", "aet-nota", "Estes fatores estão ativos mas sem graduação, então não entram em “Fatores vigentes” nem nos gráficos. Abra e defina a graduação."));
         const wrapG = h("div", "tabela-scroll"); const tbG = h("table", "tabela-dados");
-        const thG = h("thead"); const trG0 = h("tr"); ["Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Ergonomista", ""].forEach((t) => trG0.appendChild(h("th", null, t))); thG.appendChild(trG0); tbG.appendChild(thG);
+        const thG = h("thead"); const trG0 = h("tr"); ["Nº (AEP/AET)", "Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Ergonomista", ""].forEach((t) => trG0.appendChild(h("th", null, t))); thG.appendChild(trG0); tbG.appendChild(thG);
         const tbodyG = h("tbody");
         semGrad.slice(0, 300).forEach((x) => {
+          const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); const info = avaliacaoDoFator(f);
           const tr = h("tr");
+          tr.appendChild(h("td", null, info.num));
           tr.appendChild(h("td", null, x.origem));
           tr.appendChild(h("td", null, x.cliente));
           tr.appendChild(h("td", null, x.unidade || "-"));
@@ -9566,7 +9595,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tr.appendChild(h("td", null, x.fator || "-"));
           tr.appendChild(h("td", null, x.ergonomista || "-"));
           const td = h("td"); const b = h("button", "btn-cad-secundario", "Abrir"); b.type = "button";
-          b.addEventListener("click", () => { const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); if (f) { try { abrirDetalheRisco(f); } catch (e) { console.error("abrir fator", e); } } });
+          b.addEventListener("click", () => { if (f) info.abrir(); });
           td.appendChild(b); tr.appendChild(td);
           tbodyG.appendChild(tr);
         });
@@ -9581,10 +9610,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       } else {
         el.appendChild(h("p", "aet-nota", "Estes fatores têm graduação mas estão sem a criticidade (severidade) — normalmente porque vieram de um laudo antigo importado em que a severidade não foi capturada. Abra e informe a severidade."));
         const wrapC = h("div", "tabela-scroll"); const tbC = h("table", "tabela-dados");
-        const thC = h("thead"); const trC0 = h("tr"); ["Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Graduação", "Probabilidade", "Ergonomista", ""].forEach((t) => trC0.appendChild(h("th", null, t))); thC.appendChild(trC0); tbC.appendChild(thC);
+        const thC = h("thead"); const trC0 = h("tr"); ["Nº (AEP/AET)", "Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Graduação", "Probabilidade", "Ergonomista", ""].forEach((t) => trC0.appendChild(h("th", null, t))); thC.appendChild(trC0); tbC.appendChild(thC);
         const tbodyC = h("tbody");
         semCrit.slice(0, 300).forEach((x) => {
+          const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); const info = avaliacaoDoFator(f);
           const tr = h("tr");
+          tr.appendChild(h("td", null, info.num));
           tr.appendChild(h("td", null, x.origem));
           tr.appendChild(h("td", null, x.cliente));
           tr.appendChild(h("td", null, x.unidade || "-"));
@@ -9594,7 +9625,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tr.appendChild(h("td", null, x.probabilidade || "-"));
           tr.appendChild(h("td", null, x.ergonomista || "-"));
           const td = h("td"); const b = h("button", "btn-cad-secundario", "Abrir"); b.type = "button";
-          b.addEventListener("click", () => { const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); if (f) { try { abrirDetalheRisco(f); } catch (e) { console.error("abrir fator", e); } } });
+          b.addEventListener("click", () => { if (f) info.abrir(); });
           td.appendChild(b); tr.appendChild(td);
           tbodyC.appendChild(tr);
         });
@@ -9609,10 +9640,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       } else {
         el.appendChild(h("p", "aet-nota", "Estes fatores estão ativos mas sem o segmento corporal acometido. Abra e informe o segmento (ex.: Coluna, Ombro, Punho, Membros Superiores) para completar a análise."));
         const wrapSe = h("div", "tabela-scroll"); const tbSe = h("table", "tabela-dados");
-        const thSe = h("thead"); const trSe0 = h("tr"); ["Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Graduação", "Ergonomista", ""].forEach((t) => trSe0.appendChild(h("th", null, t))); thSe.appendChild(trSe0); tbSe.appendChild(thSe);
+        const thSe = h("thead"); const trSe0 = h("tr"); ["Nº (AEP/AET)", "Origem", "Empresa", "Unidade", "Setor › posto › cargo", "Fator", "Graduação", "Ergonomista", ""].forEach((t) => trSe0.appendChild(h("th", null, t))); thSe.appendChild(trSe0); tbSe.appendChild(thSe);
         const tbodySe = h("tbody");
         semSeg.slice(0, 300).forEach((x) => {
+          const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); const info = avaliacaoDoFator(f);
           const tr = h("tr");
+          tr.appendChild(h("td", null, info.num));
           tr.appendChild(h("td", null, x.origem));
           tr.appendChild(h("td", null, x.cliente));
           tr.appendChild(h("td", null, x.unidade || "-"));
@@ -9621,7 +9654,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tr.appendChild(h("td", null, x.graduacao ? (window.BI.Rotulos ? window.BI.Rotulos.texto(x.graduacao) : x.graduacao) : "-"));
           tr.appendChild(h("td", null, x.ergonomista || "-"));
           const td = h("td"); const b = h("button", "btn-cad-secundario", "Abrir"); b.type = "button";
-          b.addEventListener("click", () => { const f = (window.BI.dados.fatorRisco || []).find((r) => (r._id || r.id) === x.id); if (f) { try { abrirDetalheRisco(f); } catch (e) { console.error("abrir fator", e); } } });
+          b.addEventListener("click", () => { if (f) info.abrir(); });
           td.appendChild(b); tr.appendChild(td);
           tbodySe.appendChild(tr);
         });

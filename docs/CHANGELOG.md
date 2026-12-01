@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.62 — 01/12/2026
+
+**Notificações do ergonomista — nº da AEP/AET e abrir para editar.** Em todas as notificações de ajuste de fator (sem graduação, sem criticidade, sem segmento), a tabela agora mostra o **Nº da avaliação (AEP-NNN / AET-NNN)** com a inconsistência, e o botão **"Abrir"** já leva direto para **editar**: AET abre no editor da AET; AEP abre no checklist do Inventário daquele posto (antes abria só um detalhe em leitura). *(`js/app.js`.)*
+
+**Correção — notificação pegava fator não selecionado (relato da ergonomista Vivian).** As notificações de fator estavam contando registros incompletos/“fantasma” — sem um fator escolhido e com "Existe Fator Risco" em branco — aparecendo como "sem graduação" mesmo sem o fator estar selecionado. Agora só entram os fatores **realmente selecionados** (com fator escolhido e "Existe Fator Risco = Sim"). Isso corrige a contagem (ex.: as 11 notificações da unidade Porto Vitória). *(`js/app.js`.)*
+
+Service worker subiu para `sige-v177`.
+
 ## V 2.61 — 01/12/2026
 
 **Anonimização — tocar no rosto já desfoca ali.** Os ergonomistas relataram que não conseguiam colocar o desfoque no rosto (só ficava um desfoque “no meio da foto”). O motivo: para adicionar um desfoque era preciso **arrastar** um retângulo; quem apenas **tocava/clicava** no rosto não adicionava nada (um toque só removia marcação), então sobrava apenas o rosto detectado automaticamente (em geral no centro). Agora, **tocar (ou clicar) em qualquer parte da foto adiciona um desfoque ali**; para uma área maior, continua dando para arrastar; tocar de novo em cima da marcação remove. *(`js/fotos.js`.)*
