@@ -100,8 +100,7 @@
   // para reabri-las após qualquer re-render (antes, digitar um número disparava um salvamento
   // automático que re-renderizava a aba e FECHAVA os cards abertos). Agora o salvamento é só
   // ao trocar de mês/ano, sair da página ou fechar — e os cards permanecem abertos.
-  let kpiAbertas = { ano: null, mes: null, chaves: [] };
-  let kpiRascunho = null; // cópia de trabalho viva do mês ({ano,mes,linhas}) — preserva edições e cards abertos entre re-renders
+  let kpiRascunho = null; // cópia de trabalho viva do mês ({ano,mes,linhas}) — preserva edições não salvas entre re-renders
 
   async function recarregar() {
     try { await DB().recarregar(["kpiOperacional", "kpiInconsistencia"]); } catch (e) { console.error(e); }
@@ -279,11 +278,9 @@
     if (!ehAdmin()) { area.appendChild(cartaoVazio("KPIs operacionais", "Área restrita ao coordenador (Administrador).")); return; }
     let st;
     if (kpiRascunho && kpiRascunho.ano === anoOp && kpiRascunho.mes === mesOp) {
-      st = kpiRascunho; // reusa a cópia de trabalho (preserva edições não salvas e linhas abertas entre re-renders)
+      st = kpiRascunho; // cópia de trabalho viva (preserva edições não salvas entre re-renders)
     } else {
       st = { ano: anoOp, mes: mesOp, linhas: linhasDoMes(anoOp, mesOp) };
-      // V 2.02: abastecimento automático (Etapa 2) — preenche o Real das linhas com o
-      // que foi feito no SIGE no mês (nov/2026+), de forma idempotente e editável.
       aplicarAutoNasLinhas(st.linhas, st.ano, st.mes);
       deduplicarLinhas(st.linhas); // V 2.67: junta linhas repetidas do mesmo cliente+unidade
       kpiRascunho = st;
@@ -295,25 +292,21 @@
     const ctrls = h("div", "kpi-ctrls");
     const selA = h("select"); anosDisponiveis().forEach((a) => { const o = h("option", null, String(a)); o.value = a; selA.appendChild(o); });
     { const o = h("option", null, "+ Novo ano…"); o.value = "__novo"; selA.appendChild(o); }
-    selA.value = st.ano; selA.addEventListener("change", () => { flush(); if (selA.value === "__novo") { const na = proximoAno(); anosExtra.add(na); anoOp = na; mesOp = 0; } else { anoOp = Number(selA.value); mesOp = st.mes; } renderPreenchimento(area); });
+    selA.value = st.ano; selA.addEventListener("change", () => { flush(); if (selA.value === "__novo") { const na = proximoAno(); anosExtra.add(na); anoOp = na; mesOp = 0; } else { anoOp = Number(selA.value); mesOp = st.mes; } kpiRascunho = null; renderPreenchimento(area); });
     const selM = h("select"); MESES.forEach((m, i) => { const o = h("option", null, m); o.value = i; selM.appendChild(o); });
-    selM.value = st.mes; selM.addEventListener("change", () => { flush(); mesOp = Number(selM.value); anoOp = st.ano; renderPreenchimento(area); });
+    selM.value = st.mes; selM.addEventListener("change", () => { flush(); mesOp = Number(selM.value); anoOp = st.ano; kpiRascunho = null; renderPreenchimento(area); });
     ctrls.appendChild(rotuloCampo("Ano", selA)); ctrls.appendChild(rotuloCampo("Mês", selM));
     const bNovoAno = h("button", "btn-cad-secundario", "+ Ano"); bNovoAno.type = "button"; bNovoAno.title = "Começar um novo ano (ex.: 2027). Os riscos do inventário são herdados de dezembro do ano anterior.";
-    bNovoAno.addEventListener("click", () => { flush(); const na = proximoAno(); anosExtra.add(na); anoOp = na; mesOp = 0; renderPreenchimento(area); });
+    bNovoAno.addEventListener("click", () => { flush(); const na = proximoAno(); anosExtra.add(na); anoOp = na; mesOp = 0; kpiRascunho = null; renderPreenchimento(area); });
     ctrls.appendChild(bNovoAno);
     cab.appendChild(ctrls);
     box.appendChild(cab);
-    box.appendChild(h("p", "aet-nota", "As linhas do mês aparecem na lista abaixo — clique numa linha (cliente · unidade) para abrir e preencher, como na planilha antiga; pode abrir quantas quiser e usar o filtro para achar. Para incluir um cliente/unidade que ainda não está na lista, use “Adicionar / abrir”. O que você digita é SALVO AUTOMATICAMENTE ao trocar de mês/ano, mudar de página ou fechar — não precisa clicar em salvar (há o botão “Salvar agora”, se quiser). “Ações ElevaLife · Realizado” é a soma de Jurídico + PCD + DDS + COERGO + Outras demandas; % é automático."));
+    box.appendChild(h("p", "aet-nota", "Visão geral do mês (todos os clientes) para a gestão — edite direto na tabela. Use o filtro para ver só uma linha específica. O que você digita é SALVO AUTOMATICAMENTE ao trocar de mês/ano, mudar de página ou fechar (há o botão “Salvar agora”). “Ações ElevaLife · Real.” é a soma de Jurídico + PCD + DDS + COERGO + Outras demandas; % e totais são automáticos."));
     if (autoAtivo(st.ano, st.mes)) box.appendChild(h("p", "aet-nota", "Abastecimento automático (a partir de nov/2026): cada linha só é abastecida se tiver Cliente E Unidade vinculados. Análises vêm das AEP/AET criadas no mês e Validações, das concluídas; Ações Cliente: Previsto = vencimentos do mês no Plano de Ação, Real = concluídas; PCD/Restritos, dos restritos do mês; Outras demandas recebe 1 quando houve lançamento de absenteísmo. O valor é somado ao que você digitou (sem duplicar) e continua editável."));
 
-    // datalist de clientes do cadastro
     const dlCli = h("datalist"); dlCli.id = "kpi-cli-dl"; clientesCadastro().forEach((c) => { const o = h("option"); o.value = c.nome; dlCli.appendChild(o); }); box.appendChild(dlCli);
 
     // -------- salvamento (ao SAIR/trocar de mês/ano/fechar — NUNCA a cada tecla) --------
-    // V 2.67 (Alexandre): o salvamento a cada tecla re-renderizava a aba e fechava os cards
-    // abertos. Agora as alterações ficam marcadas como "não salvas" e são gravadas quando o
-    // coordenador troca de mês/ano, muda de página/aba ou fecha a página (ou no botão "Salvar agora").
     let docId = (() => { const ex = acharOp(st.ano, st.mes); return ex ? (ex._id || ex.id) : null; })();
     let salvando = false, pendente = false, sujo = false;
     const statusEl = h("span", "kpi-salvo-status", "");
@@ -339,8 +332,6 @@
       if (pendente) { pendente = false; salvarAgora(); }
     }
     function flush() { if (sujo || pendente) salvarAgora(); } // grava pendências ao sair/trocar de mês/ano/fechar
-
-    // grava automaticamente ao fechar/esconder a página ou ao sair desta tela (troca de aba/sub-aba)
     const aoEsconder = () => { if (document.visibilityState === "hidden") flush(); };
     const aoSairPagina = () => { flush(); };
     document.addEventListener("visibilitychange", aoEsconder);
@@ -349,9 +340,9 @@
     function limparSaida() { try { obsSaida && obsSaida.disconnect(); } catch (e) {} document.removeEventListener("visibilitychange", aoEsconder); g.removeEventListener("pagehide", aoSairPagina); }
     try { obsSaida = new MutationObserver(() => { if (!box.isConnected) { flush(); limparSaida(); } }); obsSaida.observe(area, { childList: true }); } catch (e) {}
 
-    // -------- resumo do mês (atualiza ao vivo) --------
+    // -------- resumo do mês (cards) — SEMPRE o mês inteiro, p/ gestão --------
     const cards = h("div", "coord-kpis"); box.appendChild(cards);
-    function recomputarTotais() {
+    function recomputarCards() {
       const tot = {}; CAMPOS_NUM.forEach((c) => (tot[c] = 0)); let elevaR = 0;
       st.linhas.forEach((l) => { CAMPOS_NUM.forEach((c) => (tot[c] += n0(l[c]))); elevaR += elevaReal(l); });
       cards.innerHTML = "";
@@ -361,124 +352,143 @@
       { const p = pct(elevaR, tot[ELEVA.prev]); const d = h("div", "coord-kpi"); const v = h("div", "coord-kpi-valor", pctTxt(p)); v.style.color = corPct(p); d.appendChild(v); d.appendChild(h("div", "coord-kpi-rot", "% " + ELEVA.rotulo + " (" + elevaR + "/" + tot[ELEVA.prev] + ")")); cards.appendChild(d); }
     }
 
-    // -------- seletor: escolher cliente + unidade e abrir --------
-    // lembra os cards abertos entre re-renders (por mês/ano)
-    if (kpiAbertas.ano !== st.ano || kpiAbertas.mes !== st.mes) kpiAbertas = { ano: st.ano, mes: st.mes, chaves: [] };
     const keyDe = (l) => normNome(l.Cliente) + "||" + normNome(l.Unidade);
-    const lembrarAberta = (l) => { const k = keyDe(l); if (kpiAbertas.chaves.indexOf(k) < 0) kpiAbertas.chaves.push(k); };
-    const esquecerAberta = (l) => { const k = keyDe(l); const i = kpiAbertas.chaves.indexOf(k); if (i >= 0) kpiAbertas.chaves.splice(i, 1); };
     const acharLinha = (cli, uni) => { const c = normNome(cli), u = normNome(uni); return st.linhas.find((l) => normNome(l.Cliente) === c && normNome(l.Unidade) === u); };
 
-    function numInput(l, campo, onAfter) {
-      const inp = h("input"); inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.inputMode = "numeric"; inp.className = "kpi-inp"; inp.value = l[campo] != null ? l[campo] : 0;
-      inp.addEventListener("focus", () => inp.select());
-      inp.addEventListener("input", () => { l[campo] = inp.value === "" ? 0 : Number(inp.value); if (onAfter) onAfter(); recomputarTotais(); marcarSujo(); });
-      return inp;
-    }
-    function txtInput(l, campo, ph, cls) {
-      const inp = h("input"); inp.type = "text"; inp.className = "kpi-inp kpi-inp-txt" + (cls ? " " + cls : ""); inp.placeholder = ph || ""; inp.value = l[campo] || "";
-      inp.addEventListener("input", () => { l[campo] = inp.value; marcarSujo(); });
-      return inp;
-    }
-    function secao(titulo, preencher) { const s = h("div", "kpi-fill-sec"); s.appendChild(h("div", "kpi-fill-sec-t", titulo)); const g = h("div", "kpi-fill-grid"); preencher(g); s.appendChild(g); return s; }
-
-    function montarCorpo(l) {
-      const card = h("div", "kpi-fill-card");
-      card.appendChild(secao("Identificação", (g) => { g.appendChild(rotuloCampo("Gestor", txtInput(l, "Gestor", "gestor"))); }));
-      card.appendChild(secao("Riscos do inventário", (g) => { RISCOS.forEach((r) => g.appendChild(rotuloCampo(r.rotulo, numInput(l, r.chave)))); }));
-
-      const pctRefs = {};
-      const upPct = () => GRUPOS.forEach((grp) => { const p = pct(l[grp.real], l[grp.prev]); const sp = pctRefs[grp.chave]; sp.textContent = pctTxt(p); sp.style.color = corPct(p); });
-      GRUPOS.forEach((grp) => { card.appendChild(secao(grp.rotulo, (g) => {
-        g.appendChild(rotuloCampo("Previsto", numInput(l, grp.prev, upPct)));
-        g.appendChild(rotuloCampo("Realizado", numInput(l, grp.real, upPct)));
-        const sp = h("span", "kpi-pct-box"); pctRefs[grp.chave] = sp; g.appendChild(rotuloCampo("%", sp));
-      })); });
-
-      let spER, spEP;
-      const upEleva = () => { const er = elevaReal(l); spER.textContent = er; const p = pct(er, l[ELEVA.prev]); spEP.textContent = pctTxt(p); spEP.style.color = corPct(p); };
-      card.appendChild(secao(ELEVA.rotulo + " — Realizado = soma de Jurídico + PCD + DDS + COERGO + Outras", (g) => {
-        CONTADORES.forEach((c) => g.appendChild(rotuloCampo(c.rotulo, numInput(l, c.chave, upEleva))));
-        g.appendChild(rotuloCampo("Previsto", numInput(l, ELEVA.prev, upEleva)));
-        spER = h("span", "kpi-pct-box forte"); g.appendChild(rotuloCampo("Realizado (soma)", spER));
-        spEP = h("span", "kpi-pct-box"); g.appendChild(rotuloCampo("%", spEP));
-      }));
-
-      card.appendChild(secao("Outros", (g) => {
-        g.appendChild(rotuloCampo("Cases reportados", numInput(l, "casesReportados")));
-        g.appendChild(rotuloCampo("Obs. outras demandas", txtInput(l, "outrasObs", "descreva a demanda", "kpi-inp-obs")));
-      }));
-
-      upPct(); upEleva();
-      return card;
-    }
-    const estaAberta = (l) => kpiAbertas.chaves.indexOf(keyDe(l)) >= 0;
-    const tituloLinha = (l) => (l.Cliente || "—") + (l.Unidade ? " · " + l.Unidade : " · (sem unidade)");
-    const areaLinhas = h("div", "kpi-acc"); // lista de LINHAS (abre/fecha cada uma, como na planilha antiga)
+    // -------- ADICIONAR novo cliente/unidade (só adiciona; editar é direto na tabela) --------
     let filtro;
-    function montarLinha(l) {
-      const item = h("div", "kpi-acc-item" + (estaAberta(l) ? " aberta" : ""));
-      const head = h("div", "kpi-acc-head");
-      const btn = h("button", "kpi-acc-toggle"); btn.type = "button";
-      const seta = h("span", "kpi-acc-seta", estaAberta(l) ? "▾" : "▸");
-      btn.appendChild(seta); btn.appendChild(h("span", "kpi-acc-titulo", tituloLinha(l)));
-      const bRem = h("button", "btn-excluir kpi-mini", "Remover"); bRem.type = "button"; bRem.title = "Remove esta linha do mês.";
-      bRem.addEventListener("click", (e) => { e.stopPropagation(); if (!window.confirm("Remover " + tituloLinha(l) + " deste mês?")) return; const i = st.linhas.indexOf(l); if (i >= 0) st.linhas.splice(i, 1); esquecerAberta(l); renderLinhas(); recomputarTotais(); marcarSujo(); });
-      head.appendChild(btn); head.appendChild(bRem);
-      const corpo = h("div", "kpi-acc-corpo");
-      const aplicar = (abrir) => { if (abrir) { lembrarAberta(l); corpo.innerHTML = ""; corpo.appendChild(montarCorpo(l)); corpo.hidden = false; seta.textContent = "▾"; item.classList.add("aberta"); } else { esquecerAberta(l); corpo.innerHTML = ""; corpo.hidden = true; seta.textContent = "▸"; item.classList.remove("aberta"); } };
-      btn.addEventListener("click", () => aplicar(!estaAberta(l)));
-      if (estaAberta(l)) aplicar(true); else corpo.hidden = true;
-      item.appendChild(head); item.appendChild(corpo);
-      return item;
-    }
-    function linhasUnicas() { const vistos = {}; return st.linhas.filter((l) => { if (!String(l.Cliente || "").trim()) return false; const k = keyDe(l); if (vistos[k]) return false; vistos[k] = 1; return true; }); }
-    function renderLinhas() {
-      areaLinhas.innerHTML = "";
-      const todas = linhasUnicas();
-      if (!todas.length) { areaLinhas.appendChild(h("div", "aet-nota", "Nenhuma linha neste mês ainda. Use “Adicionar / abrir” acima para incluir um cliente/unidade.")); return; }
-      const termo = normNome((filtro && filtro.value) || "");
-      const vis = termo ? todas.filter((l) => normNome((l.Cliente || "") + " " + (l.Unidade || "")).indexOf(termo) >= 0) : todas;
-      const barra = h("div", "kpi-acc-barra");
-      barra.appendChild(h("span", "aet-rot", vis.length + " de " + todas.length + " linha(s)"));
-      const bT = h("button", "btn-cad-secundario kpi-mini", "Abrir todas"); bT.type = "button"; bT.addEventListener("click", () => { vis.forEach((l) => lembrarAberta(l)); renderLinhas(); });
-      const bN = h("button", "btn-cad-secundario kpi-mini", "Fechar todas"); bN.type = "button"; bN.addEventListener("click", () => { kpiAbertas.chaves = []; renderLinhas(); });
-      barra.appendChild(bT); barra.appendChild(bN); areaLinhas.appendChild(barra);
-      if (!vis.length) { areaLinhas.appendChild(h("div", "aet-nota", "Nenhuma linha encontrada para “" + (filtro ? filtro.value : "") + "”.")); return; }
-      vis.forEach((l) => areaLinhas.appendChild(montarLinha(l)));
-    }
-
     const seletor = h("div", "kpi-fill-seletor");
     const inCli = h("input"); inCli.type = "text"; inCli.className = "kpi-inp kpi-inp-txt"; inCli.setAttribute("list", "kpi-cli-dl"); inCli.placeholder = "cliente";
-    const dlU = h("datalist"); dlU.id = "kpi-fill-uni-dl"; const inUni = h("input"); inUni.type = "text"; inUni.className = "kpi-inp kpi-inp-txt"; inUni.setAttribute("list", dlU.id); inUni.placeholder = "unidade";
+    const dlU = h("datalist"); dlU.id = "kpi-add-uni-dl"; const inUni = h("input"); inUni.type = "text"; inUni.className = "kpi-inp kpi-inp-txt"; inUni.setAttribute("list", dlU.id); inUni.placeholder = "unidade";
     const encherUni = () => { dlU.innerHTML = ""; unidadesDoCliente(inCli.value).forEach((u) => { const o = h("option"); o.value = u; dlU.appendChild(o); }); };
     encherUni(); inCli.addEventListener("input", encherUni);
-    const abrirDoSeletor = () => {
+    const adicionar = () => {
       const cli = String(inCli.value).trim(); if (!cli) { inCli.focus(); return; }
       const uni = String(inUni.value).trim();
       let l = acharLinha(cli, uni);
-      if (!l) { l = { Cliente: cli, Unidade: uni, Gestor: "" }; st.linhas.push(l); aplicarAutoNasLinhas(st.linhas, st.ano, st.mes); marcarSujo(); }
-      lembrarAberta(l); inCli.value = ""; inUni.value = ""; encherUni(); if (filtro) filtro.value = ""; renderLinhas(); recomputarTotais();
-      const alvo = Array.from(areaLinhas.querySelectorAll(".kpi-acc-item.aberta")).pop(); if (alvo && alvo.scrollIntoView) { try { alvo.scrollIntoView({ block: "nearest" }); } catch (e) {} }
+      if (!l) { l = { Cliente: cli, Unidade: uni, Gestor: "" }; st.linhas.push(l); aplicarAutoNasLinhas(st.linhas, st.ano, st.mes); marcarSujo(); if (BI.avisar) BI.avisar("Linha adicionada: " + cli + (uni ? " · " + uni : "")); }
+      else if (BI.avisar) BI.avisar("Essa linha já existe no mês.");
+      inCli.value = ""; inUni.value = ""; encherUni();
+      if (filtro) filtro.value = cli + (uni ? " " + uni : "");
+      redesenhar(); inCli.focus();
     };
-    const bAbrir = h("button", "btn-cad-primario", "Adicionar / abrir"); bAbrir.type = "button"; bAbrir.addEventListener("click", abrirDoSeletor);
-    inUni.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); abrirDoSeletor(); } });
-    seletor.appendChild(rotuloCampo("Cliente", inCli)); seletor.appendChild(rotuloCampo("Unidade", inUni)); seletor.appendChild(dlU);
-    { const w = h("div", "kpi-campo"); w.appendChild(h("span", "aet-rot", " ")); w.appendChild(bAbrir); seletor.appendChild(w); }
+    const bAdd = h("button", "btn-cad-primario", "Adicionar"); bAdd.type = "button"; bAdd.title = "Adiciona um novo cliente/unidade ao mês. Para preencher, edite direto na tabela."; bAdd.addEventListener("click", adicionar);
+    inUni.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } });
+    seletor.appendChild(rotuloCampo("Novo cliente", inCli)); seletor.appendChild(rotuloCampo("Unidade", inUni)); seletor.appendChild(dlU);
+    { const w = h("div", "kpi-campo"); w.appendChild(h("span", "aet-rot", " ")); w.appendChild(bAdd); seletor.appendChild(w); }
     box.appendChild(seletor);
 
-    // filtro + lista de linhas (ver tudo em linhas, abrir uma a uma)
+    // -------- FILTRO (vazio = visão geral; com texto = só a linha específica) --------
     const barraFiltro = h("div", "kpi-fill-chips");
-    barraFiltro.appendChild(h("span", "aet-rot", "Filtrar linhas:"));
-    filtro = h("input", "kpi-inp kpi-inp-txt"); filtro.type = "text"; filtro.placeholder = "digite cliente ou unidade"; filtro.addEventListener("input", () => renderLinhas());
+    barraFiltro.appendChild(h("span", "aet-rot", "Filtrar:"));
+    filtro = h("input", "kpi-inp kpi-inp-txt"); filtro.type = "text"; filtro.placeholder = "cliente ou unidade — vazio = ver todos"; filtro.addEventListener("input", () => redesenhar());
     barraFiltro.appendChild(filtro);
+    const bVerTodos = h("button", "btn-cad-secundario kpi-mini", "Ver todos"); bVerTodos.type = "button"; bVerTodos.addEventListener("click", () => { filtro.value = ""; redesenhar(); });
+    barraFiltro.appendChild(bVerTodos);
     box.appendChild(barraFiltro);
-    box.appendChild(areaLinhas);
+
+    // -------- TABELA (visão geral, editável direto) --------
+    let _dlSeq = 0;
+    const wrap = h("div", "tabela-scroll"); const tb = h("table", "tabela-dados kpi-grade kpi-grade-fixa");
+    const thead = h("thead"); const tr1 = h("tr");
+    const thCli = h("th", null, "Cliente"); thCli.rowSpan = 2; tr1.appendChild(thCli);
+    const thUni = h("th", null, "Unidade"); thUni.rowSpan = 2; tr1.appendChild(thUni);
+    const thGes = h("th", null, "Gestor"); thGes.rowSpan = 2; tr1.appendChild(thGes);
+    const thR = h("th", null, "Riscos (inventário)"); thR.colSpan = RISCOS.length; thR.style.textAlign = "center"; tr1.appendChild(thR);
+    GRUPOS.forEach((grp) => { const th = h("th", null, grp.rotulo); th.colSpan = 3; th.style.textAlign = "center"; tr1.appendChild(th); });
+    CONTADORES.forEach((c) => { const th = h("th", null, c.rotulo); th.rowSpan = 2; tr1.appendChild(th); });
+    const thCases = h("th", null, "Cases reportados"); thCases.rowSpan = 2; tr1.appendChild(thCases);
+    const thObs = h("th", null, "Obs. outras demandas"); thObs.rowSpan = 2; tr1.appendChild(thObs);
+    const thE = h("th", null, ELEVA.rotulo); thE.colSpan = 3; thE.style.textAlign = "center"; tr1.appendChild(thE);
+    const thAcao = h("th", null, ""); thAcao.rowSpan = 2; tr1.appendChild(thAcao);
+    const tr2 = h("tr");
+    RISCOS.forEach((r) => tr2.appendChild(h("th", null, r.rotulo)));
+    GRUPOS.forEach(() => { ["Prev.", "Real.", "%"].forEach((x) => tr2.appendChild(h("th", null, x))); });
+    ["Prev.", "Real. (soma)", "%"].forEach((x) => tr2.appendChild(h("th", null, x)));
+    thead.appendChild(tr1); thead.appendChild(tr2); tb.appendChild(thead);
+    const tbody = h("tbody"); tb.appendChild(tbody);
+
+    const refsLin = []; const refTotais = {};
+    function inputNum(l, campo) {
+      const inp = h("input"); inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.inputMode = "numeric"; inp.value = l[campo] != null ? l[campo] : 0; inp.className = "kpi-inp";
+      inp.addEventListener("focus", () => inp.select());
+      inp.addEventListener("input", () => { l[campo] = inp.value === "" ? 0 : Number(inp.value); recomputar(); marcarSujo(); });
+      return inp;
+    }
+    function montarLinha(l) {
+      const tr = h("tr");
+      const tdC = h("td"); const inC = h("input"); inC.type = "text"; inC.value = l.Cliente || ""; inC.className = "kpi-inp kpi-inp-txt"; inC.setAttribute("list", "kpi-cli-dl"); inC.placeholder = "cliente"; tdC.appendChild(inC); tr.appendChild(tdC);
+      const tdU = h("td"); const inU = h("input"); inU.type = "text"; inU.value = l.Unidade || ""; inU.className = "kpi-inp kpi-inp-txt"; inU.placeholder = "unidade";
+      const dlUR = h("datalist"); dlUR.id = "kpi-uni-dl-" + (_dlSeq++); inU.setAttribute("list", dlUR.id);
+      const encher = () => { dlUR.innerHTML = ""; unidadesDoCliente(inC.value).forEach((u) => { const o = h("option"); o.value = u; dlUR.appendChild(o); }); };
+      encher();
+      inC.addEventListener("input", () => { l.Cliente = inC.value; encher(); marcarSujo(); });
+      inU.addEventListener("input", () => { l.Unidade = inU.value; marcarSujo(); });
+      tdU.appendChild(inU); tdU.appendChild(dlUR); tr.appendChild(tdU);
+      const tdG = h("td"); const inG = h("input"); inG.type = "text"; inG.value = l.Gestor || ""; inG.className = "kpi-inp kpi-inp-txt"; inG.addEventListener("input", () => { l.Gestor = inG.value; marcarSujo(); }); tdG.appendChild(inG); tr.appendChild(tdG);
+      RISCOS.forEach((r) => { const td = h("td"); td.appendChild(inputNum(l, r.chave)); tr.appendChild(td); });
+      const refs = {};
+      GRUPOS.forEach((grp) => {
+        const tdP = h("td"); tdP.appendChild(inputNum(l, grp.prev)); tr.appendChild(tdP);
+        const tdR = h("td"); tdR.appendChild(inputNum(l, grp.real)); tr.appendChild(tdR);
+        const tdPct = h("td"); const sp = h("span", "kpi-pct"); tdPct.appendChild(sp); tr.appendChild(tdPct); refs[grp.chave] = sp;
+      });
+      CONTADORES.forEach((c) => { const td = h("td"); td.appendChild(inputNum(l, c.chave)); tr.appendChild(td); });
+      { const td = h("td"); td.appendChild(inputNum(l, "casesReportados")); tr.appendChild(td); }
+      const tdO = h("td"); const inO = h("input"); inO.type = "text"; inO.value = l.outrasObs || ""; inO.className = "kpi-inp kpi-inp-obs"; inO.placeholder = "descreva a demanda"; inO.addEventListener("input", () => { l.outrasObs = inO.value; marcarSujo(); }); tdO.appendChild(inO); tr.appendChild(tdO);
+      const tdEP = h("td"); tdEP.appendChild(inputNum(l, ELEVA.prev)); tr.appendChild(tdEP);
+      const tdER = h("td"); const spR = h("span"); spR.style.fontWeight = "600"; tdER.appendChild(spR); tr.appendChild(tdER);
+      const tdEPct = h("td"); const spPct = h("span", "kpi-pct"); tdEPct.appendChild(spPct); tr.appendChild(tdEPct);
+      refs.__eleva = { real: spR, pct: spPct };
+      const tdA = h("td"); const bx = h("button", "btn-excluir", "×"); bx.type = "button"; bx.title = "Remover cliente"; bx.addEventListener("click", () => { const i = st.linhas.indexOf(l); if (i >= 0) { st.linhas.splice(i, 1); marcarSujo(); redesenhar(); } }); tdA.appendChild(bx); tr.appendChild(tdA);
+      refsLin.push({ l, refs });
+      return tr;
+    }
+    let trTotal = null;
+    function montarTotal() {
+      trTotal = h("tr", "kpi-total");
+      const tdT = h("td", null, "TOTAL"); tdT.style.fontWeight = "700"; trTotal.appendChild(tdT); trTotal.appendChild(h("td")); trTotal.appendChild(h("td"));
+      RISCOS.forEach((r) => { const td = h("td", null, "0"); td.style.fontWeight = "700"; trTotal.appendChild(td); refTotais[r.chave] = td; });
+      GRUPOS.forEach((grp) => { const p = h("td", null, "0"); const r = h("td", null, "0"); const pc = h("td"); const sp = h("span", "kpi-pct"); pc.appendChild(sp); trTotal.appendChild(p); trTotal.appendChild(r); trTotal.appendChild(pc); refTotais[grp.chave] = { p, r, pc: sp }; });
+      CONTADORES.forEach((c) => { const td = h("td", null, "0"); trTotal.appendChild(td); refTotais[c.chave] = td; });
+      { const td = h("td", null, "0"); td.style.fontWeight = "700"; trTotal.appendChild(td); refTotais.casesReportados = td; }
+      trTotal.appendChild(h("td"));
+      const ep = h("td", null, "0"); ep.style.fontWeight = "700"; const er = h("td", null, "0"); er.style.fontWeight = "700"; const epc = h("td"); const esp = h("span", "kpi-pct"); epc.appendChild(esp); trTotal.appendChild(ep); trTotal.appendChild(er); trTotal.appendChild(epc); refTotais.__eleva = { p: ep, r: er, pc: esp };
+      trTotal.appendChild(h("td"));
+      tbody.appendChild(trTotal);
+    }
+    function linhasVisiveis() {
+      const vistos = {}; const unicas = st.linhas.filter((l) => { if (!String(l.Cliente || "").trim()) return true; const k = keyDe(l); if (vistos[k]) return false; vistos[k] = 1; return true; });
+      const termo = normNome((filtro && filtro.value) || "");
+      return termo ? unicas.filter((l) => normNome((l.Cliente || "") + " " + (l.Unidade || "")).indexOf(termo) >= 0) : unicas;
+    }
+    function redesenhar() {
+      tbody.innerHTML = ""; refsLin.length = 0;
+      const vis = linhasVisiveis();
+      vis.forEach((l) => tbody.appendChild(montarLinha(l)));
+      if (!vis.length) { const tr = h("tr"); const td = h("td", null, (filtro && filtro.value) ? "Nenhuma linha para esse filtro." : "Nenhuma linha neste mês — use “Adicionar”."); td.colSpan = 40; td.style.cssText = "padding:14px;color:#8a7a78"; tr.appendChild(td); tbody.appendChild(tr); }
+      montarTotal(); recomputar();
+    }
+    function recomputar() {
+      const tot = {}; CAMPOS_NUM.forEach((c) => (tot[c] = 0)); let totElevaReal = 0;
+      refsLin.forEach(({ l, refs }) => {
+        GRUPOS.forEach((grp) => { const p = pct(l[grp.real], l[grp.prev]); refs[grp.chave].textContent = pctTxt(p); refs[grp.chave].style.color = corPct(p); });
+        const er = elevaReal(l); const ep = pct(er, l[ELEVA.prev]); refs.__eleva.real.textContent = er; refs.__eleva.pct.textContent = pctTxt(ep); refs.__eleva.pct.style.color = corPct(ep);
+        CAMPOS_NUM.forEach((c) => (tot[c] += n0(l[c]))); totElevaReal += er;
+      });
+      RISCOS.forEach((r) => { if (refTotais[r.chave]) refTotais[r.chave].textContent = tot[r.chave]; });
+      GRUPOS.forEach((grp) => { const t = refTotais[grp.chave]; if (!t) return; t.p.textContent = tot[grp.prev]; t.r.textContent = tot[grp.real]; const p = pct(tot[grp.real], tot[grp.prev]); t.pc.textContent = pctTxt(p); t.pc.style.color = corPct(p); });
+      CONTADORES.forEach((c) => { if (refTotais[c.chave]) refTotais[c.chave].textContent = tot[c.chave]; });
+      if (refTotais.casesReportados) refTotais.casesReportados.textContent = tot.casesReportados;
+      if (refTotais.__eleva) { const t = refTotais.__eleva; t.p.textContent = tot[ELEVA.prev]; t.r.textContent = totElevaReal; const p = pct(totElevaReal, tot[ELEVA.prev]); t.pc.textContent = pctTxt(p); t.pc.style.color = corPct(p); }
+      recomputarCards();
+    }
+    wrap.appendChild(tb); box.appendChild(wrap);
 
     const rodape = h("div", "kpi-fill-rodape");
     const bSync = h("button", "btn-cad-secundario", "↻ Atualizar do SIGE"); bSync.type = "button"; bSync.title = "Relê os registros do SIGE e reaplica o abastecimento automático neste mês (sem duplicar).";
     bSync.addEventListener("click", async () => { flush(); bSync.disabled = true; try { await DB().recarregar(["kpiOperacional", "kpiInconsistencia", "avaliacaoErgonomica", "aet", "planoAcao", "compativeis", "absenteismo", "cronograma"]); } catch (e) { console.error(e); } anoOp = st.ano; mesOp = st.mes; kpiRascunho = null; renderPreenchimento(area); if (BI.avisar) BI.avisar("KPIs atualizados com o que foi feito no SIGE."); });
-    const bSalvarAgora = h("button", "btn-cad-secundario", "Salvar agora"); bSalvarAgora.type = "button"; bSalvarAgora.title = "O preenchimento já é salvo sozinho; use este botão só se quiser forçar o salvamento na hora.";
+    const bSalvarAgora = h("button", "btn-cad-secundario", "Salvar agora"); bSalvarAgora.type = "button"; bSalvarAgora.title = "O preenchimento já é salvo sozinho ao sair; use para forçar o salvamento na hora.";
     bSalvarAgora.addEventListener("click", () => salvarAgora());
     rodape.appendChild(bSync); rodape.appendChild(bSalvarAgora);
     const bImp = botaoImportar(area); if (bImp) rodape.appendChild(bImp);
@@ -486,7 +496,7 @@
     box.appendChild(rodape);
     area.appendChild(box);
 
-    renderLinhas(); recomputarTotais(); setStatus(sujo ? "pendente" : "");
+    redesenhar(); setStatus(sujo ? "pendente" : "");
   }
 
   // meses com doc de KPI no ano; seleção efetiva do dashboard (vazio = todos com dados).

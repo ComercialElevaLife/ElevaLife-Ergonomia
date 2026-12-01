@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.68 — 01/12/2026
+
+**Correção definitiva do desfoque “que fugia ao salvar” (fotos em pé).** Causa-raiz encontrada: ao girar a foto para a horizontal (automático nas fotos em pé, ou pelo botão “Girar”), a função de rotação deixava o contexto do canvas com a rotação de 90° AINDA ativa. Na conferência o preview usava uma cópia limpa, então aparecia certo; mas ao GRAVAR, o desfoque era desenhado nesse canvas com a transformação pendente e saía girado/fora do lugar (ou sumia). Agora a rotação zera a transformação ao terminar (save/restore), e o desfoque é gravado exatamente onde foi marcado — confirmado com foto real de celular (orientação EXIF), em pé e deitada, no toque e no arraste. *(`js/fotos.js`.)*
+
+**KPIs recorrentes — volta a visão geral em tabela, com filtro.** A pedido da coordenação, o preenchimento volta a ser a **tabela de visão geral** (todos os clientes, todas as colunas), editável direto na célula — ideal para a gestão. Novidades mantidas: um **filtro** no topo (digite cliente/unidade para ver só aquela linha; vazio = todos); o botão ao lado do cliente/unidade agora **só adiciona** um novo cliente/unidade (o preenchimento é direto na tabela, sem “abrir”); **salvamento automático ao sair/trocar de mês/fechar** (não a cada tecla, para não fechar/recarregar no meio da digitação); e **linhas repetidas** (mesmo cliente+unidade) continuam sendo mescladas. *(`js/kpi-operacional.js`, `css/style.css`.)*
+
+Service worker subiu para `sige-v183`.
+
 ## V 2.67 — 01/12/2026
 
 **KPIs recorrentes — não fecha mais ao digitar, visão em linhas e sem duplicatas.** Três ajustes no preenchimento:

@@ -51,7 +51,11 @@
     const r = document.createElement("canvas");
     r.width = cv.height; r.height = cv.width;
     const cx = r.getContext("2d");
-    cx.translate(r.width, 0); cx.rotate(Math.PI / 2); cx.drawImage(cv, 0, 0);
+    // V 2.68 (Alexandre): save/restore ZERA a transformação ao final. Sem isso, o contexto
+    // do canvas girado ficava com a rotação de 90° ativa; depois, ao GRAVAR, o aplicar()
+    // desenhava o desfoque nesse mesmo contexto e ele saía girado/fora do lugar (na
+    // conferência o preview usava uma cópia limpa, por isso aparecia certo e só "fugia" ao salvar).
+    cx.save(); cx.translate(r.width, 0); cx.rotate(Math.PI / 2); cx.drawImage(cv, 0, 0); cx.restore();
     return r;
   }
   // Transforma as caixas (rostos marcados) junto com um giro de 90° horário.
@@ -85,6 +89,10 @@
   // Desfoque em mosaico (funciona em todos os navegadores, inclusive iPad) ou tarja solida.
   function aplicar(cv, caixas, modo) {
     const cx = cv.getContext("2d");
+    // V 2.68 (Alexandre): GARANTE transformação neutra antes de desenhar o desfoque. Blindagem
+    // extra: se o canvas chegar com qualquer transform residual (ex.: de um giro), o desfoque
+    // sairia girado/fora do lugar ao gravar a foto. Com isto, ele é sempre gravado no lugar certo.
+    try { cx.setTransform(1, 0, 0, 1, 0, 0); } catch (e) { /* navegadores muito antigos */ }
     caixas.forEach((c) => {
       const x = Math.max(0, Math.floor(c.x)), y = Math.max(0, Math.floor(c.y)), w = Math.min(cv.width - x, Math.ceil(c.w)), h = Math.min(cv.height - y, Math.ceil(c.h));
       if (w < 2 || h < 2) return;
