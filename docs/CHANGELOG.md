@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.61 — 01/12/2026
+
+**Anonimização — tocar no rosto já desfoca ali.** Os ergonomistas relataram que não conseguiam colocar o desfoque no rosto (só ficava um desfoque “no meio da foto”). O motivo: para adicionar um desfoque era preciso **arrastar** um retângulo; quem apenas **tocava/clicava** no rosto não adicionava nada (um toque só removia marcação), então sobrava apenas o rosto detectado automaticamente (em geral no centro). Agora, **tocar (ou clicar) em qualquer parte da foto adiciona um desfoque ali**; para uma área maior, continua dando para arrastar; tocar de novo em cima da marcação remove. *(`js/fotos.js`.)*
+
+Service worker subiu para `sige-v176`.
+
+## V 2.60 — 01/12/2026
+
+**Anonimização de rostos — remover um desfoque feito errado.** Na tela de conferência de anonimização das fotos (AEP e AET), além de clicar numa marcação para retirá-la, agora há os botões **"↶ Desfazer último"** (remove a última marcação adicionada) e **"🗑 Limpar marcações"** (remove todas, com confirmação). O texto de ajuda da tela também deixa claro como remover um desfoque/tarja. *(`js/fotos.js`.)*
+
+Service worker subiu para `sige-v175`.
+
 ## V 2.59 — 30/11/2026
 
 **AET — botão "Salvar rascunho" (salvar e continuar depois).** No editor da AET há agora um botão **"Salvar rascunho"** ao lado do "Salvar AET". Ele grava a AET **como está** (status **"Em elaboração"**) para você sair e continuar depois, exigindo apenas a **identificação** (cliente, unidade, setor, posto, cargo e data) — não cobriga a preencher fatores, graduação, ferramentas, etc. Os fatores já nomeados (e suas ações) são salvos e voltam ao reabrir a AET em **AET › AETs**; fatores ainda sem nome são ignorados para não poluir o Inventário. Ao finalizar depois no "Salvar AET", a validação completa volta a valer e o status é promovido de "Em elaboração" para "A validar". *(`js/aet.js`.)*

@@ -107,7 +107,7 @@
       const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
       const fundo = h("div", "aet-modal-fundo fotos-anon-fundo"); const cx0 = h("div", "aet-modal fotos-anon"); fundo.appendChild(cx0);
       cx0.appendChild(h("div", "aet-modal-titulo", "Anonimizar rostos – " + nome));
-      cx0.appendChild(h("div", "aet-nota", (aviso ? aviso + " " : "") + "Os rostos encontrados estão marcados. Clique numa marcação para retirá-la; arraste sobre a foto para marcar um rosto que não foi encontrado. A foto é enviada já com os rostos desfocados ou cobertos."));
+      cx0.appendChild(h("div", "aet-nota", (aviso ? aviso + " " : "") + "Os rostos encontrados já estão marcados. Para desfocar outro rosto, TOQUE (ou clique) em cima dele — o desfoque aparece ali; para uma área maior, arraste sobre a foto. Para REMOVER um desfoque feito errado, toque de novo em cima da marcação, ou use “Desfazer último” / “Limpar marcações”. A foto é enviada já com os rostos desfocados ou cobertos."));
       let modo = "desfocar";
       const barraModo = h("div", "fotos-anon-modo");
       [["desfocar", "Desfocar"], ["tarja", "Cobrir com tarja"]].forEach(([v, t]) => { const l = h("label", "aet-radio"); const r = h("input"); r.type = "radio"; r.name = "anon-modo"; r.value = v; r.checked = v === modo; r.addEventListener("change", () => { modo = v; desenhar(); }); l.appendChild(r); l.appendChild(h("span", null, t)); barraModo.appendChild(l); });
@@ -122,6 +122,16 @@
         desenhar();
       });
       barraModo.appendChild(bGirar);
+      // V 2.60 (Alexandre): remover desfoque/marcação feito errado — desfazer o último ou limpar todos.
+      // (Além de clicar numa marcação para retirá-la.)
+      const bDesfazer = h("button", "btn-cad-secundario fotos-anon-undo", "↶ Desfazer último"); bDesfazer.type = "button";
+      bDesfazer.title = "Remove a última marcação (desfoque/tarja) que você adicionou.";
+      bDesfazer.addEventListener("click", () => { if (lista.length) { lista.pop(); desenhar(); } });
+      barraModo.appendChild(bDesfazer);
+      const bLimpar = h("button", "btn-cad-secundario fotos-anon-limpar", "🗑 Limpar marcações"); bLimpar.type = "button";
+      bLimpar.title = "Remove TODAS as marcações (desfoque/tarja) desta foto.";
+      bLimpar.addEventListener("click", () => { if (lista.length && window.confirm("Remover todas as marcações de desfoque/tarja desta foto?")) { lista.length = 0; desenhar(); } });
+      barraModo.appendChild(bLimpar);
       const cont = h("span", "fotos-anon-cont"); barraModo.appendChild(cont); cx0.appendChild(barraModo);
       let trabalho = cv; // canvas de trabalho (pode ser girado pelo usuário)
       const tela = h("canvas", "fotos-anon-tela"); tela.width = cv.width; tela.height = cv.height; cx0.appendChild(tela);
@@ -133,6 +143,7 @@
         ctx.lineWidth = Math.max(3, trabalho.width / 300); lista.forEach((c) => { ctx.strokeStyle = c.auto ? "#00c853" : "#ffab00"; ctx.strokeRect(c.x, c.y, c.w, c.h); });
         if (arrasto) { ctx.strokeStyle = "#ffab00"; ctx.setLineDash([10, 6]); ctx.strokeRect(arrasto.x, arrasto.y, arrasto.w, arrasto.h); ctx.setLineDash([]); }
         cont.textContent = lista.length ? `${lista.length} rosto(s) marcado(s)` : "Nenhum rosto marcado";
+        bDesfazer.disabled = bLimpar.disabled = !lista.length;
       }
       const pos = (ev) => { const r = tela.getBoundingClientRect(); const p = ev.touches ? ev.touches[0] : ev; return { x: (p.clientX - r.left) * tela.width / r.width, y: (p.clientY - r.top) * tela.height / r.height }; };
       let ini = null, atual = null;
@@ -140,8 +151,17 @@
       const move = (ev) => { if (!ini) return; ev.preventDefault(); const p = pos(ev); atual = { x: Math.min(ini.x, p.x), y: Math.min(ini.y, p.y), w: Math.abs(p.x - ini.x), h: Math.abs(p.y - ini.y) }; desenhar(atual); };
       const fim = (ev) => {
         if (!ini) return; ev.preventDefault();
-        if (atual && atual.w > 8 && atual.h > 8) lista.push(Object.assign({ auto: false }, atual));
-        else { const i = lista.findIndex((c) => ini.x >= c.x && ini.x <= c.x + c.w && ini.y >= c.y && ini.y <= c.y + c.h); if (i >= 0) lista.splice(i, 1); }
+        if (atual && atual.w > 8 && atual.h > 8) {
+          // arraste: marca a área desenhada
+          lista.push(Object.assign({ auto: false }, atual));
+        } else {
+          // V 2.61 (Alexandre): toque/clique simples. Se caiu EM CIMA de uma marcação, remove-a;
+          // se caiu numa área livre, ADICIONA um desfoque ali (antes só o arraste adicionava, então
+          // quem tocava no rosto não conseguia desfocar e sobrava só o rosto detectado no centro).
+          const i = lista.findIndex((c) => ini.x >= c.x && ini.x <= c.x + c.w && ini.y >= c.y && ini.y <= c.y + c.h);
+          if (i >= 0) lista.splice(i, 1);
+          else { const lado = Math.round(Math.min(trabalho.width, trabalho.height) * 0.18); lista.push({ auto: false, x: Math.max(0, ini.x - lado / 2), y: Math.max(0, ini.y - lado / 2), w: lado, h: lado }); }
+        }
         ini = null; atual = null; desenhar();
       };
       tela.addEventListener("mousedown", comeca); tela.addEventListener("mousemove", move); g.addEventListener("mouseup", fim);
