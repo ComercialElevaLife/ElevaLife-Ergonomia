@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.71 — 01/12/2026
+
+**Cases — vínculo com a ação concluída que o case representa.** No formulário de case (antes/depois), além do posto de trabalho, o ergonomista agora escolhe no campo **“Ação concluída vinculada”** qual ação do Plano de Ação aquele case representa. A lista mostra **apenas as ações concluídas** do cliente/unidade do case (nº da ação, setor/posto, descrição e data de conclusão) e se atualiza ao trocar o cliente ou a unidade. O vínculo é salvo no case e aparece no detalhe. *(`js/cases.js`.)*
+
+Service worker subiu para `sige-v186`.
+
 ## V 2.70 — 01/12/2026
 
 **Cadastro Interno — exclusivo do Administrador.** A aba **Cadastro Interno** (Ergonomistas, Certificado de Calibração, Usuários) estava aparecendo para o ergonomista (perfil Consultor). Agora ela só aparece para o **Administrador** (coordenador); ergonomista e cliente não veem mais essa aba. Reforço no código para também bloquear o acesso direto por link. *(`css/style.css`, `js/app.js`.)*

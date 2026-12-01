@@ -37,6 +37,27 @@
     return ((BI.dados && BI.dados.unidade) || []).filter((u) => eidDe(u) === id).map((u) => u.Unidade).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR"));
   }
 
+  // V 2.71 (Alexandre): o case é vinculado à AÇÃO CONCLUÍDA do Plano de Ação que ele representa.
+  function acaoConcl(a) { return !!(a && (a["Dt Conclusao"] || a["Status Execucao"] === "Concluida")); }
+  function labelAcao(a) {
+    const nr = (a["Nr Acao"] != null && a["Nr Acao"] !== "") ? "A-" + String(a["Nr Acao"]).padStart(2, "0") : "";
+    const onde = [a.Setor, a["Posto Trabalho"]].filter(Boolean).join(" / ");
+    const txt = String(a["Acao Recomendada"] || a["Fator Risco Nome"] || "Ação").trim();
+    const dt = a["Dt Conclusao"] ? " (concl. " + dataBR(a["Dt Conclusao"]) + ")" : "";
+    return [nr, onde].filter(Boolean).join(" · ") + (nr || onde ? " · " : "") + txt + dt;
+  }
+  function acoesConcluidas(cliente, unidade) {
+    const cid = idDoCliente(cliente); const nu = norm(unidade);
+    const arr = (BI.dados && BI.dados.planoAcao) || [];
+    return arr.filter((a) => {
+      if (!acaoConcl(a)) return false;
+      const aid = a.EmpresaId || (BI.DB && BI.DB.idCliente ? BI.DB.idCliente(a) : "");
+      const okCli = cid ? (aid === cid || norm(a.Cliente) === norm(cliente)) : true;
+      const okUni = nu ? (norm(a.Unidade) === nu || !String(a.Unidade || "").trim()) : true;
+      return okCli && okUni;
+    }).map((a) => ({ id: a._id || a.id, label: labelAcao(a) })).sort((x, y) => x.label.localeCompare(y.label, "pt-BR"));
+  }
+
   function docs() { return (BI.dados && BI.dados.caseErgo) || []; }
   function configAprov() { const d = (BI.dados && BI.dados.caseConfig || []).find((x) => (x._id || x.id) === "aprovadores"); const arr = d && Array.isArray(d.usuarios) && d.usuarios.length ? d.usuarios : APROV_PADRAO; return arr.map((e) => String(e).toLowerCase()); }
   function podeAprovar() { return ehAdmin() || configAprov().indexOf(emailAtual()) !== -1; }
@@ -152,6 +173,7 @@
     mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo));
     box.appendChild(mid);
     if (c.PostoTrabalho) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Posto de trabalho", c.PostoTrabalho)); box.appendChild(info); }
+    if (c.AcaoVinculadaLabel) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Ação concluída vinculada", c.AcaoVinculadaLabel)); box.appendChild(info); }
     if (c.ImpactoDesc) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Descrição do impacto", c.ImpactoDesc)); box.appendChild(info); }
     if (st === "Aprovado" && c.AprovadoPor) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Aprovado por", c.AprovadoPor + (c.AprovadoEm ? " em " + dataBR(c.AprovadoEm) : ""))); box.appendChild(info); }
     const rod = h("div", "case-acoes");
@@ -180,7 +202,7 @@
   // ---- formulário de case
   function formCase(id) {
     const novo = id === "novo";
-    const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
+    const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", AcaoVinculadaId: "", AcaoVinculadaLabel: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
     const l = Object.assign({}, base);
     const box = h("div", "cartao col-12");
     box.appendChild(h("div", "cartao-titulo", novo ? "Novo case" : "Editar case"));
@@ -188,13 +210,28 @@
 
     // Cliente (datalist) + Unidade (datalist)
     const dlC = h("datalist"); dlC.id = "case-cli-dl"; clientes().forEach((c) => { const o = h("option"); o.value = c.nome; dlC.appendChild(o); }); box.appendChild(dlC);
-    const iCli = campo(grid, "Cliente *", "text", l.Cliente, (v) => { l.Cliente = v; encherUni(); }); iCli.setAttribute("list", "case-cli-dl");
+    const iCli = campo(grid, "Cliente *", "text", l.Cliente, (v) => { l.Cliente = v; encherUni(); encherAcoes(); }); iCli.setAttribute("list", "case-cli-dl");
     const dlU = h("datalist"); dlU.id = "case-uni-dl"; box.appendChild(dlU);
-    const iUni = campo(grid, "Unidade", "text", l.Unidade, (v) => { l.Unidade = v; }); iUni.setAttribute("list", "case-uni-dl");
+    const iUni = campo(grid, "Unidade", "text", l.Unidade, (v) => { l.Unidade = v; encherAcoes(); }); iUni.setAttribute("list", "case-uni-dl");
     function encherUni() { dlU.innerHTML = ""; unidadesDoCliente(l.Cliente).forEach((u) => { const o = h("option"); o.value = u; dlU.appendChild(o); }); }
     encherUni();
     // V 2.66 (Alexandre): posto de trabalho do case, preenchido pelo ergonomista.
     const iPosto = campo(grid, "Posto de trabalho", "text", l.PostoTrabalho, (v) => { l.PostoTrabalho = v; }); iPosto.placeholder = "Ex.: Expedição — separação de pedidos";
+    // V 2.71 (Alexandre): vincula a AÇÃO CONCLUÍDA do Plano de Ação que este case representa.
+    const wrapAcao = h("label", "case-campo"); wrapAcao.appendChild(h("span", "aet-rot", "Ação concluída vinculada"));
+    const selAcao = h("select", "kpi-inp"); wrapAcao.appendChild(selAcao); grid.appendChild(wrapAcao);
+    function encherAcoes() {
+      const atual = l.AcaoVinculadaId || "";
+      selAcao.innerHTML = "";
+      const o0 = h("option", null, "— selecione a ação concluída —"); o0.value = ""; selAcao.appendChild(o0);
+      const lista = acoesConcluidas(l.Cliente, l.Unidade);
+      lista.forEach((a) => { const o = h("option", null, a.label); o.value = a.id; if (a.id === atual) o.selected = true; selAcao.appendChild(o); });
+      // mantém a ação já vinculada mesmo se não estiver mais na lista (ex.: outra unidade/filtro)
+      if (atual && !lista.some((a) => a.id === atual)) { const o = h("option", null, (l.AcaoVinculadaLabel || "Ação vinculada") + " (fora do filtro atual)"); o.value = atual; o.selected = true; selAcao.appendChild(o); }
+      if (!lista.length && !atual) { o0.textContent = "— nenhuma ação concluída para este cliente/unidade —"; }
+    }
+    selAcao.addEventListener("change", () => { l.AcaoVinculadaId = selAcao.value; l.AcaoVinculadaLabel = selAcao.value ? selAcao.options[selAcao.selectedIndex].textContent : ""; });
+    encherAcoes();
     campo(grid, "Data do case *", "date", l.DataCase, (v) => { l.DataCase = v; });
     campoSelect(grid, "Risco antigo", RISCOS, l.RiscoAntigo, (v) => { l.RiscoAntigo = v; });
     campoSelect(grid, "Risco atual", RISCOS, l.RiscoAtual, (v) => { l.RiscoAtual = v; });
@@ -225,7 +262,8 @@
         // EmpresaId "GLOBAL" e sumia da listagem — inclusive para o ADM). Bloqueia o salvamento.
         if (!cid) { msg.textContent = "Selecione um cliente CADASTRADO (escolha na lista). O nome digitado não corresponde a nenhum cliente."; msg.style.color = "#C62828"; bSalvar.disabled = false; return; }
         const doc = {
-          EmpresaId: cid, Cliente: String(l.Cliente).trim(), Unidade: l.Unidade || "", PostoTrabalho: String(l.PostoTrabalho || "").trim(), DataCase: l.DataCase,
+          EmpresaId: cid, Cliente: String(l.Cliente).trim(), Unidade: l.Unidade || "", PostoTrabalho: String(l.PostoTrabalho || "").trim(),
+          AcaoVinculadaId: l.AcaoVinculadaId || "", AcaoVinculadaLabel: String(l.AcaoVinculadaLabel || "").trim(), DataCase: l.DataCase,
           RiscoAntigo: l.RiscoAntigo || "", RiscoAtual: l.RiscoAtual || "", ImpactoTipo: l.ImpactoTipo || "", ImpactoDesc: iDesc.value || l.ImpactoDesc || "",
           MidiaAntesChave: l.MidiaAntesChave || "", MidiaAntesTipo: l.MidiaAntesTipo || "", MidiaDepoisChave: l.MidiaDepoisChave || "", MidiaDepoisTipo: l.MidiaDepoisTipo || "",
           Status: novo ? "Pendente" : (l.Status || "Pendente"), EmailErgonomista: novo ? emailAtual() : (l.EmailErgonomista || emailAtual()),
