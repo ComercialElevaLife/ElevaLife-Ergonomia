@@ -2,6 +2,24 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.66 — 01/12/2026
+
+**Cases — campo “Posto de trabalho”.** O formulário de case (novo e edição) ganhou o campo **Posto de trabalho** para o ergonomista preencher (logo depois de Unidade). Ele aparece no título do case, no detalhe expandido da linha e também no cabeçalho do PPT gerado. *(`js/cases.js`.)*
+
+Service worker subiu para `sige-v181`.
+
+## V 2.65 — 01/12/2026
+
+**Correção — desfoque “ia para outro lugar” nas miniaturas das fotos (o bug real).** A foto é salva certa (o desfoque é gravado exatamente onde o ergonomista marcou — confirmado para toque, arraste, foto em pé e giro). O problema estava só na EXIBIÇÃO das miniaturas: elas usavam `object-fit: cover`, que recorta a foto para preencher o quadradinho. Numa foto em pé (retrato), o `cover` cortava justamente o topo — onde fica o rosto — então o desfoque sumia da miniatura ou aparecia deslocado, dando a impressão de que “tinha ido para outro lugar”. Agora as miniaturas usam `object-fit: contain`: mostram a foto inteira, com o desfoque exatamente onde foi gravado, em qualquer orientação. Vale para as miniaturas da AET, dos cases/ações, dos campos de foto (AEP/Plano de Ação) e da galeria do laudo. O laudo em PDF já encaixava a imagem inteira, então lá nunca cortou. *(`css/style.css`, `js/app.js`.)*
+
+Service worker subiu para `sige-v180`.
+
+## V 2.64 — 01/12/2026
+
+**Preenchimento dos KPIs recorrentes — por cliente/unidade e com salvamento automático.** Antes a tela era a planilha inteira (todas as linhas de todos os clientes), obrigando a rolar e arrastar para o lado. Agora o coordenador **escolhe o cliente e a unidade** e abre **só aquela linha** para preencher, num cartão organizado (sem rolagem lateral); dá para **abrir mais de uma linha** quando o ergonomista atende mais de um cliente (botão "Abrir para preencher" ou os atalhos "Abrir rápido" das linhas já existentes no mês). Cada número digitado é **salvo automaticamente** (sem precisar clicar em "Salvar" — fim do risco de esquecer e perder o preenchimento); um aviso mostra "✓ Salvo automaticamente · horário". Os % e o resumo do mês continuam calculados ao vivo, o abastecimento automático do SIGE segue igual, e as linhas dos outros clientes do mês são preservadas a cada gravação. *(`js/kpi-operacional.js`, `css/style.css`.)*
+
+Service worker subiu para `sige-v179`.
+
 ## V 2.63 — 01/12/2026
 
 **Anonimização — botão ✕ para apagar cada desfoque.** Os ergonomistas relataram que, ao salvar a foto, "o desfoque ia para o centro da imagem". A verificação mostrou que o desfoque que o usuário marca sai sempre no lugar certo (conferido para toque e arraste, foto em pé com giro automático e com o botão Girar). O desfoque "no centro" era, na prática, um **rosto detectado por engano pelo detector automático** (comum em fotos de veículo/interior, que acha um "rosto" no meio da imagem) e que o ergonomista não conseguia remover com facilidade. Agora **cada marcação tem um botão vermelho ✕ bem visível**: um toque nele apaga aquele desfoque — inclusive o detectado por engano. Continuam valendo "Desfazer último" e "Limpar marcações". *(`js/fotos.js`.)*

@@ -114,7 +114,7 @@
     const st = c.Status || "Pendente";
     const card = h("div", "case-card");
     const top = h("div", "case-top");
-    const tit = h("div", "case-tit"); tit.appendChild(h("span", "ap-nome", c.Cliente || "—")); if (c.Unidade) tit.appendChild(h("span", "case-uni", " · " + c.Unidade)); tit.appendChild(h("span", "case-data", " · " + dataBR(c.DataCase)));
+    const tit = h("div", "case-tit"); tit.appendChild(h("span", "ap-nome", c.Cliente || "—")); if (c.Unidade) tit.appendChild(h("span", "case-uni", " · " + c.Unidade)); if (c.PostoTrabalho) tit.appendChild(h("span", "case-uni", " · " + c.PostoTrabalho)); tit.appendChild(h("span", "case-data", " · " + dataBR(c.DataCase)));
     const badge = h("span", "case-badge case-" + st.toLowerCase(), st);
     top.appendChild(tit); top.appendChild(badge); card.appendChild(top);
 
@@ -151,6 +151,7 @@
     mid.appendChild(midiaBox("Antes", c.MidiaAntesChave, c.MidiaAntesTipo));
     mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo));
     box.appendChild(mid);
+    if (c.PostoTrabalho) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Posto de trabalho", c.PostoTrabalho)); box.appendChild(info); }
     if (c.ImpactoDesc) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Descrição do impacto", c.ImpactoDesc)); box.appendChild(info); }
     if (st === "Aprovado" && c.AprovadoPor) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Aprovado por", c.AprovadoPor + (c.AprovadoEm ? " em " + dataBR(c.AprovadoEm) : ""))); box.appendChild(info); }
     const rod = h("div", "case-acoes");
@@ -179,7 +180,7 @@
   // ---- formulário de case
   function formCase(id) {
     const novo = id === "novo";
-    const base = novo ? { Cliente: "", Unidade: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
+    const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
     const l = Object.assign({}, base);
     const box = h("div", "cartao col-12");
     box.appendChild(h("div", "cartao-titulo", novo ? "Novo case" : "Editar case"));
@@ -192,6 +193,8 @@
     const iUni = campo(grid, "Unidade", "text", l.Unidade, (v) => { l.Unidade = v; }); iUni.setAttribute("list", "case-uni-dl");
     function encherUni() { dlU.innerHTML = ""; unidadesDoCliente(l.Cliente).forEach((u) => { const o = h("option"); o.value = u; dlU.appendChild(o); }); }
     encherUni();
+    // V 2.66 (Alexandre): posto de trabalho do case, preenchido pelo ergonomista.
+    const iPosto = campo(grid, "Posto de trabalho", "text", l.PostoTrabalho, (v) => { l.PostoTrabalho = v; }); iPosto.placeholder = "Ex.: Expedição — separação de pedidos";
     campo(grid, "Data do case *", "date", l.DataCase, (v) => { l.DataCase = v; });
     campoSelect(grid, "Risco antigo", RISCOS, l.RiscoAntigo, (v) => { l.RiscoAntigo = v; });
     campoSelect(grid, "Risco atual", RISCOS, l.RiscoAtual, (v) => { l.RiscoAtual = v; });
@@ -222,7 +225,7 @@
         // EmpresaId "GLOBAL" e sumia da listagem — inclusive para o ADM). Bloqueia o salvamento.
         if (!cid) { msg.textContent = "Selecione um cliente CADASTRADO (escolha na lista). O nome digitado não corresponde a nenhum cliente."; msg.style.color = "#C62828"; bSalvar.disabled = false; return; }
         const doc = {
-          EmpresaId: cid, Cliente: String(l.Cliente).trim(), Unidade: l.Unidade || "", DataCase: l.DataCase,
+          EmpresaId: cid, Cliente: String(l.Cliente).trim(), Unidade: l.Unidade || "", PostoTrabalho: String(l.PostoTrabalho || "").trim(), DataCase: l.DataCase,
           RiscoAntigo: l.RiscoAntigo || "", RiscoAtual: l.RiscoAtual || "", ImpactoTipo: l.ImpactoTipo || "", ImpactoDesc: iDesc.value || l.ImpactoDesc || "",
           MidiaAntesChave: l.MidiaAntesChave || "", MidiaAntesTipo: l.MidiaAntesTipo || "", MidiaDepoisChave: l.MidiaDepoisChave || "", MidiaDepoisTipo: l.MidiaDepoisTipo || "",
           Status: novo ? "Pendente" : (l.Status || "Pendente"), EmailErgonomista: novo ? emailAtual() : (l.EmailErgonomista || emailAtual()),
@@ -296,7 +299,7 @@
       const s = pptx.addSlide(); s.background = { color: "FFFFFF" };
       s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.9, fill: { color: VINHO } });
       s.addText("CASE ERGONÔMICO — ElevaLife", { x: 0.4, y: 0.12, w: 12.5, h: 0.66, color: "FFFFFF", fontSize: 24, bold: true, valign: "middle" });
-      s.addText((c.Cliente || "—") + (c.Unidade ? " · " + c.Unidade : "") + "   |   " + dataBR(c.DataCase), { x: 0.4, y: 1.0, w: 12.5, h: 0.4, color: CINZA, fontSize: 14, bold: true });
+      s.addText((c.Cliente || "—") + (c.Unidade ? " · " + c.Unidade : "") + (c.PostoTrabalho ? " · " + c.PostoTrabalho : "") + "   |   " + dataBR(c.DataCase), { x: 0.4, y: 1.0, w: 12.5, h: 0.4, color: CINZA, fontSize: 14, bold: true });
       // imagens antes/depois
       const antes = await midiaParaPpt(c.MidiaAntesChave, c.MidiaAntesTipo);
       const depois = await midiaParaPpt(c.MidiaDepoisChave, c.MidiaDepoisTipo);

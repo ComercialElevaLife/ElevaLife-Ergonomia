@@ -1140,7 +1140,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         const gal = el("div"); gal.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:4px";
         todasFotos.forEach((ft) => {
           const a = document.createElement("a"); a.href = window.BI.DB.urlArquivo(ft.chave); a.target = "_blank"; a.rel = "noopener";
-          const img = document.createElement("img"); img.loading = "lazy"; img.src = window.BI.DB.urlArquivo(ft.chave); img.alt = "Foto"; img.style.cssText = "width:130px;height:130px;object-fit:cover;border-radius:8px;border:1px solid #e0d6d6";
+          const img = document.createElement("img"); img.loading = "lazy"; img.src = window.BI.DB.urlArquivo(ft.chave); img.alt = "Foto"; img.style.cssText = "width:130px;height:130px;object-fit:contain;background:#f3eeec;border-radius:8px;border:1px solid #e0d6d6"; // V 2.65: contain p/ não recortar o desfoque de fotos em pé
           a.appendChild(img); gal.appendChild(a);
         });
         sF.appendChild(gal);
