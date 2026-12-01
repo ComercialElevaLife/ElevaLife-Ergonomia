@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.63 — 01/12/2026
+
+**Anonimização — botão ✕ para apagar cada desfoque.** Os ergonomistas relataram que, ao salvar a foto, "o desfoque ia para o centro da imagem". A verificação mostrou que o desfoque que o usuário marca sai sempre no lugar certo (conferido para toque e arraste, foto em pé com giro automático e com o botão Girar). O desfoque "no centro" era, na prática, um **rosto detectado por engano pelo detector automático** (comum em fotos de veículo/interior, que acha um "rosto" no meio da imagem) e que o ergonomista não conseguia remover com facilidade. Agora **cada marcação tem um botão vermelho ✕ bem visível**: um toque nele apaga aquele desfoque — inclusive o detectado por engano. Continuam valendo "Desfazer último" e "Limpar marcações". *(`js/fotos.js`.)*
+
+Service worker subiu para `sige-v178`.
+
 ## V 2.62 — 01/12/2026
 
 **Notificações do ergonomista — nº da AEP/AET e abrir para editar.** Em todas as notificações de ajuste de fator (sem graduação, sem criticidade, sem segmento), a tabela agora mostra o **Nº da avaliação (AEP-NNN / AET-NNN)** com a inconsistência, e o botão **"Abrir"** já leva direto para **editar**: AET abre no editor da AET; AEP abre no checklist do Inventário daquele posto (antes abria só um detalhe em leitura). *(`js/app.js`.)*

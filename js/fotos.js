@@ -107,7 +107,7 @@
       const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
       const fundo = h("div", "aet-modal-fundo fotos-anon-fundo"); const cx0 = h("div", "aet-modal fotos-anon"); fundo.appendChild(cx0);
       cx0.appendChild(h("div", "aet-modal-titulo", "Anonimizar rostos – " + nome));
-      cx0.appendChild(h("div", "aet-nota", (aviso ? aviso + " " : "") + "Os rostos encontrados já estão marcados. Para desfocar outro rosto, TOQUE (ou clique) em cima dele — o desfoque aparece ali; para uma área maior, arraste sobre a foto. Para REMOVER um desfoque feito errado, toque de novo em cima da marcação, ou use “Desfazer último” / “Limpar marcações”. A foto é enviada já com os rostos desfocados ou cobertos."));
+      cx0.appendChild(h("div", "aet-nota", (aviso ? aviso + " " : "") + "Os rostos encontrados já estão marcados. Para desfocar outro rosto, TOQUE (ou clique) em cima dele — o desfoque aparece ali; para uma área maior, arraste sobre a foto. Para APAGAR um desfoque, toque no botão vermelho ✕ da marcação (ou use “Desfazer último” / “Limpar marcações”). A foto é enviada já com os rostos desfocados ou cobertos."));
       let modo = "desfocar";
       const barraModo = h("div", "fotos-anon-modo");
       [["desfocar", "Desfocar"], ["tarja", "Cobrir com tarja"]].forEach(([v, t]) => { const l = h("label", "aet-radio"); const r = h("input"); r.type = "radio"; r.name = "anon-modo"; r.value = v; r.checked = v === modo; r.addEventListener("change", () => { modo = v; desenhar(); }); l.appendChild(r); l.appendChild(h("span", null, t)); barraModo.appendChild(l); });
@@ -137,11 +137,28 @@
       const tela = h("canvas", "fotos-anon-tela"); tela.width = cv.width; tela.height = cv.height; cx0.appendChild(tela);
       const ctx = tela.getContext("2d");
       const lista = caixas.slice();
+      // V 2.63 (Alexandre): cada marcação ganha um botão ✕ bem visível para APAGAR aquele
+      // desfoque com um toque (antes dependia de tocar exatamente dentro da marcação; quando
+      // o detector automático marcava um "rosto" errado - p.ex. no meio da foto do veículo -
+      // o ergonomista não conseguia remover e esse desfoque sobrava no meio da imagem).
+      const raioH = () => Math.max(20, Math.round(Math.max(trabalho.width, trabalho.height) * 0.032));
+      const handleDe = (c) => { const r = raioH(); return { hx: Math.min(trabalho.width - r - 2, c.x + c.w), hy: Math.max(r + 2, c.y), r }; };
+      const noHandle = (p) => lista.findIndex((c) => { const H = handleDe(c); return Math.hypot(p.x - H.hx, p.y - H.hy) <= H.r * 1.35; });
       function desenhar(arrasto) {
         ctx.drawImage(trabalho, 0, 0);
         const tmp = document.createElement("canvas"); tmp.width = trabalho.width; tmp.height = trabalho.height; tmp.getContext("2d").drawImage(trabalho, 0, 0); aplicar(tmp, lista, modo); ctx.drawImage(tmp, 0, 0);
         ctx.lineWidth = Math.max(3, trabalho.width / 300); lista.forEach((c) => { ctx.strokeStyle = c.auto ? "#00c853" : "#ffab00"; ctx.strokeRect(c.x, c.y, c.w, c.h); });
         if (arrasto) { ctx.strokeStyle = "#ffab00"; ctx.setLineDash([10, 6]); ctx.strokeRect(arrasto.x, arrasto.y, arrasto.w, arrasto.h); ctx.setLineDash([]); }
+        // botão ✕ (apagar) em cada marcação
+        lista.forEach((c) => {
+          const H = handleDe(c);
+          ctx.beginPath(); ctx.arc(H.hx, H.hy, H.r, 0, Math.PI * 2);
+          ctx.fillStyle = "#d32f2f"; ctx.fill();
+          ctx.lineWidth = Math.max(2, H.r * 0.16); ctx.strokeStyle = "#fff"; ctx.stroke();
+          const d = H.r * 0.42; ctx.beginPath(); ctx.lineWidth = Math.max(2.5, H.r * 0.22); ctx.lineCap = "round";
+          ctx.moveTo(H.hx - d, H.hy - d); ctx.lineTo(H.hx + d, H.hy + d);
+          ctx.moveTo(H.hx + d, H.hy - d); ctx.lineTo(H.hx - d, H.hy + d); ctx.stroke(); ctx.lineCap = "butt";
+        });
         cont.textContent = lista.length ? `${lista.length} rosto(s) marcado(s)` : "Nenhum rosto marcado";
         bDesfazer.disabled = bLimpar.disabled = !lista.length;
       }
@@ -151,7 +168,10 @@
       const move = (ev) => { if (!ini) return; ev.preventDefault(); const p = pos(ev); atual = { x: Math.min(ini.x, p.x), y: Math.min(ini.y, p.y), w: Math.abs(p.x - ini.x), h: Math.abs(p.y - ini.y) }; desenhar(atual); };
       const fim = (ev) => {
         if (!ini) return; ev.preventDefault();
-        if (atual && atual.w > 8 && atual.h > 8) {
+        const arrastou = atual && atual.w > 8 && atual.h > 8;
+        // V 2.63: toque no botão ✕ de uma marcação apaga aquela marcação (prioridade sobre tudo)
+        if (!arrastou) { const ih = noHandle(ini); if (ih >= 0) { lista.splice(ih, 1); ini = null; atual = null; desenhar(); return; } }
+        if (arrastou) {
           // arraste: marca a área desenhada
           lista.push(Object.assign({ auto: false }, atual));
         } else {
