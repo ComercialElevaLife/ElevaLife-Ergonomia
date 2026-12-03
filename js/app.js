@@ -10181,7 +10181,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         kpis: [{ num: raVG.total, rot: "Avaliações com risco" }, { num: critVG, rot: "Alto / Muito Alto", alerta: critVG > 0 }, { num: raVG.semFator.length, rot: "Sem fator (pendente)", alerta: raVG.semFator.length > 0 }],
         canvasId: "vg-risco-aval", legendaId: "vg-risco-aval-leg",
         render: () => renderDonutNiveis("vg-risco-aval", "vg-risco-aval-leg", raVG.niveis, "avaliações", "avaliação(ões)",
-          (n) => ({ titulo: `Risco ${Calc.rotuloNivel(n.nivel)} — avaliações`, subtitulo: `${n.qtd} avaliação(ões)`, chave: "riscoPosto", linhas: analisesVG.filter((a) => Calc.nivelDaAvaliacao(a, fatoresArr) === n.nivel) })),
+          (n) => ({ titulo: `Risco ${Calc.rotuloNivel(n.nivel)} — avaliações`, subtitulo: `${n.qtd} avaliação(ões)`, chave: "riscoPosto", linhas: analisesVG.filter((a) => Calc.nivelDaAvaliacao(a, fatoresArr, analisesVG) === n.nivel) })),
       });
 
       // 1b) Fatores de risco (inventário) — V 2.29 (Alexandre): voltou à Visão Geral. Pizza dos
@@ -10925,7 +10925,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const unidRiscoR = ehPsicoErgoR ? "GHE(s)" : "avaliação(ões)";
     renderDonutNiveis("chart-risco-global", "legenda-risco-global", raGR.niveis, ehPsicoErgoR ? "GHEs avaliados" : "avaliações", unidRiscoR, (n) => ({
       titulo: `Risco ${Calc.rotuloNivel(n.nivel)} — ${ehPsicoErgoR ? "GHEs" : "avaliações"}`, subtitulo: `${n.qtd} ${unidRiscoR}`, chave: "riscoPosto",
-      linhas: analisesRiscoR.filter((a) => Calc.nivelDaAvaliacao(a, fatorRiscoF) === n.nivel).map((a) => Object.assign({}, a, { "Risco Global": Calc.nivelDaAvaliacao(a, fatorRiscoF) })),
+      linhas: analisesRiscoR.filter((a) => Calc.nivelDaAvaliacao(a, fatorRiscoF, analisesRiscoR) === n.nivel).map((a) => Object.assign({}, a, { "Risco Global": Calc.nivelDaAvaliacao(a, fatorRiscoF, analisesRiscoR) })),
     }));
 
     // V 1.35: Inventario em rosca (total no centro) e em tabela; sairam os Prazos e as AETs anexadas.

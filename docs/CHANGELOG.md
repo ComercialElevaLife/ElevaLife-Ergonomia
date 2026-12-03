@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.81 — 03/12/2026
+
+**Risco por avaliação — a AET gerada da AEP passa a SUPERAR a AEP (não conta em dobro).** No gráfico **"Riscos ergonômicos (por avaliação)"** (Visão Geral e Gestão de Riscos → origem "Todos"), quando um posto (Cliente+Unidade+Setor+Posto+Cargo) tem uma **AET**, a **AEP do mesmo posto deixa de ser contabilizada** — o posto conta **1 risco**, pela graduação da AET (a mais fidedigna). Nas abas **"Riscos AEP"** e **"Riscos AET"** cada origem continua aparecendo separada (lá só entra uma origem, então não há o que superar). O drill-down acompanha a contagem. *Validado com dados reais (Gerdau Cotia): total caiu de 91 → 90, suprimindo a AEP do posto que já tem AET.* *(`js/calc.js`, `js/app.js`.)*
+
+Service worker subiu para `sige-v196`.
+
 ## V 2.80 — 03/12/2026
 
 **Painel de avaliações de ergonomistas — ranking de volta + gráfico em destaque.**

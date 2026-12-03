@@ -793,8 +793,20 @@
   // não herdar fator de AET no mesmo posto). Avaliações SEM nenhum fator ficam de FORA do gráfico
   // (retornadas em "semFator" para virar notificação). O total do gráfico = avaliações com fator.
   // Cada avaliação pode trazer a._org ("AEP"/"AET"/"Psicossocial"); senão usa origemDe.
+  // V 2.81 (Alexandre): a AET gerada de uma AEP é a análise mais fidedigna do posto e SUPERA a AEP.
+  // Onde houver AET no posto (Cliente+Unidade+Setor+Posto+Cargo), as AEPs do mesmo posto NÃO são
+  // contabilizadas — o posto conta 1, pela AET. Quando só há AEP (ou só AET) na lista — como nas abas
+  // "Riscos AEP"/"Riscos AET" — não há o que superar, então cada origem aparece normalmente.
+  function postoDe(l) { return [l.Cliente, l.Unidade, l.Setor, l["Posto Trabalho"] || "", l.Cargo || ""].join("||"); }
+  function postosComAETde(analises) {
+    const s = new Set();
+    (analises || []).forEach((a) => { if ((a._org || origemDe(a)) === "AET") s.add(postoDe(a)); });
+    return s;
+  }
   function riscoDasAvaliacoes(analises, fatores) {
     const chave = (l, org) => [l.Cliente, l.Unidade, l.Setor, l["Posto Trabalho"] || "", l.Cargo || "", org].join("||");
+    const comAET = postosComAETde(analises);
+    const supersedida = (a) => (a._org || origemDe(a)) === "AEP" && comAET.has(postoDe(a));
     const riscoPorChave = {};
     (fatores || []).forEach((f) => {
       if (!riscoAtivo(f)) return;
@@ -806,6 +818,7 @@
     const porNivel = {}; NIVEIS_RISCO.forEach((n) => (porNivel[n] = 0));
     const semFator = []; let com = 0;
     (analises || []).forEach((a) => {
+      if (supersedida(a)) return; // AEP superada pela AET do mesmo posto: não conta nem vira "sem fator"
       const org = a._org || origemDe(a);
       const n = riscoPorChave[chave(a, org)];
       const canon = n ? nivelCanonico(n) : null;
@@ -815,8 +828,11 @@
     return { niveis, total: com, semFator };
   }
   // Nível (canônico) de uma avaliação específica — usado no drill-down do gráfico por avaliação.
-  function nivelDaAvaliacao(a, fatores) {
+  // V 2.81: se 'analises' for passado, a AEP superada pela AET do mesmo posto devolve null (fica
+  // fora do drill-down), para o drill bater com a contagem.
+  function nivelDaAvaliacao(a, fatores, analises) {
     const org = a._org || origemDe(a);
+    if (org === "AEP" && Array.isArray(analises) && postosComAETde(analises).has(postoDe(a))) return null;
     const alvo = [a.Cliente, a.Unidade, a.Setor, a["Posto Trabalho"] || "", a.Cargo || "", org].join("||");
     let melhor = null;
     (fatores || []).forEach((f) => {
