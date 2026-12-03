@@ -2600,8 +2600,63 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         { campo: "SLA", rotulo: "SLA (prazo para tratar)", tipo: "select", opcoes: SLA_POOL },
         { campo: "Observacao", rotulo: "Observação", tipo: "textarea" },
         { campo: "Valido Ate", rotulo: "Válido até", tipo: "data" },
-      ], "📌 Status e Acompanhamento")
+      ], "📌 Status e Acompanhamento"),
+      // V 2.83 (Alexandre): o ergonomista pode trazer o HISTÓRICO ANTIGO do risco (anterior ao
+      // sistema) — graduação inicial e mudanças ao longo do tempo. Alimenta a evolução dos riscos.
+      comSecao([
+        { campo: "Historico Risco", rotulo: "", tipo: "personalizado", construir: (form, iniciais) => construirEditorHistoricoRisco(form, iniciais) },
+      ], "📈 Histórico de risco (trazer histórico antigo)")
     );
+  }
+
+  // V 2.83 (Alexandre): editor manual do histórico de risco de um fator (AEP ou AET — ambos são
+  // fatorRisco). Guarda em "Historico Risco" [{data, de, para, motivo, manual}] e "Graduacao Inicial".
+  // O risco ATUAL continua sendo "Graduacao Risco" (calculado). Lido no aoPrepararDados do fatorRisco.
+  function construirEditorHistoricoRisco(form, ini) {
+    const C = window.BI.Calc;
+    const h = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    const rot = (n) => (C && C.rotuloNivel ? C.rotuloNivel(n) : n);
+    const niveis = (C && C.TODOS_NIVEIS) ? C.TODOS_NIVEIS.slice() : ["Baixo", "Medio", "Alto", "Muito Alto"];
+    ini = ini || {};
+    const wrap = h("div");
+    wrap.appendChild(h("p", "aet-nota", "Opcional. Use para registrar o histórico ANTIGO do risco (anterior ao sistema): a graduação inicial e as mudanças ao longo do tempo, com data. Isso alimenta a “Evolução dos riscos”. O risco ATUAL continua sendo a graduação calculada acima. Os eventos gerados pela conclusão de ações (Plano de Ação) aparecem aqui marcados e não devem ser apagados."));
+    let inicial = ini["Graduacao Inicial"] || (C && C.graduacaoInicial ? C.graduacaoInicial(ini) : "") || "";
+    const eventos = Array.isArray(ini["Historico Risco"]) ? JSON.parse(JSON.stringify(ini["Historico Risco"])) : [];
+
+    const campoIni = h("label", "aet-campo"); campoIni.appendChild(h("span", "aet-rot", "Graduação inicial (começo do histórico)"));
+    const selIni = document.createElement("select"); const o0 = h("option", null, "— usar a atual —"); o0.value = ""; selIni.appendChild(o0);
+    niveis.forEach((n) => { const o = h("option", null, rot(n)); o.value = n; selIni.appendChild(o); });
+    selIni.value = niveis.indexOf(inicial) >= 0 ? inicial : ""; selIni.addEventListener("change", () => { inicial = selIni.value; });
+    campoIni.appendChild(selIni); wrap.appendChild(campoIni);
+
+    const lista = h("div"); lista.style.marginTop = "8px"; wrap.appendChild(lista);
+    function desenhar() {
+      lista.innerHTML = "";
+      if (!eventos.length) { lista.appendChild(h("p", "aet-nota", "Nenhuma mudança registrada. Use “+ Mudança de graduação” para lançar uma graduação em uma data.")); return; }
+      eventos.slice().sort((a, b) => String(a.data || "").localeCompare(String(b.data || ""))).forEach((ev) => {
+        const row = h("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--linha,#eee)";
+        if (ev.acaoId || ev.nrAcao) { const tag = h("span", "aet-rot", "⛓ do Plano"); tag.title = "Evento gerado pela conclusão de uma ação — evite apagar."; row.appendChild(tag); }
+        const dt = document.createElement("input"); dt.type = "date"; dt.value = String(ev.data || "").slice(0, 10); dt.addEventListener("input", () => { ev.data = dt.value; });
+        const sg = document.createElement("select"); [["", "— graduação —"]].concat(niveis.map((n) => [n, rot(n)])).concat([["Eliminado", "Risco eliminado"]]).forEach(([v, t]) => { const o = h("option", null, t); o.value = v; sg.appendChild(o); }); sg.value = ev.para || ""; sg.addEventListener("change", () => { ev.para = sg.value; });
+        const mo = document.createElement("input"); mo.type = "text"; mo.placeholder = "motivo (ex.: histórico antigo)"; mo.value = ev.motivo || ""; mo.style.cssText = "flex:1;min-width:150px"; mo.addEventListener("input", () => { ev.motivo = mo.value; });
+        const bx = h("button", "btn-excluir", "×"); bx.type = "button"; bx.title = "Remover"; bx.addEventListener("click", () => { const i = eventos.indexOf(ev); if (i >= 0) eventos.splice(i, 1); desenhar(); });
+        row.appendChild(dt); row.appendChild(sg); row.appendChild(mo); row.appendChild(bx); lista.appendChild(row);
+      });
+    }
+    desenhar();
+    const bAdd = h("button", "btn-cad-secundario", "+ Mudança de graduação"); bAdd.type = "button"; bAdd.style.marginTop = "8px";
+    bAdd.addEventListener("click", () => { eventos.push({ data: "", para: "", motivo: "", manual: true }); desenhar(); });
+    wrap.appendChild(bAdd);
+
+    form._editorHistorico = {
+      ler: () => {
+        const evs = eventos.filter((e) => e.data && e.para).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
+        let prev = inicial || "";
+        evs.forEach((e) => { e.de = prev; prev = e.para; });
+        return { eventos: evs, inicial: inicial || "" };
+      },
+    };
+    return wrap;
   }
 
   // V 1.4: formulario enxuto. Campos que o sistema preenche sozinho (Texto, Emitido Por,
@@ -5477,6 +5532,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       gerarIdNovo: true,
       aoPrepararDados: (form, dados) => {
         if (form._editorAcoes && form._editorAcoes.total() > 0) dados["Propor Acao"] = "Sim";
+        // V 2.83 (Alexandre): grava o histórico manual (datas + graduações) e a graduação inicial.
+        if (form._editorHistorico) {
+          const hr = form._editorHistorico.ler();
+          dados["Historico Risco"] = hr.eventos;
+          dados["Graduacao Inicial"] = hr.inicial;
+        }
       },
       aoSalvarDepois: async (form, idFator) => {
         if (form._editorAcoes && form._editorAcoes.temAlteracoes()) await form._editorAcoes.salvar(idFator);
