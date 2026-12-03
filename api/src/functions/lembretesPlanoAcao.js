@@ -503,7 +503,7 @@ async function executarSimulacao(dias, context) {
 // POST /api/jobs/lembretes-plano-acao (despachado por entidades.js).
 async function tratar(request, context) {
   const job = request.params.id;
-  if (job !== "lembretes-plano-acao" && job !== "lembretes-1a1-feedback") {
+  if (job !== "lembretes-plano-acao" && job !== "lembretes-1a1-feedback" && job !== "lembretes-avaliacao-ergo") {
     return { status: 404, jsonBody: { erro: "Job desconhecido." } };
   }
   if (request.method !== "POST") {
@@ -521,6 +521,11 @@ async function tratar(request, context) {
   if (job === "lembretes-1a1-feedback") {
     try { return { status: 200, jsonBody: await executar1a1Feedback(request, context) }; }
     catch (erro) { context.error("Falha no job de 1:1 e Feedback", erro); return { status: 500, jsonBody: { erro: "Falha ao executar lembrete de 1:1 e Feedback." } }; }
+  }
+  // V 2.75 (Alexandre): lembrete da avaliação obrigatória de ergonomistas (a cada 3 meses).
+  if (job === "lembretes-avaliacao-ergo") {
+    try { return { status: 200, jsonBody: await executarAvalErgo(request, context) }; }
+    catch (erro) { context.error("Falha no job de avaliação de ergonomistas", erro); return { status: 500, jsonBody: { erro: "Falha ao executar lembrete de avaliação de ergonomistas." } }; }
   }
   if (request.query && request.query.get("simular") === "1") {
     const dias = Math.min(Math.max(parseInt(request.query.get("dias"), 10) || 90, 0), 365);
@@ -574,7 +579,10 @@ async function executar1a1Feedback(request, context) {
   const todosFb = await lerTudo1a1(fbC); const fbs = todosFb.filter((d) => Number(d.Ano) === ANO);
   const usuarios = await lerTudo1a1(usC);
   const nomeDe = (email) => { const e = String(email || "").toLowerCase(); const u = usuarios.find((x) => String(x.Email || "").toLowerCase() === e); return (u && u.Nome) || email; };
-  const marc = (email) => { const d = fbs.find((x) => String(x.Liderado || "").toLowerCase() === String(email).toLowerCase()); const m = (d && d.Meses && d.Meses[MES]) || {}; return { u: !!m.u, f: !!m.f }; };
+  // V 2.77 (Alexandre): status tri-estado. "Realizado" ou "Não realizado" já é marcação do
+  // coordenador — só fica PENDENTE quem não tem marcação nenhuma (status vazio).
+  const feito = (m, tp) => { const st = m[tp + "St"]; if (st === "sim" || st === "nao") return true; return !!m[tp]; };
+  const marc = (email) => { const d = fbs.find((x) => String(x.Liderado || "").toLowerCase() === String(email).toLowerCase()); const m = (d && d.Meses && d.Meses[MES]) || {}; return { u: feito(m, "u"), f: feito(m, "f") }; };
 
   const porCoord = {};
   Object.keys(vinc).forEach((lid) => { const c = String(vinc[lid] || "").toLowerCase(); if (!c) return; const s = marc(lid); if (!s.u || !s.f) { (porCoord[c] = porCoord[c] || []).push({ nome: nomeDe(lid), falta1a1: !s.u, faltaFb: !s.f }); } });
@@ -590,5 +598,51 @@ async function executar1a1Feedback(request, context) {
   return { job: "lembretes-1a1-feedback", ano: ANO, mes: MES, coordenadoresComPendencia: Object.keys(porCoord).length, enviados, falhas, detalhe };
 }
 
+// V 2.75 (Alexandre): lembrete da avaliação obrigatória de ergonomistas, a cada 3 meses (ciclos que
+// fecham em mar/jun/set/dez; o 1º é dez/2026). Lê os vínculos (umUmConfig) e as avaliações
+// (avaliacaoErgonomista); para cada coordenador, lista os ergonomistas vinculados a ele ainda SEM
+// avaliação no ciclo atual (data da avaliação dentro da janela de 3 meses que fecha no mês).
+// Dispara 3 vezes por ciclo: no dia 1 (≈ falta 1 mês), 15 dias antes do último dia, e no último dia.
+// ?force=1 ignora a data; ?ano= e ?mes= (0-11) permitem testar outro ciclo.
+const MESES_FECHAMENTO_JOB = [2, 5, 8, 11];
+function cicloJanelaJob(Y, M) {
+  const isoU = (d) => d.toISOString().slice(0, 10);
+  return { ini: isoU(new Date(Date.UTC(Y, M - 2, 1))), fim: isoU(new Date(Date.UTC(Y, M + 1, 0))) };
+}
+async function executarAvalErgo(request, context) {
+  const q = request.query;
+  const forcar = q && q.get("force") === "1";
+  const agora = new Date();
+  const dia = agora.getUTCDate();
+  const Y = q && q.get("ano") ? Number(q.get("ano")) : agora.getUTCFullYear();
+  const M = (q && q.get("mes") != null && q.get("mes") !== "") ? Number(q.get("mes")) : agora.getUTCMonth();
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const ehFech = MESES_FECHAMENTO_JOB.indexOf(M) !== -1 && (Y > 2026 || (Y === 2026 && M === 11));
+  if (!ehFech) return { job: "lembretes-avaliacao-ergo", ignorado: true, motivo: "mês fora do ciclo obrigatório (fecha em mar/jun/set/dez; 1º em dez/2026)", ano: Y, mes: M };
+  const lastDay = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate();
+  const gatilhos = {}; gatilhos[1] = "falta ~1 mês"; gatilhos[lastDay - 15] = "faltam 15 dias"; gatilhos[lastDay] = "último dia do mês";
+  if (!forcar && !gatilhos[dia]) return { job: "lembretes-avaliacao-ergo", ignorado: true, motivo: "só dispara a 1 mês (dia 1), 15 dias antes e no último dia do mês", dia, diasGatilho: Object.keys(gatilhos) };
+  const jan = cicloJanelaJob(Y, M);
+  const cfgC = obterContainer("umUmConfig"); const avC = obterContainer("avaliacaoErgonomista"); const usC = obterContainer("usuarios"); const ergC = obterContainer("ergonomista");
+  const cfgs = await lerTudo1a1(cfgC); const vinc = ((cfgs.find((d) => d.id === "vinculos")) || {}).vinculos || {};
+  const avals = await lerTudo1a1(avC);
+  const usuarios = await lerTudo1a1(usC);
+  const ergos = await lerTudo1a1(ergC);
+  const nomeDe = (email) => { const e = String(email || "").toLowerCase(); const u = usuarios.find((x) => String(x.Email || "").toLowerCase() === e); if (u && u.Nome) return u.Nome; const g = ergos.find((x) => String(x.Email || "").toLowerCase() === e); return (g && g.Nome) || email; };
+  const temAval = (email) => { const e = String(email || "").toLowerCase(); return avals.some((a) => String(a.EmailErgonomista || "").toLowerCase() === e && String(a["Data Avaliacao"] || "") >= jan.ini && String(a["Data Avaliacao"] || "") <= jan.fim); };
+  const porCoord = {};
+  Object.keys(vinc).forEach((lid) => { const c = String(vinc[lid] || "").toLowerCase(); if (!c) return; if (!temAval(lid)) (porCoord[c] = porCoord[c] || []).push({ nome: nomeDe(lid) }); });
+  let enviados = 0, falhas = 0; const detalhe = [];
+  const rot = MESES[M] + "/" + Y;
+  for (const coord of Object.keys(porCoord)) {
+    const pend = porCoord[coord];
+    const itens = pend.map((p) => `<li><b>${esc1a1(p.nome)}</b></li>`).join("");
+    const html = `${logoEmailHtml()}<p>Olá, ${esc1a1(nomeDe(coord))}.</p><p>A avaliação de desempenho dos ergonomistas é <b>obrigatória a cada 3 meses</b>. O ciclo de <b>${rot}</b> fecha no <b>último dia deste mês</b>. Os seguintes ergonomistas vinculados a você ainda estão <b>sem avaliação neste ciclo</b>:</p><ul>${itens}</ul><p>Registre em <b>Coordenação → Avaliação de Ergonomistas</b> no SIGE.</p>`;
+    try { await enviarEmail({ para: coord, assunto: `Lembrete: avaliação de ergonomistas pendente — ciclo ${rot}`, htmlCorpo: html }); enviados++; detalhe.push({ coord, pendentes: pend.length, ok: true }); }
+    catch (e) { falhas++; context.error("Falha ao enviar e-mail de avaliação de ergonomista", e); detalhe.push({ coord, erro: String((e && e.message) || e) }); }
+  }
+  return { job: "lembretes-avaliacao-ergo", ano: Y, mes: M, ciclo: rot, gatilho: forcar ? "force" : gatilhos[dia], coordenadoresComPendencia: Object.keys(porCoord).length, enviados, falhas, detalhe };
+}
+
 module.exports = {
-  processarEvidencia, tratar, executarLembretes, executarSimulacao, executarCertificados, executar1a1Feedback };
+  processarEvidencia, tratar, executarLembretes, executarSimulacao, executarCertificados, executar1a1Feedback, executarAvalErgo };

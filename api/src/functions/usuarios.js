@@ -61,7 +61,7 @@ async function tratar(request, context) {
         // tela de Usuarios (e-mail, papel, empresas, status da conta).
         const semSegredos = resources.map((u) => ({
           id: u.id, Nome: u.Nome || "", Email: u.Email, Papel: u.Papel, EmpresasVinculadas: u.EmpresasVinculadas, UnidadesVinculadas: u.UnidadesVinculadas,
-          SetoresVinculados: u.SetoresVinculados || [], ClientesGestao: u.ClientesGestao || [],
+          SetoresVinculados: u.SetoresVinculados || [], ClientesGestao: u.ClientesGestao || [], Demo: u.Demo === true,
           StatusConta: u.StatusConta || (u.SenhaHash ? "Ativo" : "Convidado"),
         }));
         return { jsonBody: semSegredos };
@@ -72,7 +72,7 @@ async function tratar(request, context) {
         const resultado = await criarOuConvidarUsuario(request, container, corpo, identidade);
         if (resultado.erro) return resultado.erro;
         const { doc, link, avisoEmail } = resultado;
-        return { status: 201, jsonBody: { id: doc.id, Nome: doc.Nome || "", Email: doc.Email, Papel: doc.Papel, EmpresasVinculadas: doc.EmpresasVinculadas, UnidadesVinculadas: doc.UnidadesVinculadas, SetoresVinculados: doc.SetoresVinculados || [], ClientesGestao: doc.ClientesGestao || [], StatusConta: doc.StatusConta, linkConvite: link, avisoEmail } };
+        return { status: 201, jsonBody: { id: doc.id, Nome: doc.Nome || "", Email: doc.Email, Papel: doc.Papel, EmpresasVinculadas: doc.EmpresasVinculadas, UnidadesVinculadas: doc.UnidadesVinculadas, SetoresVinculados: doc.SetoresVinculados || [], ClientesGestao: doc.ClientesGestao || [], Demo: doc.Demo === true, StatusConta: doc.StatusConta, linkConvite: link, avisoEmail } };
       }
 
       case "PUT": {
@@ -102,11 +102,13 @@ async function tratar(request, context) {
           // V 2.50 (Alexandre): nível 2 (setores) e carteira de cobrança do ADM (clientes sob gestão).
           SetoresVinculados: Array.isArray(corpo.SetoresVinculados) ? corpo.SetoresVinculados : (existente.SetoresVinculados || []),
           ClientesGestao: Array.isArray(corpo.ClientesGestao) ? corpo.ClientesGestao : (existente.ClientesGestao || []),
+          // V 2.76 (Alexandre): login demonstrativo (só a empresa demo). Só muda se vier booleano.
+          Demo: typeof corpo.Demo === "boolean" ? corpo.Demo : (existente.Demo === true),
           StatusConta: statusNovo,
           id,
         });
         const { resource } = await container.item(id, id).replace(doc);
-        return { jsonBody: { id: resource.id, Nome: resource.Nome || "", Email: resource.Email, Papel: resource.Papel, EmpresasVinculadas: resource.EmpresasVinculadas, UnidadesVinculadas: resource.UnidadesVinculadas, SetoresVinculados: resource.SetoresVinculados || [], ClientesGestao: resource.ClientesGestao || [], StatusConta: resource.StatusConta } };
+        return { jsonBody: { id: resource.id, Nome: resource.Nome || "", Email: resource.Email, Papel: resource.Papel, EmpresasVinculadas: resource.EmpresasVinculadas, UnidadesVinculadas: resource.UnidadesVinculadas, SetoresVinculados: resource.SetoresVinculados || [], ClientesGestao: resource.ClientesGestao || [], Demo: resource.Demo === true, StatusConta: resource.StatusConta } };
       }
 
       case "DELETE": {

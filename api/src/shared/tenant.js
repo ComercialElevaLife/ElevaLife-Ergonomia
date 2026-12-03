@@ -28,6 +28,13 @@ const PAPEIS = Object.freeze({
   CLIENTE: "UsuarioCliente",
 });
 
+// V 2.76 (Alexandre - solicitação 3): EMPRESA DEMONSTRATIVA isolada. Os dados dessa empresa
+// (EmpresaId "empresa-demo") NÃO aparecem em nenhuma dashboard/listagem do SIG normal — nem para
+// o Administrador. Só a enxergam os LOGINS DEMONSTRATIVOS (usuário com Demo === true). O
+// Administrador continua podendo CRIAR/RECRIAR a empresa demo (o botão de apresentação escreve
+// nela); o que muda é a LEITURA: ela some das visões normais.
+const EMPRESA_DEMO = "empresa-demo";
+
 // Resolve a identidade completa: e-mail (da sessao) + papel + empresas
 // vinculadas, consultando o container "usuarios". Um usuario com sessao
 // valida mas ainda nao cadastrado em "usuarios" (nao deveria acontecer no
@@ -47,7 +54,7 @@ async function resolverIdentidade(request) {
   const doc = resources[0];
 
   if (!doc) {
-    return { email, papel: null, empresasVinculadas: [], unidadesVinculadas: [], setoresVinculados: [], clientesGestao: [], fonteUsuario: true };
+    return { email, papel: null, empresasVinculadas: [], unidadesVinculadas: [], setoresVinculados: [], clientesGestao: [], fonteUsuario: true, demo: false };
   }
 
   // V 2.08 (Alexandre): usuário DESLIGADO perde o acesso (papel nulo = bloqueado), mas o
@@ -72,17 +79,24 @@ async function resolverIdentidade(request) {
     // marca que esta identidade veio da coleção de usuários (login na interface) -
     // só nesses casos a restrição por unidade vale (chaves de API não são afetadas).
     fonteUsuario: true,
+    // V 2.76 (Alexandre): login DEMONSTRATIVO — só vê a empresa demo, e os dados dele
+    // ficam de fora de todas as visões normais do SIG.
+    demo: doc.Demo === true,
   };
 }
 
 // null = sem filtro (Administrador ve tudo); array = lista fechada de EmpresaId.
 function empresasVisiveis(identidade) {
+  // V 2.76: login demonstrativo só enxerga a empresa demo.
+  if (identidade && identidade.demo) return [EMPRESA_DEMO];
   if (identidade.papel === PAPEIS.ADMIN) return null;
   return identidade.empresasVinculadas || [];
 }
 
 function podeVerEmpresa(identidade, empresaId) {
   if (!identidade || !identidade.papel) return false;
+  // V 2.76: login demonstrativo só acessa a empresa demo (leitura e escrita).
+  if (identidade.demo) return empresaId === EMPRESA_DEMO;
   if (identidade.papel === PAPEIS.ADMIN) return true;
   return (identidade.empresasVinculadas || []).includes(empresaId);
 }
@@ -98,6 +112,9 @@ function empresaIdDoDocumento(colecao, doc) {
 // (fonteUsuario) com papel Consultor (ergonomista) ou UsuarioCliente (cliente).
 // Admin vê tudo; chaves de API não têm fonteUsuario, então não são afetadas.
 function restritoPorUnidade(identidade) {
+  // V 2.76: o login demonstrativo vê a empresa demo INTEIRA (visão cliente e ergonomista),
+  // sem restrição por unidade.
+  if (identidade && identidade.demo) return false;
   return !!(identidade && identidade.fonteUsuario && (identidade.papel === PAPEIS.CONSULTOR || identidade.papel === PAPEIS.CLIENTE));
 }
 // Unidades que a identidade tem naquela empresa (chaves "EmpresaId::Unidade").
@@ -151,6 +168,7 @@ function podeVerDocumento(identidade, colecao, doc) {
 
 module.exports = {
   PAPEIS,
+  EMPRESA_DEMO,
   resolverIdentidade,
   empresasVisiveis,
   podeVerEmpresa,

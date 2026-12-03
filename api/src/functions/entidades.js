@@ -20,7 +20,7 @@
 const crypto = require("crypto");
 const { app } = require("@azure/functions");
 const { obterContainer, garantirContainer } = require("../shared/cosmos");
-const { resolverIdentidade, empresasVisiveis, podeVerEmpresa, podeVerDocumento, empresaIdDoDocumento, restritoPorUnidade, podeVerUnidadeDoc } = require("../shared/tenant");
+const { resolverIdentidade, empresasVisiveis, podeVerEmpresa, podeVerDocumento, empresaIdDoDocumento, restritoPorUnidade, podeVerUnidadeDoc, unidadesDaEmpresa, setoresDaEmpresa, EMPRESA_DEMO } = require("../shared/tenant");
 const rotaMe = require("./me");
 const rotaBenchmark = require("./benchmark");
 const rotaUsuarios = require("./usuarios");
@@ -306,6 +306,15 @@ async function semEmpresaExcluida(colecao, docs) {
   if (colecao === "caseErgo") return (docs || []).filter((d) => !d.EmpresaId || d.EmpresaId === EMPRESA_GLOBAL || ids.has(d.EmpresaId));
   return (docs || []).filter((d) => !d.EmpresaId || ids.has(d.EmpresaId));
 }
+// V 2.76 (Alexandre - solicitação 3): isola a EMPRESA DEMONSTRATIVA. Para um login demonstrativo
+// (identidade.demo) só passam os docs da empresa demo; para todos os demais (inclusive o
+// Administrador), os docs da empresa demo são removidos — ela não polui nenhuma visão normal.
+function semDemo(colecao, docs, identidade) {
+  if (COLECOES_GLOBAIS.includes(colecao)) return docs; // coleções globais não são por empresa
+  const ehDemo = (d) => empresaIdDoDocumento(colecao, d) === EMPRESA_DEMO;
+  if (identidade && identidade.demo) return (docs || []).filter(ehDemo);
+  return (docs || []).filter((d) => !ehDemo(d));
+}
 
 // V 2.05: allowlist do módulo Contratos & Budget. Fica em configuracao/contratosAcesso
 // ({ usuarios:[emails] }); se não existir, usa o padrão (alexandre + joao). Qualquer um
@@ -364,7 +373,7 @@ async function listarComFiltro(container, colecao, identidade) {
   const empresas = empresasVisiveis(identidade);
   if (empresas === null) {
     const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
-    return semEmpresaExcluida(colecao, resources);
+    return semDemo(colecao, await semEmpresaExcluida(colecao, resources), identidade);
   }
   if (empresas.length === 0) return [];
   const campo = colecao === "cliente" ? "c.id" : "c.EmpresaId";
@@ -378,7 +387,7 @@ async function listarComFiltro(container, colecao, identidade) {
   const porUnidade = restritoPorUnidade(identidade)
     ? resources.filter((d) => podeVerUnidadeDoc(identidade, colecao, d))
     : resources;
-  return semEmpresaExcluida(colecao, porUnidade);
+  return semDemo(colecao, await semEmpresaExcluida(colecao, porUnidade), identidade);
 }
 
 // V 1.2 - Plano de Acao: aplica as regras de status/evidencia (ver
@@ -549,6 +558,8 @@ async function tratar(request, context) {
         // estreita o que o papel ja permite ver - usado pelos Riscos Psicossociais).
         const soEmpresa = request.query && request.query.get ? request.query.get("empresa") : null;
         if (soEmpresa && !COLECOES_GLOBAIS.includes(colecao)) {
+          // V 2.76: a empresa demo só é visível para o login demonstrativo.
+          if (soEmpresa === EMPRESA_DEMO && !(identidade && identidade.demo)) return { jsonBody: [] };
           if (!podeVerEmpresa(identidade, soEmpresa)) return { jsonBody: [] };
           const campo = colecao === "cliente" ? "c.id" : "c.EmpresaId";
           const { resources } = await container.items.query({ query: `SELECT * FROM c WHERE ${campo} = @e`, parameters: [{ name: "@e", value: soEmpresa }] }).fetchAll();
@@ -660,6 +671,26 @@ async function tratar(request, context) {
                 if (!vinc.includes(resource.id)) { vinc.push(resource.id); await cu.item(u.id, u.id).replace(Object.assign({}, u, { EmpresasVinculadas: vinc })); }
               }
             } catch (e) { context.error("Falha ao vincular o Consultor à empresa nova", e); }
+          }
+        }
+        // V 2.74 (Alexandre): Consultor restrito por unidade que cria uma UNIDADE nova fica
+        // vinculado a ela — senão não enxerga as análises que fizer nela. Só adiciona quando ele
+        // JÁ tem vínculo de unidade/setor nessa empresa (nível 1/2); quem vê a empresa inteira
+        // (nível 0) não é rebaixado. Só no CREATE (!jaExistia).
+        if (colecao === "unidade" && !jaExistia && identidade.papel === "Consultor" && restritoPorUnidade(identidade) && resource && resource.Unidade && resource.EmpresaId) {
+          const empId = resource.EmpresaId;
+          const temVinculoNaEmpresa = unidadesDaEmpresa(identidade, empId).length > 0 || setoresDaEmpresa(identidade, empId).length > 0;
+          if (temVinculoNaEmpresa) {
+            try {
+              const cu = obterContainer("usuarios");
+              const { resources } = await cu.items.query({ query: "SELECT * FROM c WHERE LOWER(c.Email) = @email", parameters: [{ name: "@email", value: String(identidade.email || "").toLowerCase() }] }).fetchAll();
+              const u = resources && resources[0];
+              if (u) {
+                const chave = empId + "::" + resource.Unidade;
+                const vinc = Array.isArray(u.UnidadesVinculadas) ? u.UnidadesVinculadas.slice() : [];
+                if (!vinc.includes(chave)) { vinc.push(chave); await cu.item(u.id, u.id).replace(Object.assign({}, u, { UnidadesVinculadas: vinc })); }
+              }
+            } catch (e) { context.error("Falha ao vincular o Consultor à unidade nova", e); }
           }
         }
         return { status: 201, jsonBody: resource };

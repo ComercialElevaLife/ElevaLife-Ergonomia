@@ -118,7 +118,7 @@ async function enviarConvite(request, container, doc, { reenvio }) {
 // SEMPRE dispara um convite por e-mail agora, nao existe mais "criar sem
 // convidar" (pedido do Leo: toda pessoa nova tem que receber o convite).
 // Faz upsert pelo e-mail (nunca cria um segundo documento pro mesmo e-mail).
-async function criarOuConvidarUsuario(request, container, { Email, Nome, Papel, EmpresasVinculadas, UnidadesVinculadas, SetoresVinculados, ClientesGestao, id }, identidade) {
+async function criarOuConvidarUsuario(request, container, { Email, Nome, Papel, EmpresasVinculadas, UnidadesVinculadas, SetoresVinculados, ClientesGestao, Demo, id }, identidade) {
   const crypto = require("crypto");
   const email = normalizarEmail(Email);
   if (!email) return { erro: { status: 400, jsonBody: { erro: "E-mail é obrigatório." } } };
@@ -169,6 +169,8 @@ async function criarOuConvidarUsuario(request, container, { Email, Nome, Papel, 
   doc.UnidadesVinculadas = unidades;
   doc.SetoresVinculados = setores;
   doc.ClientesGestao = clientesGestao;
+  // V 2.76 (Alexandre): login DEMONSTRATIVO (só vê a empresa demo). Só o Administrador define.
+  if (ehAdmin) doc.Demo = Demo === true; else if (!existente) doc.Demo = false;
 
   const { link, avisoEmail } = await enviarConvite(request, container, doc, { reenvio: Boolean(existente) });
   return { doc, link, avisoEmail };

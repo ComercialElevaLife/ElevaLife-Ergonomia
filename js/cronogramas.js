@@ -162,12 +162,16 @@
       if (tipo === "avaliacoes") { tdTot = h("td", "num", String(somaItens(l))); tr.appendChild(tdTot); }
       if (tipo === "validacao") { const real = aepRealTotalCriadas(l.Cliente, l.Unidade, anoCron); tr.appendChild(h("td", "num", String(real))); }
 
-      // Meta mensal (editável só admin)
+      // Meta mensal. V 2.74 (Alexandre): no cronograma de VALIDAÇÃO o previsto é
+      // editável mês a mês mesmo sem AEPs lançadas (há casos de validação sem AEP no
+      // sistema). Antes era só do coordenador (admin); agora o próprio ergonomista
+      // também preenche sua validação. Avaliações/Blitz seguem sendo meta do coordenador.
+      const metaEditavel = admin || tipo === "validacao";
       const tdSoma = h("td", "num", "0");
       const recalcSoma = () => { tdSoma.textContent = String((l.Meta || []).reduce((s, v) => s + n0(v), 0)); };
       for (let m = 0; m < 12; m++) {
         const td = h("td", "num"); const i = h("input", "kpi-inp"); i.type = "number"; i.min = "0"; i.step = "1"; i.value = l.Meta[m] || 0;
-        if (!admin) { i.readOnly = true; i.classList.add("kpi-inp-ro"); i.title = "Meta é definida pelo coordenador"; }
+        if (!metaEditavel) { i.readOnly = true; i.classList.add("kpi-inp-ro"); i.title = "Meta é definida pelo coordenador"; }
         else i.addEventListener("input", () => { l.Meta[m] = i.value === "" ? 0 : Number(i.value); recalcSoma(); });
         td.appendChild(i); tr.appendChild(td);
       }

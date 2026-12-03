@@ -140,8 +140,8 @@
     top.appendChild(tit); top.appendChild(badge); card.appendChild(top);
 
     const mid = h("div", "case-midias");
-    mid.appendChild(midiaBox("Antes", c.MidiaAntesChave, c.MidiaAntesTipo));
-    mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo));
+    mid.appendChild(midiaBox("Antes", c.MidiaAntesChave, c.MidiaAntesTipo, c.DescricaoAntes));
+    mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo, c.DescricaoDepois));
     card.appendChild(mid);
 
     const info = h("div", "case-info");
@@ -169,8 +169,8 @@
     const st = c.Status || "Pendente"; const id = c._id || c.id;
     const box = h("div", "case-detalhe");
     const mid = h("div", "case-midias");
-    mid.appendChild(midiaBox("Antes", c.MidiaAntesChave, c.MidiaAntesTipo));
-    mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo));
+    mid.appendChild(midiaBox("Antes", c.MidiaAntesChave, c.MidiaAntesTipo, c.DescricaoAntes));
+    mid.appendChild(midiaBox("Depois", c.MidiaDepoisChave, c.MidiaDepoisTipo, c.DescricaoDepois));
     box.appendChild(mid);
     if (c.PostoTrabalho) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Posto de trabalho", c.PostoTrabalho)); box.appendChild(info); }
     if (c.AcaoVinculadaLabel) { const info = h("div", "case-info"); info.appendChild(linhaInfo("Ação concluída vinculada", c.AcaoVinculadaLabel)); box.appendChild(info); }
@@ -189,20 +189,24 @@
     return box;
   }
   function linhaInfo(rot, val) { const d = h("div", "case-linha"); d.appendChild(h("span", "case-rot", rot + ": ")); d.appendChild(h("span", null, val)); return d; }
-  function midiaBox(rot, chave, tipo) {
+  function midiaBox(rot, chave, tipo, desc) {
     const box = h("div", "case-midia");
     box.appendChild(h("div", "case-midia-rot", rot));
-    if (!chave) { box.appendChild(h("div", "case-midia-vazia", "— sem mídia —")); return box; }
-    const url = DB().urlArquivo ? DB().urlArquivo(chave) : "";
-    if (String(tipo || "").indexOf("video") === 0) { const v = h("video"); v.src = url; v.controls = true; v.className = "case-midia-el"; box.appendChild(v); }
-    else { const img = h("img"); img.src = url; img.loading = "lazy"; img.className = "case-midia-el"; box.appendChild(img); }
+    if (!chave) { box.appendChild(h("div", "case-midia-vazia", desc ? "— sem mídia (descrito abaixo) —" : "— sem mídia —")); }
+    else {
+      const url = DB().urlArquivo ? DB().urlArquivo(chave) : "";
+      if (String(tipo || "").indexOf("video") === 0) { const v = h("video"); v.src = url; v.controls = true; v.className = "case-midia-el"; box.appendChild(v); }
+      else { const img = h("img"); img.src = url; img.loading = "lazy"; img.className = "case-midia-el"; box.appendChild(img); }
+    }
+    // V 2.77 (Alexandre): descrição digitada do antes/depois (abaixo da mídia, se houver).
+    if (desc) { const d = h("div", "case-midia-desc"); d.style.cssText = "margin-top:6px;font-size:12.5px;color:var(--texto-suave,#5b4b48);white-space:pre-wrap"; d.textContent = desc; box.appendChild(d); }
     return box;
   }
 
   // ---- formulário de case
   function formCase(id) {
     const novo = id === "novo";
-    const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", AcaoVinculadaId: "", AcaoVinculadaLabel: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
+    const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", AcaoVinculadaId: "", AcaoVinculadaLabel: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", DescricaoAntes: "", DescricaoDepois: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
     const l = Object.assign({}, base);
     const box = h("div", "cartao col-12");
     box.appendChild(h("div", "cartao-titulo", novo ? "Novo case" : "Editar case"));
@@ -249,6 +253,20 @@
     mids.appendChild(uploadMidia("Mídia DEPOIS (foto ou vídeo)", l, "MidiaDepois"));
     box.appendChild(mids);
 
+    // V 2.77 (Alexandre - solicitação 7): além da foto/vídeo, o ergonomista pode DIGITAR o
+    // antes/depois (útil quando não há mídia, ou para complementar).
+    const descs = h("div", "case-form-midias");
+    const campoDesc = (rot, campo, ph) => {
+      const w = h("div", "case-up"); w.appendChild(h("div", "aet-rot", rot));
+      const ta = h("textarea"); ta.rows = 3; ta.placeholder = ph; ta.value = l[campo] || "";
+      ta.style.cssText = "width:100%;padding:6px 8px;border:1px solid var(--linha,#e5d8d8);border-radius:6px;font:inherit;font-size:12.5px;resize:vertical";
+      ta.addEventListener("input", () => { l[campo] = ta.value; });
+      w.appendChild(ta); return w;
+    };
+    descs.appendChild(campoDesc("Descrição do ANTES (texto)", "DescricaoAntes", "Como era a situação antes da ação (posto, risco, queixa)…"));
+    descs.appendChild(campoDesc("Descrição do DEPOIS (texto)", "DescricaoDepois", "O que mudou depois da ação (melhoria, resultado)…"));
+    box.appendChild(descs);
+
     const rod = h("div", "case-acoes"); const msg = h("span", "aet-nota"); msg.style.margin = "0";
     const bSalvar = h("button", "btn-cad-primario", "Salvar case"); bSalvar.type = "button";
     bSalvar.addEventListener("click", async () => {
@@ -266,6 +284,7 @@
           AcaoVinculadaId: l.AcaoVinculadaId || "", AcaoVinculadaLabel: String(l.AcaoVinculadaLabel || "").trim(), DataCase: l.DataCase,
           RiscoAntigo: l.RiscoAntigo || "", RiscoAtual: l.RiscoAtual || "", ImpactoTipo: l.ImpactoTipo || "", ImpactoDesc: iDesc.value || l.ImpactoDesc || "",
           MidiaAntesChave: l.MidiaAntesChave || "", MidiaAntesTipo: l.MidiaAntesTipo || "", MidiaDepoisChave: l.MidiaDepoisChave || "", MidiaDepoisTipo: l.MidiaDepoisTipo || "",
+          DescricaoAntes: String(l.DescricaoAntes || "").trim(), DescricaoDepois: String(l.DescricaoDepois || "").trim(),
           Status: novo ? "Pendente" : (l.Status || "Pendente"), EmailErgonomista: novo ? emailAtual() : (l.EmailErgonomista || emailAtual()),
         };
         if (!novo) { doc.AprovadoPor = l.AprovadoPor || ""; doc.AprovadoEm = l.AprovadoEm || ""; }
@@ -343,8 +362,8 @@
       const depois = await midiaParaPpt(c.MidiaDepoisChave, c.MidiaDepoisTipo);
       s.addText("ANTES", { x: 0.6, y: 1.5, w: 5.8, h: 0.35, color: VINHO, bold: true, fontSize: 14, align: "center" });
       s.addText("DEPOIS", { x: 6.9, y: 1.5, w: 5.8, h: 0.35, color: VINHO, bold: true, fontSize: 14, align: "center" });
-      colocarMidia(s, antes, 0.6, 1.9);
-      colocarMidia(s, depois, 6.9, 1.9);
+      colocarMidia(s, antes, 0.6, 1.9, c.DescricaoAntes);
+      colocarMidia(s, depois, 6.9, 1.9, c.DescricaoDepois);
       // risco e impacto
       s.addText([
         { text: "Risco: ", options: { bold: true, color: VINHO } },
@@ -358,10 +377,15 @@
     } catch (e) { console.error("ppt case", e); window.alert("Erro ao gerar PPT: " + (e && e.message ? e.message : e)); }
     finally { if (botao) { botao.disabled = false; botao.textContent = "⬇ Gerar PPT"; } }
   }
-  function colocarMidia(s, m, x, y) {
+  function colocarMidia(s, m, x, y, desc) {
     const W = 5.8, H = 4.0;
     if (m && m.img) { s.addImage({ data: m.img, x, y, w: W, h: H, sizing: { type: "contain", w: W, h: H } }); }
-    else { s.addShape(g.PptxGenJS ? "rect" : "rect", { x, y, w: W, h: H, fill: { color: "F0ECEC" }, line: { color: "CCCCCC" } }); s.addText(m && m.video ? "🎬 Vídeo — ver no sistema" : "— sem mídia —", { x, y: y + 1.7, w: W, h: 0.6, align: "center", color: "888888", fontSize: 13 }); }
+    else {
+      s.addShape(g.PptxGenJS ? "rect" : "rect", { x, y, w: W, h: H, fill: { color: "F0ECEC" }, line: { color: "CCCCCC" } });
+      // V 2.77 (Alexandre): sem mídia, mostra a descrição digitada do antes/depois.
+      const txt = desc ? String(desc) : (m && m.video ? "🎬 Vídeo — ver no sistema" : "— sem mídia —");
+      s.addText(txt, { x: x + 0.3, y: y + 0.3, w: W - 0.6, h: H - 0.6, align: desc ? "left" : "center", valign: desc ? "top" : "middle", color: desc ? "5A5A5A" : "888888", fontSize: desc ? 12 : 13 });
+    }
   }
   async function midiaParaPpt(chave, tipo) {
     if (!chave) return null;

@@ -2,6 +2,86 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.79 — 03/12/2026
+
+**Removido o banner “Organizar as avaliações (AEP) — uma por posto e cargo”.** Postos/cargos iguais em **unidades diferentes** são avaliações **distintas** e devem ficar como estão — o sistema não mescla nem numera AEPs em lote mais. Se existirem duas análises iguais, ficam as duas do jeito que estão. A faixa de aviso (e o botão “Atualizar agora”) não aparece mais. *(A chave da AEP já considerava a Unidade.)* *(`js/app.js`.)*
+
+Service worker subiu para `sige-v194`.
+
+## V 2.78 — 03/12/2026
+
+**Revisão (correções da prioridade 7).** Na revisão do lote 2.74→2.77 saíram dois ajustes na evidência digitada do plano de ação:
+
+- Ação administrativa concluída pelo **ergonomista** com **evidência digitada** (sem foto) **não fica mais “Aguardando aprovação”** — conclui direto, como previsto. (Antes, o preparo dos dados só olhava anexos e marcava aprovação pendente.)
+- A coluna de **evidência na lista do Plano de Ação** passa a mostrar **“Descrita”** quando a evidência foi digitada (antes aparecia “Sem evidência”).
+
+*(`js/app.js`.)* Service worker subiu para `sige-v193`.
+
+## V 2.77 — 03/12/2026
+
+**1:1 e Feedback — “não realizado”, anotações e ações de desenvolvimento (prioridade 5).**
+
+- **Status em vez de só “realizado”.** Para cada liderado, o 1:1 e o Feedback do mês agora têm **três estados**: Pendente, **Realizado** e **Não realizado** (antes só dava para marcar “realizado”). Marcar “Não realizado” já conta como registro do coordenador — **não fica mais pendente** nas notificações/e-mail.
+- **Campo de anotações.** Ao escolher o status, abre um campo para registrar **o que foi conversado/combinado** no 1:1 / Feedback. O ergonomista vê as próprias anotações na tela dele.
+- **Ações de desenvolvimento.** Em cada liderado dá para criar **ações de 1:1/Feedback** (ex.: um plano de melhoria, um estudo, uma meta), marcar **Concluir/Reabrir** e remover. Elas aparecem no **Dashboard 1:1 e Feedback** como **em andamento / concluídas**, por liderado, para acompanhar o desenvolvimento dos ergonomistas. O e-mail do dia 15 passou a considerar o novo status.
+
+*(`js/umum.js`, `api/src/functions/lembretesPlanoAcao.js`.)*
+
+**Plano de ação e Case — evidência / antes-depois DIGITADOS (prioridade 7).**
+
+- **Plano de ação — evidência descrita.** Ações administrativas (ex.: manutenção de funções) não têm evidência física. Agora, ao concluir, o ergonomista pode **digitar a evidência** (campo “Evidência descrita — o que foi feito”) e isso **já vale como evidência** — conclui direto, sem precisar de foto/PDF e sem ficar aguardando aprovação. Foto/PDF continuam valendo normalmente. Regra aplicada também no servidor (`planoAcaoRegras.js`).
+- **Case — antes/depois em texto.** Além da foto/vídeo, o ergonomista pode **digitar o antes e o depois** do case. A descrição aparece no detalhe do case e entra no **PPT** (inclusive no lugar da imagem, quando não há mídia).
+
+*(`js/app.js`, `api/src/shared/planoAcaoRegras.js`, `js/cases.js`.)*
+
+Service worker subiu para `sige-v192`.
+
+## V 2.76 — 03/12/2026
+
+**Empresa Demonstrativa isolada + login demonstrativo (prioridade 3).** A “Empresa Demonstrativa” deixa de poluir o SIG. Agora:
+
+- **Login demonstrativo.** No cadastro de **Usuários** há a opção **“Login demonstrativo (só vê a Empresa Demonstrativa)”**. Marcado, o usuário só enxerga a empresa demo — **visão cliente e ergonomista** — e nada mais.
+- **Isolamento total.** Os dados da empresa demo (`EmpresaId = empresa-demo`) **não aparecem em nenhuma dashboard, listagem ou filtro do SIG normal — nem para o Administrador**. O benchmark já a ignorava; agora todo o resto também. O Administrador continua podendo **criar/recriar** a empresa demo pelo botão de apresentação (a escrita é permitida; só a leitura some das telas normais).
+- Regras aplicadas no servidor (`shared/tenant.js` + `entidades.js`): um login demo só lê/escreve a empresa demo; todos os demais nunca recebem os documentos dela. Flag `Demo` persistido em `usuarios` (`auth.js`, `usuarios.js`) e exposto em `/api/me`.
+
+*(`api/src/shared/tenant.js`, `api/src/functions/entidades.js`, `api/src/functions/usuarios.js`, `api/src/functions/auth.js`, `api/src/functions/me.js`, `js/app.js`.)*
+
+> Como usar: crie um usuário (ex.: `demo@elevalife.com.br`), marque **Login demonstrativo** e salve. Recrie a Empresa Demonstrativa pelo botão de apresentação, se ainda não existir. Entre com esse login para apresentar — ele só verá a empresa demo, e ela não aparecerá para mais ninguém.
+
+**Agendamento dos lembretes de coordenação (GitHub Actions).** Novo workflow `.github/workflows/lembretes-coordenacao.yml`, que roda **1×/dia** e dispara os jobs de **1:1 e Feedback** e de **avaliação de ergonomistas** (cada um se auto-limita pela data). Usa o mesmo segredo `LEMBRETES_JOB_KEY`.
+
+Service worker subiu para `sige-v191`.
+
+## V 2.75 — 03/12/2026
+
+**Painel de avaliações de ergonomistas — filtros, gráfico de evolução e ciclo obrigatório (prioridade 2).**
+
+- **Filtros por período.** O Painel de avaliações (Coordenação) agora tem filtro por **Ano** e por **Ano inteiro / Semestre / Trimestre / Mês**. Os KPIs e as barras (nota por ergonomista, média por eixo) passam a respeitar o período escolhido.
+- **Gráfico de evolução das notas.** Linha do tempo por **ciclo** (a cada 3 meses, começando em **dez/2026**): uma linha **Geral** (média das notas finais do ciclo) e uma linha por **ergonomista**. Cada ponto é a média das avaliações daquele ciclo.
+- **Avaliação obrigatória a cada 3 meses.** Ciclos fecham em **dez/2026, mar, jun, set e dez de 2027** (e assim por diante), no último dia do mês. No mês de fechamento, o coordenador vê nas **Notificações** os ergonomistas vinculados a ele ainda **sem avaliação no ciclo**.
+- **Lembrete por e-mail ao coordenador.** Novo job `POST /api/jobs/lembretes-avaliacao-ergo` (cabeçalho `x-job-key`), que dispara **3 vezes por ciclo**: no **dia 1** (≈ falta 1 mês), **15 dias antes** do último dia e no **último dia** do mês. Avisa cada coordenador dos ergonomistas vinculados ainda sem avaliação. `?force=1`, `?ano=`, `?mes=` (0-11) para testar.
+- **Vínculo ergonomista ↔ coordenador.** Reutiliza o vínculo já existente em **Coordenação → 1:1 e Feedback → “Vínculos — quem coordena quem”** (mesma fonte, `umUmConfig`), para não haver dois lugares com a mesma informação. É lá que se define quem coordena cada ergonomista.
+
+*(`js/aval-ergonomista.js`, `js/app.js`, `api/src/functions/lembretesPlanoAcao.js`.)*
+
+> Para os e-mails do ciclo, agende `POST /api/jobs/lembretes-avaliacao-ergo` (mesmo `x-job-key` / GitHub Actions dos outros lembretes) — pode rodar **diariamente**; o job se auto-limita aos meses de fechamento e aos 3 dias-gatilho.
+
+Service worker subiu para `sige-v190`.
+
+## V 2.74 — 03/12/2026
+
+Lote de ajustes (prioridades 1, 4, 6 e 8 do Alexandre). Os itens 2, 3, 5 e 7 (filtros/gráficos do painel de avaliações, login demonstrativo isolado, anotações e ações de 1:1, e evidência/antes-depois digitados) são maiores e vêm nas próximas versões.
+
+**1) Modo apresentação — anonimização GLOBAL (novo `js/apresenta.js`).** Antes, só elementos marcados (`.ap-nome`/`.ap-dinheiro`) eram ocultados, então várias abas/sub-abas (ex.: Painel de avaliações) ainda mostravam nome/login do ergonomista, empresas e valores. Agora, ao ligar o modo apresentação, o sistema varre **todo o conteúdo renderizado** e troca por apelidos genéricos: clientes → “Cliente 01…”, unidades → “Unidade 01…”, pessoas (ergonomista/avaliador/gestor/responsável…) → “Pessoa 01…”, e-mails/logins → “usuario01@exemplo.com”, valores em R$ → “R$ •••”. Pega também telas abertas **depois** (sub-abas, modais) via MutationObserver e é **100% reversível** ao desligar. *(Obs.: rótulos dentro de gráficos em canvas não são alcançados pelo texto da página — há o utilitário `BI.Apresenta.rotulo()` para aplicar nos gráficos que usem nomes, a ligar caso a caso.)* *(`js/apresenta.js`, `js/app.js`, `index.html`, `sw.js`.)*
+
+**4) Coluna “Unidade” ao lado de “Cliente”.** Incluída na **lista de AET** (print) e revisadas as demais tabelas do sistema: Inventário de fatores, Plano de ação, AET (cadastro), Mapa de risco, Absenteísmo, Compatíveis/Restritos. As tabelas que já traziam Unidade (AEP, Cases, Contratos, Colaboradores, Setores, Postos, Cargos, HHT) seguem iguais. *(`js/app.js`, `js/aet.js`.)*
+
+**6) Cronograma de Validação — previsto editável mesmo sem AEPs.** No cronograma de **Validação**, o previsto mês a mês agora é editável diretamente pelo ergonomista (antes só o coordenador editava a meta), para os casos de validação sem AEP lançada no sistema. Avaliações e Blitz seguem com a meta definida pelo coordenador. *(`js/cronogramas.js`.)*
+
+**8) Bug — unidade criada pelo ergonomista não ficava visível.** Quando um ergonomista (Consultor) restrito por unidade cria uma **unidade nova** dentro de um cliente, ela passa a ser **vinculada automaticamente ao login dele** (`UnidadesVinculadas`), para que ele veja as AEP/AET que montar nela. Só vale na criação, e só para quem já é restrito por unidade naquele cliente — quem enxerga o cliente inteiro (nível 0) não é rebaixado. *(`api/src/functions/entidades.js`.)*
+
+Service worker subiu para `sige-v189`.
+
 ## V 2.73 — 01/12/2026
 
 **Desempenho — correção de gargalo que travava com muitos dados.** Teste de carga com ~100× dos dados atuais (100 mil ações, 100 mil fatores, 40 mil avaliações). As agregações (dashboard, KPI, status) já eram rápidas (< 100 ms para 100 mil linhas). O problema estava numa verificação **O(n²)**: para cada ação do Plano de Ação o sistema varria TODA a lista de fatores de risco (para marcar ações “órfãs”), e isso roda no filtro do Plano **e na contagem de notificações a cada atualização de tela** — com muitos dados, ~1,7 s de congelamento por atualização (e pior em escala). Agora usa um índice (Set) reconstruído só quando os fatores mudam: **100 mil linhas em ~80 ms** (O(n²) → O(n)). As listas grandes já abrem paginadas (10–12 por página), então a tela não cresce sem limite. *(`js/app.js`.)*

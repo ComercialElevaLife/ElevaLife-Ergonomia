@@ -64,7 +64,12 @@ function evidenciasValidas(doc) {
   });
 }
 
-function temEvidencia(doc) { return evidenciasValidas(doc).length > 0; }
+// V 2.77 (Alexandre - solicitação 7): evidência DIGITADA. Ações administrativas (manutenção de
+// funções etc.) não têm evidência física — o ergonomista descreve o que foi feito em
+// "Evidencia Descrita" (mínimo 10 caracteres) e isso vale como evidência para concluir.
+const MIN_EVIDENCIA_TEXTO = 10;
+function temEvidenciaTexto(doc) { return !!doc && String(doc["Evidencia Descrita"] || "").trim().length >= MIN_EVIDENCIA_TEXTO; }
+function temEvidencia(doc) { return evidenciasValidas(doc).length > 0 || temEvidenciaTexto(doc); }
 
 // Avalia e normaliza o documento do Plano de Acao ANTES de gravar.
 //   existente : documento atual no banco (null se for criacao)

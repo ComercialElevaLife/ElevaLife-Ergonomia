@@ -4017,7 +4017,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
 
     // Bloco da excecao do Administrador.
     const concluida = () => !!(dc && dc.value);
-    const temEvidencia = () => !!(C["Evidencias"] && Array.isArray(C["Evidencias"].value) && C["Evidencias"].value.length);
+    // V 2.77 (Alexandre): evidência DIGITADA (≥10 caracteres) também conta como evidência.
+    const temEvidTexto = () => !!(C["Evidencia Descrita"] && String(C["Evidencia Descrita"].value || "").trim().length >= 10);
+    const temEvidencia = () => (!!(C["Evidencias"] && Array.isArray(C["Evidencias"].value) && C["Evidencias"].value.length)) || temEvidTexto();
     const dispensaVigente = ini._dispensa && !ini._dispensa.regularizadaEm;
     const eraConcluida = !!(ini["Dt Conclusao"] || ini["Status Execucao"] === "Concluida");
     const tinhaEvidencia = (ini.Evidencias || []).length > 0;
@@ -4035,13 +4037,15 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           aviso.textContent = dispensaVigente
             ? `Evidência pendente até ${BI.Datas.isoParaBR(ini._dispensa.prazo)} (concluída sem evidência por ${ini._dispensa.por}). Anexe a foto ou o PDF aqui.`
             : legado ? "Ação concluída antes da exigência de evidência. Você pode anexar a evidência quando tiver."
-            : ehAdmin ? "Anexe a evidência (foto ou PDF). Como Administrador, você pode concluir sem evidência informando a justificativa e a data-limite abaixo."
-            : "Anexe a evidência (foto ou PDF). Se concluir sem evidência, a ação fica aguardando a aprovação de um Administrador.";
+            : ehAdmin ? "Anexe a evidência (foto ou PDF) OU descreva a evidência no campo “Evidência descrita” (para ações administrativas sem foto). Como Administrador, você também pode concluir informando a justificativa e a data-limite abaixo."
+            : "Anexe a evidência (foto ou PDF) OU descreva a evidência no campo “Evidência descrita” (para ações administrativas sem foto). Sem nenhuma das duas, a ação fica aguardando a aprovação de um Administrador.";
         }
       } else if (aviso) aviso.remove();
     }
     const lista = form.querySelector(".campo-arquivo-lista");
     if (lista && window.MutationObserver) new MutationObserver(atualizarEvidencia).observe(lista, { childList: true });
+    // V 2.77 (Alexandre): ao digitar a evidência descrita, some o aviso de "sem evidência".
+    if (C["Evidencia Descrita"]) C["Evidencia Descrita"].addEventListener("input", atualizarEvidencia);
     atualizarEvidencia();
 
     form._validarEvidencia = () => {
@@ -5049,7 +5053,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       // maior graduacao dos fatores do Inventario (ver Calc.riscoDosPostos). Os registros antigos ficam.
       grupo: "legado", icone: "⚠️", tituloMenu: "Mapa de Risco",
       titulo: "Mapa de Risco",
-      colunasTabela: ["Cliente", "Setor", "Posto Trabalho", "Cargo", "Dt Avaliacao", "Risco Global"],
+      colunasTabela: ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Cargo", "Dt Avaliacao", "Risco Global"],
       colunasData: ["Dt Avaliacao"],
       camposData: ["Dt Avaliacao"],
       campos: camposChave().concat(
@@ -5065,7 +5069,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       // V 1.29: Plano de Acao unico - recebe as acoes da AEP (Inventario) e do Psicossocial
       // (AET quando o modulo existir). Aqui so se completa responsavel, e-mail, prazo,
       // conclusao e evidencia; o status e o e-mail ao responsavel sao automaticos.
-      colunasTabela: ["Origem", "Revisao Laudo", "Nr Acao", "Cliente", "Setor", "Posto Trabalho", "Fator Risco Nome", "Acao Recomendada", "Responsavel Acao", "Dt Programada", "Dt Conclusao"],
+      colunasTabela: ["Origem", "Revisao Laudo", "Nr Acao", "Cliente", "Unidade", "Setor", "Posto Trabalho", "Fator Risco Nome", "Acao Recomendada", "Responsavel Acao", "Dt Programada", "Dt Conclusao"],
       rotulosColunas: { "Revisao Laudo": "Revisão do laudo", "Nr Acao": "Nº", "Setor": "Setor / GHE", "Fator Risco Nome": "Fator", "Acao Recomendada": "Ação", "Responsavel Acao": "Responsável", "Dt Programada": "Prazo", "Dt Conclusao": "Conclusão" },
       // V 1.31: a acao fica no plano como historico, marcada com a revisao do laudo em que apareceu.
       colunasVirtuais: { Origem: (l) => window.BI.Calc.origemDe(l), "Revisao Laudo": (l) => (l["Revisao Laudo"] != null && l["Revisao Laudo"] !== "" ? "Rev. " + l["Revisao Laudo"] : "A emitir") },
@@ -5101,6 +5105,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           colecaoArquivo: "planoAcao", aceitaTipos: "image/jpeg,image/png,application/pdf", anonimizarRostos: true,
           tamanhoMaximoBytes: 15 * 1024 * 1024,
         },
+        // V 2.77 (Alexandre - solicitação 7): evidência DIGITADA. Ações administrativas (ex.:
+        // manutenção de funções) não têm evidência física — o ergonomista descreve aqui o que foi
+        // feito e isso já vale como evidência para concluir (sem precisar de foto/PDF nem aprovação).
+        { campo: "Evidencia Descrita", rotulo: "Evidência descrita (o que foi feito — para ações administrativas sem foto)", tipo: "textarea" },
         { campo: "Justificativa Sem Evidencia", rotulo: "Justificativa para concluir sem evidência (só Administrador)", tipo: "textarea" },
         { campo: "Prazo Evidencia", rotulo: "Data-limite para anexar a evidência", tipo: "data" },
       ]),
@@ -5151,7 +5159,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         const email = (window.BI.DB.estado.identidade && window.BI.DB.estado.identidade.email) || "";
         const ini = estadoCadastro.planoAcao.valoresForm || {};
         const concluida = !!(dados["Dt Conclusao"] || dados["Status Execucao"] === "Concluida");
-        const temEvid = Array.isArray(dados.Evidencias) && dados.Evidencias.length > 0;
+        // V 2.77 (Alexandre - solicitação 7): evidência DIGITADA (≥10 caracteres) também conta —
+        // ação administrativa concluída com evidência descrita NÃO fica aguardando aprovação.
+        const temEvidTxt = String(dados["Evidencia Descrita"] || "").trim().length >= 10;
+        const temEvid = (Array.isArray(dados.Evidencias) && dados.Evidencias.length > 0) || temEvidTxt;
         if (papel !== "Administrador") {
           dados["Justificativa Sem Evidencia"] = ini["Justificativa Sem Evidencia"] || null;
           dados["Prazo Evidencia"] = ini["Prazo Evidencia"] || null;
@@ -5184,7 +5195,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     absenteismo: {
       grupo: "mestre", icone: "🩺", tituloMenu: "Absenteísmo",
       titulo: "Absenteísmo",
-      colunasTabela: ["Cliente", "Setor", "Posto Trabalho", "Matricula", "Nome", "Cod CID", "Dt Afastamento", "Qtd Dias", "Regiao Corporal"],
+      colunasTabela: ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Matricula", "Nome", "Cod CID", "Dt Afastamento", "Qtd Dias", "Regiao Corporal"],
       rotulosColunas: { "Regiao Corporal": "Segmento corporal" },
       colunasVirtuais: { "Regiao Corporal": (l) => window.BI.Calc.regiaoSemLado(l["Regiao Corporal"]) },
       colunasData: ["Dt Afastamento"],
@@ -5282,7 +5293,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     compativeis: {
       grupo: "mestre", icone: "🔄", tituloMenu: "Restritos",
       titulo: "Compatíveis",
-      colunasTabela: ["Cliente", "Setor", "Funcionario", "Status Restricao", "Turno Trabalho", "Segmento Corporal", "Inicio Restricao"],
+      colunasTabela: ["Cliente", "Unidade", "Setor", "Funcionario", "Status Restricao", "Turno Trabalho", "Segmento Corporal", "Inicio Restricao"],
       colunasData: ["Inicio Restricao"],
       camposData: ["Inicio Restricao"],
       // V 1.84 (Alexandre): no cadastro de Restritos, só o Cliente é obrigatório (para o registro
@@ -5454,7 +5465,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       semMenu: true,
       grupo: "aep", icone: "🧩", tituloMenu: "Inventário de Riscos (AEP)",
       titulo: "Inventário de Riscos (AEP)",
-      colunasTabela: ["Cliente", "Setor", "Posto Trabalho", "Cargo", "Fator", "Segmento Corporal", "Graduacao Risco", "Evolucao Risco", "Dt Identificacao", "Status"],
+      colunasTabela: ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Cargo", "Fator", "Segmento Corporal", "Graduacao Risco", "Evolucao Risco", "Dt Identificacao", "Status"],
       rotulosColunas: { "Segmento Corporal": "Segmento", "Graduacao Risco": "Risco atual", "Evolucao Risco": "Evolução do risco" },
       // V 1.31: risco vigente e a evolucao (reavaliacoes ao concluir acoes, reaplicacao do Psicossocial)
       colunasVirtuais: { "Graduacao Risco": (l) => (l["Risco Eliminado"] === "Sim" ? "Eliminado" : l["Graduacao Risco"]), "Evolucao Risco": (l) => window.BI.Calc.textoEvolucaoRisco(l) || "-" },
@@ -5585,7 +5596,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       semMenu: true, // V 1.35: AETs anexadas saem da tela (os registros antigos continuam guardados)
       grupo: "aet", icone: "📊", tituloMenu: "AET",
       titulo: "AETs anexadas (arquivos de análises feitas fora do sistema)",
-      colunasTabela: ["Cliente", "Setor", "Posto Trabalho", "Cargo", "Data Analise"],
+      colunasTabela: ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Cargo", "Data Analise"],
       colunasData: ["Data Analise"], camposData: ["Data Analise"],
       // V 2.50 (Alexandre - solicitação 6): quem criou a AET (ergonomista) e quando, para o
       // drill-down do gráfico "Avaliações (AEP/AET)". Vem da auditoria do servidor (_criadoPor/_criadoEm).
@@ -6050,6 +6061,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         // V 2.02 (Alexandre): valor padrão para selects (ex.: Status "A validar").
         // Vale tanto para registro novo quanto para registro antigo sem o campo.
         if ((valorInicial == null || valorInicial === "") && def.padraoValor) el.value = def.padraoValor;
+      } else if (def.tipo === "booleano") {
+        // V 2.76 (Alexandre): caixa de marcar simples (ex.: "Login demonstrativo" em Usuários).
+        el = document.createElement("input");
+        el.type = "checkbox";
+        el.checked = valorInicial === true;
+        el.style.cssText = "width:auto;height:18px;margin-top:4px";
       } else if (def.tipo === "multiselect") {
         // Select multiplo nativo (ex.: "Empresas Vinculadas" no cadastro de
         // Usuarios - ver camposUsuario) - mais simples que o multi-select
@@ -6385,10 +6402,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         valor = Array.from(el.selectedOptions || []).map((o) => o.value);
       } else if (def.tipo === "checklist") {
         valor = Array.isArray(el.value) ? el.value.slice() : [];
+      } else if (def.tipo === "booleano") {
+        valor = !!el.checked;
       } else {
         valor = el.value === "" ? null : el.value;
       }
-      const vazio = def.tipo === "multiselect" || def.tipo === "checklist" ? valor.length === 0 : (valor === null || valor === "");
+      const vazio = def.tipo === "multiselect" || def.tipo === "checklist" ? valor.length === 0 : (def.tipo === "booleano" ? false : (valor === null || valor === ""));
       if ((def.tipo === "data" || def.tipo === "mes") && el.validationMessage && !erro) {
         erro = `${T(def.rotulo || def.campo)}: ${el.validationMessage}`;
         campoComErro = def.campo;
@@ -6648,8 +6667,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       document.body.classList.toggle("modo-apresentacao", v);
       if (btn) { btn.setAttribute("aria-pressed", v ? "true" : "false"); btn.classList.toggle("ativo", v); }
       try { localStorage.setItem("sige-apresentacao", v ? "1" : "0"); } catch (e) { /* */ }
-      if (avisar && window.BI.avisar) window.BI.avisar(v ? "Modo apresentação ligado — nomes e valores ocultos." : "Modo apresentação desligado.");
-      try { renderizarTudo(); } catch (e) { /* */ }
+      // V 2.74: anonimização GLOBAL (nomes de empresa/unidade/pessoa, e-mails e valores em R$).
+      if (v) { try { renderizarTudo(); } catch (e) { /* */ } try { if (window.BI.Apresenta) window.BI.Apresenta.ligar(); } catch (e) { /* */ } }
+      else { try { if (window.BI.Apresenta) window.BI.Apresenta.desligar(); } catch (e) { /* */ } try { renderizarTudo(); } catch (e) { /* */ } }
+      if (avisar && window.BI.avisar) window.BI.avisar(v ? "Modo apresentação ligado — empresas, pessoas e valores anonimizados." : "Modo apresentação desligado.");
     };
     let on = false;
     try { on = localStorage.getItem("sige-apresentacao") === "1"; } catch (e) { /* */ }
@@ -7531,38 +7552,14 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const fatoresComAtividade = (window.BI.dados.fatorRisco || []).filter((f) => String(f.Atividade || "").trim());
     return { grupos, duplicadas, comAtividade, semNumero, fatoresComAtividade, total: duplicadas.length + comAtividade.length + semNumero.length + fatoresComAtividade.length };
   }
+  // V 2.79 (Alexandre): banner "Organizar as avaliações (AEP) — uma por posto e cargo" REMOVIDO.
+  // Postos/cargos iguais em UNIDADES diferentes são avaliações DISTINTAS e devem ficar como estão —
+  // não se mescla/numera em lote nada mais. A chave da AEP já considera a Unidade; se duas análises
+  // forem realmente iguais, ficam as duas do jeito que estão. O banner some de vez.
   function atualizarAvisoMigracaoAEP() {
     const cont = document.getElementById("aep-migracao");
     if (!cont) return;
-    const i = window.BI.DB.estado.identidade;
-    const admin = !!(i && i.papel === "Administrador");
-    const p = pendenciasAEP();
-    cont.hidden = !admin || !p.total || !window.BI.DB.estado.disponivel;
-    if (cont.hidden || cont.dataset.rodando === "1") return;
-    cont.innerHTML = "";
-    // V 2.50 (Alexandre): texto mais claro. A migração NÃO apaga nem funde análises distintas —
-    // quando o mesmo posto já tinha uma avaliação, a mais recente é mantida e COMPLETADA com os
-    // dados das demais (e com o que foi subido), sem duplicar.
-    const t = document.createElement("div"); t.className = "aep-migracao-titulo"; t.textContent = "Organizar as avaliações (AEP) — uma por posto e cargo";
-    const d = document.createElement("div"); d.className = "aep-migracao-texto";
-    d.textContent = "O que será ajustado: " + [
-      p.comAtividade.length ? `${p.comAtividade.length} avaliação(ões) ainda com atividade` : "",
-      p.duplicadas.length ? `${p.duplicadas.length} posto(s)/cargo(s) com mais de uma avaliação do mesmo posto` : "",
-      p.semNumero.length ? `${p.semNumero.length} sem número` : "",
-      p.fatoresComAtividade.length ? `${p.fatoresComAtividade.length} fator(es) do inventário com atividade` : "",
-    ].filter(Boolean).join(" · ") + ".";
-    const expl = document.createElement("div"); expl.className = "aep-migracao-texto aep-migracao-expl";
-    expl.textContent = "Fica uma AEP por posto e cargo, numerada por empresa. Quando o mesmo posto já tinha uma avaliação, a mais recente é mantida e COMPLETADA com as informações das demais (e com o que você subiu) — nada é apagado nem duplicado; só atualiza a que já existia com o que foi enviado.";
-    const b = document.createElement("button"); b.type = "button"; b.className = "btn-cad-primario"; b.textContent = "Atualizar agora";
-    const st = document.createElement("span"); st.className = "aep-migracao-status";
-    b.addEventListener("click", async () => {
-      if (b.dataset.armado !== "1") { b.dataset.armado = "1"; b.textContent = "Confirmar atualização"; return; }
-      b.disabled = true; cont.dataset.rodando = "1";
-      try { await migrarAEPs((m) => { st.textContent = m; }); st.textContent = "Avaliações atualizadas."; }
-      catch (e) { st.textContent = "Falhou: " + (e && e.message ? e.message : e) + ". Pode clicar de novo: continua de onde parou."; b.disabled = false; b.dataset.armado = ""; b.textContent = "Atualizar agora"; }
-      finally { cont.dataset.rodando = ""; renderizarTudo(); }
-    });
-    cont.appendChild(t); cont.appendChild(d); cont.appendChild(expl); cont.appendChild(b); cont.appendChild(st);
+    cont.hidden = true; cont.innerHTML = "";
   }
   function semInternos(l) { const o = {}; Object.keys(l).forEach((k) => { if (k[0] !== "_" && k !== "id") o[k] = l[k]; }); return o; }
   async function migrarAEPs(progresso) {
@@ -7636,6 +7633,8 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const n = (linha.Evidencias || []).length;
     const concluida = !!(linha["Dt Conclusao"] || linha["Status Execucao"] === "Concluida");
     if (n) return `Anexada (${n})`;
+    // V 2.77 (Alexandre): evidência DIGITADA (ações administrativas sem foto).
+    if (String(linha["Evidencia Descrita"] || "").trim().length >= 10) return "Descrita";
     if (!concluida) return "-";
     const d = linha._dispensa;
     if (d && !d.regularizadaEm) return `Pendente até ${window.BI.Datas.isoParaBR(d.prazo)}`;
@@ -9284,6 +9283,22 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       return window.BI.UmUm.pendenciasDoCoordenador(String(i.email || "").toLowerCase(), hoje.getFullYear(), hoje.getMonth());
     } catch (e) { return []; }
   }
+  // V 2.75 (Alexandre - solicitação 2): avaliação de ergonomista obrigatória a cada 3 meses
+  // (1º ciclo dez/2026). No MÊS DE FECHAMENTO, o coordenador vê aqui os ergonomistas vinculados a
+  // ele ainda sem avaliação no ciclo (lembrete contínuo; o e-mail do job dispara a 1 mês, 15 dias
+  // e no último dia). Só Administrador.
+  function avalErgoPendentesNotif() {
+    try {
+      const i = window.BI.DB && window.BI.DB.estado.identidade;
+      if (!i || i.papel !== "Administrador") return [];
+      if (!(window.BI.AvalErgo && window.BI.AvalErgo.pendenciasAvalDoCoordenador)) return [];
+      const hoje = new Date();
+      const vig = window.BI.AvalErgo.cicloVigente(hoje);
+      // só lembra dentro do mês de fechamento do ciclo (≈ a partir de 1 mês antes do prazo)
+      if (!(hoje.getFullYear() === vig.ano && hoje.getMonth() === vig.mes0)) return [];
+      return window.BI.AvalErgo.pendenciasAvalDoCoordenador(String(i.email || "").toLowerCase(), hoje).itens || [];
+    } catch (e) { return []; }
+  }
   // V 2.62 (Alexandre): para um fator de risco, devolve o Nº da avaliação (AEP-NNN / AET-NNN) com a
   // inconsistência e como ABRIR para editar o que falta: AET → editor da AET; AEP → checklist do
   // Inventário daquele posto; sem avaliação casada → detalhe do fator.
@@ -9431,7 +9446,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       if (ehUsuarioCliente()) { badge.hidden = true; return; } // V 2.56: cliente não vê notificações
       const c = contarNotificacoes();
       const ergo = ehErgonomistaNotif();
-      const n = c.atrasadas.length + c.perto.length + casesAprovarNotif().length + umUmPendentesNotif().length
+      const n = c.atrasadas.length + c.perto.length + casesAprovarNotif().length + umUmPendentesNotif().length + avalErgoPendentesNotif().length
         + (ergo ? analisesIncompletasNotif().length + pendenciasImportacaoNotif().length + avaliacoesSemFatorNotif().length + fatoresSemGraduacaoNotif().length + fatoresSemCriticidadeNotif().length + fatoresSemSegmentoNotif().length : 0);
       badge.hidden = n === 0; badge.textContent = n > 99 ? "99+" : String(n);
     } catch (e) { badge.hidden = true; }
@@ -9491,6 +9506,31 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
             td.appendChild(b); tr.appendChild(td); tbodyU.appendChild(tr);
           });
           tbU.appendChild(tbodyU); wrapU.appendChild(tbU); el.appendChild(wrapU);
+        }
+      }
+    }
+    // V 2.75 (Alexandre): avaliações de ergonomista do ciclo (obrigatória a cada 3 meses) — coordenador.
+    { const ident = window.BI.DB && window.BI.DB.estado.identidade;
+      if (ident && ident.papel === "Administrador") {
+        const avPend = avalErgoPendentesNotif();
+        if (avPend.length || (window.BI.AvalErgo && (function () { const v = window.BI.AvalErgo.cicloVigente(new Date()); const hj = new Date(); return hj.getFullYear() === v.ano && hj.getMonth() === v.mes0; })())) {
+          let rotCiclo = ""; try { rotCiclo = window.BI.AvalErgo.cicloVigente(new Date()).rotulo; } catch (e) {}
+          el.appendChild(h("h3", "notif-sub", `Avaliações de ergonomista do ciclo ${rotCiclo} (${avPend.length} pendente${avPend.length === 1 ? "" : "s"})`));
+          if (!avPend.length) { el.appendChild(h("p", "aet-nota", "Todos os ergonomistas vinculados a você já têm avaliação neste ciclo. 👍")); }
+          else {
+            el.appendChild(h("p", "aet-nota", "A avaliação é obrigatória a cada 3 meses (fecha no último dia do mês). Estes ergonomistas vinculados a você ainda não têm avaliação no ciclo atual. Clique em Abrir para avaliar."));
+            const wrapA = h("div", "tabela-scroll"); const tbA = h("table", "tabela-dados");
+            const thA = h("thead"); const trA0 = h("tr"); ["Ergonomista", ""].forEach((t) => trA0.appendChild(h("th", null, t))); thA.appendChild(trA0); tbA.appendChild(thA);
+            const tbodyA = h("tbody");
+            avPend.forEach((x) => {
+              const tr = h("tr");
+              tr.appendChild(h("td", null, x.nome || x.email));
+              const td = h("td"); const b = h("button", "btn-cad-primario", "Abrir"); b.type = "button";
+              b.addEventListener("click", () => { try { ativarAba("coordenacao"); } catch (e) { console.error(e); } });
+              td.appendChild(b); tr.appendChild(td); tbodyA.appendChild(tr);
+            });
+            tbA.appendChild(tbodyA); wrapA.appendChild(tbA); el.appendChild(wrapA);
+          }
         }
       }
     }
@@ -10814,6 +10854,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       console.error("BI Ergonomia - erro ao renderizar:", erro);
       mostrarErro(erro && erro.message ? erro.message : String(erro));
     }
+    try { if (window.BI.Apresenta && window.BI.Apresenta.ativo()) window.BI.Apresenta.reaplicar(); } catch (e) { /* */ }
   }
 
   function renderizarTudoInterno() {
@@ -11073,6 +11114,15 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
             .sort((a, b) => String(a.label).localeCompare(String(b.label), "pt-BR"));
         },
         nota: "Só para o Administrador: ele continua vendo tudo, mas só recebe notificações e e-mails de cobrança dos clientes marcados aqui. Em branco = recebe de todos.",
+      },
+      // V 2.76 (Alexandre - solicitação 3): login DEMONSTRATIVO. Marcado, o usuário só enxerga a
+      // Empresa Demonstrativa (visão cliente e ergonomista) e os dados dele NÃO aparecem em nenhuma
+      // dashboard/visão do SIG normal. Use um login só para apresentações comerciais.
+      {
+        campo: "Demo",
+        rotulo: "Login demonstrativo (só vê a Empresa Demonstrativa)",
+        tipo: "booleano",
+        nota: "Marque para um login de APRESENTAÇÃO: ele só acessa a “Empresa Demonstrativa” (visão cliente e ergonomista) e fica totalmente isolado — não polui nenhuma dashboard do SIG normal. Para o restante da equipe, a empresa demo some de todas as telas.",
       },
     ];
   }

@@ -373,13 +373,92 @@
     });
     return wrap;
   }
+  // filtro do painel (persistente entre renders) e gráfico de evolução
+  const _pf = { ano: null, gran: "ano", semestre: 1, trimestre: 1, mes: new Date().getMonth() };
+  let chartEvol = null;
+  const CORES_ERGO = ["#2E7D5B", "#C0392B", "#1f6f8b", "#E8731A", "#7E57C2", "#00897B", "#C2185B", "#5D4037", "#455A64", "#558B2F", "#D84315", "#6A1B9A"];
+  function anosDisponiveis(todas) {
+    const set = new Set([2026, 2027, new Date().getFullYear()]);
+    todas.forEach((a) => { const y = Number(String(a["Data Avaliacao"] || "").slice(0, 4)); if (y) set.add(y); });
+    return Array.from(set).sort((a, b) => a - b);
+  }
+  function janelaPeriodo(pf) {
+    const y = pf.ano;
+    if (pf.gran === "semestre") { const m0 = pf.semestre === 1 ? 0 : 6; return { ini: isoDia(new Date(y, m0, 1)), fim: isoDia(new Date(y, m0 + 6, 0)) }; }
+    if (pf.gran === "trimestre") { const m0 = (pf.trimestre - 1) * 3; return { ini: isoDia(new Date(y, m0, 1)), fim: isoDia(new Date(y, m0 + 3, 0)) }; }
+    if (pf.gran === "mes") { return { ini: isoDia(new Date(y, pf.mes, 1)), fim: isoDia(new Date(y, pf.mes + 1, 0)) }; }
+    return { ini: isoDia(new Date(y, 0, 1)), fim: isoDia(new Date(y, 12, 0)) };
+  }
+  function graficoEvolucao(todas) {
+    // ciclos obrigatórios de dez/2026 até o ciclo vigente
+    const hoje = new Date();
+    const vig = cicloVigente(hoje);
+    const ciclos = ciclosAte(vig.ano, vig.mes0);
+    if (!ciclos.length) return null;
+    const labels = ciclos.map((c) => c.rotulo);
+    // nota de uma lista no ciclo: média das notas finais das avaliações com data na janela
+    const med = (arr) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
+    const notasNoCiclo = (lista, c) => lista.filter((a) => { const d = String(a["Data Avaliacao"] || ""); return d >= c.ini && d <= c.fim; }).map((a) => calcular(a.Itens || {}).notaFinal).filter((v) => v != null);
+    const geral = ciclos.map((c) => med(notasNoCiclo(todas, c)));
+    // por ergonomista (só os que têm ao menos uma nota no período coberto)
+    const porErgo = new Map();
+    todas.forEach((a) => { const em = String(a.EmailErgonomista || "").toLowerCase(); if (!em) return; if (!porErgo.has(em)) porErgo.set(em, a.Ergonomista || em); });
+    const datasets = [{ label: "Geral", data: geral, borderColor: "#111", backgroundColor: "#111", borderWidth: 3, tension: 0.25, spanGaps: true, pointRadius: 3 }];
+    let ci = 0;
+    porErgo.forEach((nome, em) => {
+      const serie = ciclos.map((c) => { const v = notasNoCiclo(todas.filter((a) => String(a.EmailErgonomista || "").toLowerCase() === em), c); return v.length ? med(v) : null; });
+      if (serie.every((v) => v == null)) return;
+      const cor = CORES_ERGO[ci++ % CORES_ERGO.length];
+      datasets.push({ label: nome, data: serie, borderColor: cor, backgroundColor: cor, borderWidth: 1.5, tension: 0.25, spanGaps: true, pointRadius: 2 });
+    });
+    const wrap = h("div"); wrap.style.cssText = "margin-top:16px";
+    wrap.appendChild(h("div", "aet-subtitulo", "Evolução das notas por ciclo (obrigatório a cada 3 meses — 1º: dez/2026)"));
+    wrap.appendChild(h("p", "aet-nota", "Linha preta = média geral; demais linhas = cada ergonomista. Cada ponto é a média das notas finais das avaliações do ciclo."));
+    const cvWrap = h("div"); cvWrap.style.cssText = "position:relative;height:300px";
+    const cv = h("canvas"); cv.id = "aval-erg-evol"; cvWrap.appendChild(cv); wrap.appendChild(cvWrap);
+    setTimeout(() => {
+      if (typeof Chart === "undefined") return;
+      try { if (chartEvol) { chartEvol.destroy(); chartEvol = null; } } catch (e) {}
+      try {
+        chartEvol = new Chart(cv.getContext("2d"), {
+          type: "line",
+          data: { labels, datasets },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+            plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }, datalabels: { display: false } },
+            scales: { y: { min: 0, max: 100, title: { display: true, text: "Nota (0–100)" } } } },
+        });
+      } catch (e) { console.error("grafico evolucao", e); }
+    }, 30);
+    return wrap;
+  }
+
   function renderPainel(area) {
     area.innerHTML = "";
     const admin = ehAdmin();
-    const todas = admin ? avaliacoes() : avaliacoes().filter((a) => String(a.EmailErgonomista || "").toLowerCase() === meuEmail());
+    const todasBruto = admin ? avaliacoes() : avaliacoes().filter((a) => String(a.EmailErgonomista || "").toLowerCase() === meuEmail());
     const box = h("div", "cartao col-12");
     box.appendChild(h("div", "cartao-titulo", "Painel de avaliações de ergonomistas"));
-    box.appendChild(h("p", "aet-nota", "Resumo das avaliações de desempenho (checklist " + VERSAO_CATALOGO + "). Cada ergonomista entra com a sua avaliação mais recente."));
+    box.appendChild(h("p", "aet-nota", "Resumo das avaliações de desempenho (checklist " + VERSAO_CATALOGO + "). Use os filtros para recortar por período; o gráfico mostra a evolução das notas a cada ciclo."));
+
+    // ---- filtros (ano / semestre / trimestre / mês)
+    const anos = anosDisponiveis(todasBruto);
+    if (_pf.ano == null || anos.indexOf(_pf.ano) === -1) _pf.ano = anos[anos.length - 1];
+    const barra = h("div", "kpi-ctrls"); barra.style.cssText = "display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:4px 0 12px";
+    const campo = (rot, el) => { const w = h("label", "aet-campo"); w.appendChild(h("span", "aet-rot", rot)); w.appendChild(el); return w; };
+    const selAno = h("select"); anos.forEach((a) => { const o = h("option", null, String(a)); o.value = a; if (a === _pf.ano) o.selected = true; selAno.appendChild(o); });
+    selAno.addEventListener("change", () => { _pf.ano = Number(selAno.value); renderPainel(area); });
+    barra.appendChild(campo("Ano", selAno));
+    const selG = h("select"); [["ano", "Ano inteiro"], ["semestre", "Semestre"], ["trimestre", "Trimestre"], ["mes", "Mês"]].forEach(([v, r]) => { const o = h("option", null, r); o.value = v; if (v === _pf.gran) o.selected = true; selG.appendChild(o); });
+    selG.addEventListener("change", () => { _pf.gran = selG.value; renderPainel(area); });
+    barra.appendChild(campo("Período", selG));
+    if (_pf.gran === "semestre") { const s = h("select"); [[1, "1º semestre (jan–jun)"], [2, "2º semestre (jul–dez)"]].forEach(([v, r]) => { const o = h("option", null, r); o.value = v; if (v === _pf.semestre) o.selected = true; s.appendChild(o); }); s.addEventListener("change", () => { _pf.semestre = Number(s.value); renderPainel(area); }); barra.appendChild(campo("Qual", s)); }
+    if (_pf.gran === "trimestre") { const s = h("select"); [[1, "1º tri (jan–mar)"], [2, "2º tri (abr–jun)"], [3, "3º tri (jul–set)"], [4, "4º tri (out–dez)"]].forEach(([v, r]) => { const o = h("option", null, r); o.value = v; if (v === _pf.trimestre) o.selected = true; s.appendChild(o); }); s.addEventListener("change", () => { _pf.trimestre = Number(s.value); renderPainel(area); }); barra.appendChild(campo("Qual", s)); }
+    if (_pf.gran === "mes") { const s = h("select"); for (let m = 0; m < 12; m++) { const o = h("option", null, ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"][m]); o.value = m; if (m === _pf.mes) o.selected = true; s.appendChild(o); } s.addEventListener("change", () => { _pf.mes = Number(s.value); renderPainel(area); }); barra.appendChild(campo("Qual", s)); }
+    box.appendChild(barra);
+
+    const win = janelaPeriodo(_pf);
+    const todas = todasBruto.filter((a) => { const d = String(a["Data Avaliacao"] || ""); return d >= win.ini && d <= win.fim; });
+
     const latest = latestPorErgo(todas);
     const resultados = latest.map((a) => ({ a, r: calcular(a.Itens || {}) }));
     const comNota = resultados.filter((x) => x.r.notaFinal != null);
@@ -389,20 +468,25 @@
     const mediaB = med(comNota.map((x) => x.r.notaBloco.B.nota).filter((v) => v != null));
     // KPIs
     const kg = h("div", "coord-kpis");
-    kg.appendChild(kpiTile(String(todas.length), "Avaliações registradas"));
+    kg.appendChild(kpiTile(String(todas.length), "Avaliações no período"));
     kg.appendChild(kpiTile(String(latest.length), "Ergonomistas avaliados"));
     kg.appendChild(kpiTile(mediaGeral == null ? "—" : num1(mediaGeral), "Nota média geral", corNota(mediaGeral)));
     kg.appendChild(kpiTile(mediaA == null ? "—" : num1(mediaA), "Média Bloco A (técnico)", corNota(mediaA)));
     kg.appendChild(kpiTile(mediaB == null ? "—" : num1(mediaB), "Média Bloco B (DNA 2.0)", corNota(mediaB)));
     box.appendChild(kg);
+
+    // gráfico de evolução (sempre mostra o histórico completo de ciclos, independente do filtro de período)
+    const gEvol = graficoEvolucao(todasBruto);
+    if (gEvol) box.appendChild(gEvol);
+
     if (!comNota.length) {
-      box.appendChild(h("div", "coord-vazio", "Nenhuma avaliação com nota ainda. Cadastre em “Avaliação de Ergonomistas”."));
+      box.appendChild(h("div", "coord-vazio", "Nenhuma avaliação com nota no período selecionado."));
       box.appendChild(estruturaAvaliada());
       area.appendChild(box); return;
     }
     // Nota por ergonomista (mais recente)
     const sec1 = h("div"); sec1.style.marginTop = "14px";
-    sec1.appendChild(h("div", "aet-subtitulo", "Nota final por ergonomista (avaliação mais recente)"));
+    sec1.appendChild(h("div", "aet-subtitulo", "Nota final por ergonomista (mais recente no período)"));
     comNota.slice().sort((a, b) => (b.r.notaFinal || 0) - (a.r.notaFinal || 0)).forEach((x) => {
       sec1.appendChild(barraLinha((x.a.Ergonomista || x.a.EmailErgonomista || "-") + (x.a.Ciclo ? " · " + x.a.Ciclo : ""), x.r.notaFinal, corNota(x.r.notaFinal)));
     });
@@ -434,6 +518,69 @@
     box.appendChild(estruturaAvaliada());
     area.appendChild(box);
   }
+
+  // ================================================================= CICLO OBRIGATÓRIO
+  // V 2.75 (Alexandre - solicitação 2): a avaliação de ergonomista é obrigatória a cada 3
+  // meses. 1º ciclo fecha em DEZ/2026; depois mar, jun, set e dez (de 2027 em diante).
+  // O coordenador de cada ergonomista (vínculo do módulo 1:1, umUmConfig) é lembrado
+  // faltando 1 mês, 15 dias e no último dia do mês de fechamento.
+  const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const MESES_FECHAMENTO = [2, 5, 8, 11]; // mar, jun, set, dez (0-indexed)
+  function ehMesObrigatorio(ano, mes0) {
+    if (MESES_FECHAMENTO.indexOf(mes0) === -1) return false;
+    return (ano > 2026) || (ano === 2026 && mes0 === 11); // começa em dez/2026
+  }
+  function isoDia(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  // janela (3 meses) do ciclo que fecha em (ano,mes0): do 1º dia de (mes0-2) ao último de mes0.
+  function janelaCiclo(ano, mes0) {
+    const ini = new Date(ano, mes0 - 2, 1);
+    const fim = new Date(ano, mes0 + 1, 0); // último dia do mês de fechamento
+    return { ano, mes0, ini: isoDia(ini), fim: isoDia(fim), rotulo: MES_CURTO[mes0] + "/" + String(ano).slice(2) };
+  }
+  // ciclos obrigatórios de dez/2026 até (ano,mes0) alvo (inclusive).
+  function ciclosAte(ano, mes0) {
+    const out = []; let a = 2026, m = 11;
+    while (a < ano || (a === ano && m <= mes0)) { out.push(janelaCiclo(a, m)); m += 3; if (m > 11) { m -= 12; a += 1; } }
+    return out;
+  }
+  // ciclo obrigatório vigente para uma data (o próximo fechamento >= mês da data).
+  function cicloVigente(d) {
+    const ano = d.getFullYear(), m0 = d.getMonth();
+    const prox = MESES_FECHAMENTO.filter((mm) => mm >= m0)[0];
+    return prox != null ? janelaCiclo(ano, prox) : janelaCiclo(ano + 1, MESES_FECHAMENTO[0]);
+  }
+  function coordDe(email) { try { return (BI.UmUm && BI.UmUm.coordDe) ? BI.UmUm.coordDe(email) : ""; } catch (e) { return ""; } }
+  // email -> nome de todos os ergonomistas conhecidos (cadastro + histórico de avaliações).
+  function ergonomistasConhecidos() {
+    const mapa = new Map();
+    (BI.dados.ergonomista || []).forEach((e) => { const em = String(e.Email || "").toLowerCase(); if (em) mapa.set(em, e.Nome || e.Email); });
+    avaliacoes().forEach((a) => { const em = String(a.EmailErgonomista || "").toLowerCase(); if (em && !mapa.has(em)) mapa.set(em, a.Ergonomista || em); });
+    return mapa;
+  }
+  function temAvaliacaoNoCiclo(email, janela) {
+    const e = String(email).toLowerCase();
+    return avaliacoes().some((a) => String(a.EmailErgonomista || "").toLowerCase() === e && String(a["Data Avaliacao"] || "") >= janela.ini && String(a["Data Avaliacao"] || "") <= janela.fim);
+  }
+  // Pendências do coordenador no ciclo vigente (ergonomistas vinculados a ele sem avaliação no ciclo).
+  function pendenciasAvalDoCoordenador(coordEmail, hoje) {
+    hoje = hoje || new Date();
+    const ciclo = cicloVigente(hoje);
+    const coord = String(coordEmail || "").toLowerCase();
+    const itens = [];
+    if (ehMesObrigatorio(ciclo.ano, ciclo.mes0)) {
+      ergonomistasConhecidos().forEach((nome, email) => {
+        if (coordDe(email) !== coord) return;
+        if (!temAvaliacaoNoCiclo(email, ciclo)) itens.push({ email, nome });
+      });
+    }
+    return { ciclo, itens };
+  }
+  BI.AvalErgo.ehMesObrigatorio = ehMesObrigatorio;
+  BI.AvalErgo.cicloVigente = cicloVigente;
+  BI.AvalErgo.ciclosAte = ciclosAte;
+  BI.AvalErgo.janelaCiclo = janelaCiclo;
+  BI.AvalErgo.pendenciasAvalDoCoordenador = pendenciasAvalDoCoordenador;
+  BI.AvalErgo.coordDe = coordDe;
 
   BI.AvalErgo.render = render;
   BI.AvalErgo.renderPainel = renderPainel;

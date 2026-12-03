@@ -136,11 +136,11 @@
     cartao.appendChild(h("p", "aet-ajuda", "A AET é feita por posto de trabalho e cargo. Em cada atividade, descreva a tarefa, anexe as fotos, identifique os fatores de risco, aplique as ferramentas ergonômicas e proponha as ações. Os riscos vão para o Inventário de Riscos e as ações para o Plano de Ação, com a origem AET."));
     if (!lista.length) { cartao.appendChild(h("div", "plano-vazio", "Nenhuma AET para o filtro atual." + (podeEditar() ? " Clique em “+ Nova AET”." : ""))); raiz.appendChild(cartao); return; }
     const wrap = h("div", "tabela-scroll"); const tb = h("table", "tabela-dados");
-    const trh = h("tr"); ["Nº", "Cliente", "Setor / GHE", "Posto", "Cargo", "Data", "Atividades", "Risco do posto", ""].forEach((c) => trh.appendChild(h("th", null, c)));
+    const trh = h("tr"); ["Nº", "Cliente", "Unidade", "Setor / GHE", "Posto", "Cargo", "Data", "Atividades", "Risco do posto", ""].forEach((c) => trh.appendChild(h("th", null, c)));
     const th = h("thead"); th.appendChild(trh); tb.appendChild(th); const tbody = h("tbody");
     lista.forEach((a) => {
       const tr = h("tr");
-      [a["Nr AET"] ? "AET-" + String(a["Nr AET"]).padStart(3, "0") : "-", a.Cliente, a.Setor, a["Posto Trabalho"], Calc().rotuloCargos(a), dataBR(a["Data Analise"]), String((a.Atividades || []).length)].forEach((x) => tr.appendChild(h("td", null, x || "-")));
+      [a["Nr AET"] ? "AET-" + String(a["Nr AET"]).padStart(3, "0") : "-", a.Cliente, a.Unidade, a.Setor, a["Posto Trabalho"], Calc().rotuloCargos(a), dataBR(a["Data Analise"]), String((a.Atividades || []).length)].forEach((x) => tr.appendChild(h("td", null, x || "-")));
       const r = riscoDaAET(a); const tdR = h("td"); if (r) { const p = h("span", "plano-pilula", r); const hx = Calc().corRiscoHex(r); if (hx) { p.style.background = "#" + hx; p.style.color = "#" + Calc().textoSobreHex(hx); } tdR.appendChild(p); } else tdR.textContent = "-"; tr.appendChild(tdR);
       const tdA = h("td", "aet-acoes-linha");
       const bA = h("button", "btn-cad-secundario", podeEditar() ? "Abrir" : "Ver"); bA.type = "button"; bA.addEventListener("click", () => abrirEditor(a)); tdA.appendChild(bA);

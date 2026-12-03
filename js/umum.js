@@ -72,17 +72,52 @@
   function docDe(email, ano) { const id = idDoc(email, ano); return docsFeedback().find((d) => (d._id || d.id) === id) || null; }
   function mesesDe(email, ano) { const d = docDe(email, ano); return (d && d.Meses) || {}; }
   function marcado(email, ano, mes, tipo) { const m = mesesDe(email, ano)[mes]; return !!(m && m[tipo]); }
+  // V 2.77 (Alexandre): status tri-estado por tipo. "" = pendente, "sim" = realizado, "nao" = não realizado.
+  // Compatível com o antigo booleano: se não houver St mas m[tipo] for true, é "sim".
+  function statusDe(email, ano, mes, tipo) { const m = mesesDe(email, ano)[mes] || {}; const st = m[tipo + "St"]; if (st === "sim" || st === "nao") return st; return m[tipo] ? "sim" : ""; }
+  function obsDe(email, ano, mes, tipo) { const m = mesesDe(email, ano)[mes] || {}; return String(m[tipo + "Obs"] || ""); }
+  function acoesDe(email, ano) { const d = docDe(email, ano); return Array.isArray(d && d.Acoes) ? d.Acoes : []; }
   function anosComDados() { const set = new Set([ANO_INICIO, anoAtual, anoBase]); docsFeedback().forEach((d) => { if (d.Ano) set.add(Number(d.Ano)); }); return Array.from(set).sort((a, b) => a - b); }
 
   function upsert(colecao, id, doc) { BI.dados = BI.dados || {}; const arr = BI.dados[colecao] = BI.dados[colecao] || []; const rec = Object.assign({}, doc, { _id: id, id: id }); const i = arr.findIndex((d) => (d._id || d.id) === id); if (i >= 0) arr[i] = rec; else arr.push(rec); }
 
-  async function salvarMarcacao(email, ano, mes, tipo, valor) {
+  // Base do doc (preserva Meses e Acoes existentes) + mutação + persistência.
+  async function salvarDoc(email, ano, mutator) {
     const id = idDoc(email, ano); const ex = docDe(email, ano);
-    const meses = Object.assign({}, (ex && ex.Meses) || {});
-    meses[mes] = Object.assign({}, meses[mes] || {}); meses[mes][tipo] = !!valor;
-    const doc = { EmpresaId: "GLOBAL", Liderado: String(email).toLowerCase(), LideradoNome: nomeDe(email), Coordenador: coordDe(email), Ano: Number(ano), Meses: meses };
+    const doc = {
+      EmpresaId: "GLOBAL", Liderado: String(email).toLowerCase(), LideradoNome: nomeDe(email),
+      Coordenador: coordDe(email), Ano: Number(ano),
+      Meses: Object.assign({}, (ex && ex.Meses) || {}),
+      Acoes: Array.isArray(ex && ex.Acoes) ? ex.Acoes.slice() : [],
+    };
+    mutator(doc);
     await DB().salvar("umUmFeedback", id, doc, !ex);
     upsert("umUmFeedback", id, doc);
+  }
+  // V 2.77 (Alexandre): grava status (sim/nao/"") + anotações de um tipo no mês.
+  async function salvarMarcacao(email, ano, mes, tipo, status, obs) {
+    await salvarDoc(email, ano, (doc) => {
+      const m = Object.assign({}, doc.Meses[mes] || {});
+      m[tipo] = status === "sim";       // compat: booleano = "realizado"
+      m[tipo + "St"] = status || "";    // "" | "sim" | "nao"
+      if (obs !== undefined) m[tipo + "Obs"] = String(obs || "");
+      doc.Meses[mes] = m;
+    });
+  }
+  async function salvarObs(email, ano, mes, tipo, obs) {
+    await salvarDoc(email, ano, (doc) => { const m = Object.assign({}, doc.Meses[mes] || {}); m[tipo + "Obs"] = String(obs || ""); doc.Meses[mes] = m; });
+  }
+  // V 2.77 (Alexandre): ações de desenvolvimento (1:1/Feedback) por liderado/ano.
+  function uid() { return "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  async function adicionarAcao(email, ano, texto, tipo, mes) {
+    const t = String(texto || "").trim(); if (!t) return;
+    await salvarDoc(email, ano, (doc) => { doc.Acoes.push({ id: uid(), texto: t, tipo: tipo || "", mes: (mes != null ? Number(mes) : null), status: "andamento", criadaEm: new Date().toISOString().slice(0, 10), concluidaEm: "" }); });
+  }
+  async function atualizarAcao(email, ano, acaoId, patch) {
+    await salvarDoc(email, ano, (doc) => { doc.Acoes = doc.Acoes.map((a) => (a.id === acaoId ? Object.assign({}, a, patch) : a)); });
+  }
+  async function removerAcao(email, ano, acaoId) {
+    await salvarDoc(email, ano, (doc) => { doc.Acoes = doc.Acoes.filter((a) => a.id !== acaoId); });
   }
   async function salvarVinculo(email, coordEmail) {
     const ex = docVinculos();
@@ -146,25 +181,47 @@
     topo.appendChild(h("div", "umum-card-nome", p.nome));
     topo.appendChild(h("div", "umum-card-sub", "Coordenador: " + (coordDe(p.email) ? nomeDe(coordDe(p.email)) : "—")));
     card.appendChild(topo);
-    // checkboxes do mês selecionado
-    const linha = h("div", "umum-check-linha");
+    card.appendChild(h("div", "umum-mes-rot", MESES[mesCoord] + " / " + anoCoord));
+
+    // ---- status + anotações do mês, por tipo (1:1 e Feedback)
     TIPOS.forEach(([tp, rot]) => {
-      const lb = h("label", "umum-check");
-      const cb = h("input"); cb.type = "checkbox"; cb.checked = marcado(p.email, anoCoord, mesCoord, tp);
-      cb.addEventListener("change", async () => { cb.disabled = true; try { await salvarMarcacao(p.email, anoCoord, mesCoord, tp, cb.checked); desenharTira(); } catch (e) { cb.checked = !cb.checked; if (BI.avisar) BI.avisar("Erro ao salvar."); } cb.disabled = false; });
-      lb.appendChild(cb); lb.appendChild(h("span", null, rot + " realizado")); linha.appendChild(lb);
+      const bloco = h("div"); bloco.style.cssText = "margin:8px 0;padding:8px 10px;border:1px solid var(--linha,#e5d8d8);border-radius:8px";
+      const top = h("div"); top.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap";
+      top.appendChild(h("span", null, rot)); top.querySelector("span").style.fontWeight = "600";
+      const sel = h("select");
+      [["", "— pendente —"], ["sim", "Realizado"], ["nao", "Não realizado"]].forEach(([v, r]) => { const o = h("option", null, r); o.value = v; sel.appendChild(o); });
+      sel.value = statusDe(p.email, anoCoord, mesCoord, tp);
+      top.appendChild(sel);
+      bloco.appendChild(top);
+      // anotações (aparece quando há status; mas deixo sempre disponível)
+      const ta = h("textarea"); ta.rows = 2; ta.placeholder = "Anotações — o que foi conversado/combinado neste " + rot;
+      ta.value = obsDe(p.email, anoCoord, mesCoord, tp);
+      ta.style.cssText = "width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--linha,#e5d8d8);border-radius:6px;font:inherit;font-size:12.5px;resize:vertical";
+      const atualizarVis = () => { ta.style.display = sel.value ? "" : "none"; };
+      atualizarVis();
+      sel.addEventListener("change", async () => {
+        sel.disabled = true;
+        try { await salvarMarcacao(p.email, anoCoord, mesCoord, tp, sel.value, ta.value); atualizarVis(); desenharTira(); }
+        catch (e) { if (BI.avisar) BI.avisar("Erro ao salvar."); }
+        sel.disabled = false;
+      });
+      ta.addEventListener("blur", async () => { try { await salvarObs(p.email, anoCoord, mesCoord, tp, ta.value); } catch (e) { if (BI.avisar) BI.avisar("Erro ao salvar anotação."); } });
+      bloco.appendChild(ta);
+      card.appendChild(bloco);
     });
-    linha.appendChild(h("span", "umum-mes-rot", MESES[mesCoord] + " / " + anoCoord)); card.appendChild(linha);
-    // tira do ano
+
+    // ---- ações de desenvolvimento (1:1/Feedback) do liderado no ano
+    card.appendChild(secaoAcoes(p, area));
+
+    // ---- tira do ano
     const tira = h("div", "umum-tira"); card.appendChild(tira);
     function desenharTira() {
       tira.innerHTML = "";
       for (let m = 0; m < 12; m++) {
         const cel = h("button", "umum-mes" + (m === mesCoord ? " sel" : "")); cel.type = "button"; cel.title = MESES[m];
         cel.appendChild(h("span", "umum-mes-nome", MESES_CURTO[m]));
-        const u = marcado(p.email, anoCoord, m, "u"), f = marcado(p.email, anoCoord, m, "f");
         const dots = h("span", "umum-dots");
-        dots.appendChild(ponto(u, "1:1")); dots.appendChild(ponto(f, "Feedback"));
+        dots.appendChild(ponto(statusDe(p.email, anoCoord, m, "u"), "1:1")); dots.appendChild(ponto(statusDe(p.email, anoCoord, m, "f"), "Feedback"));
         cel.appendChild(dots);
         cel.addEventListener("click", () => { mesCoord = m; renderCoordenacao(area); });
         tira.appendChild(cel);
@@ -173,7 +230,41 @@
     desenharTira();
     return card;
   }
-  function ponto(ok, rot) { const s = h("span", "umum-dot " + (ok ? "ok" : "no")); s.title = rot + (ok ? ": realizado" : ": pendente"); return s; }
+  // ações de desenvolvimento do liderado (ano corrente) — criar, concluir/reabrir, remover
+  function secaoAcoes(p, area) {
+    const wrap = h("div"); wrap.style.cssText = "margin:8px 0;padding:8px 10px;border:1px dashed var(--linha,#e5d8d8);border-radius:8px;background:var(--fundo-suave,#f7f2ee)";
+    wrap.appendChild(h("div", "aet-rot", "Ações de desenvolvimento (1:1 / Feedback) — " + anoCoord));
+    const lista = h("div"); lista.style.marginTop = "6px"; wrap.appendChild(lista);
+    const acoes = acoesDe(p.email, anoCoord);
+    if (!acoes.length) lista.appendChild(h("p", "aet-nota", "Nenhuma ação registrada. Crie abaixo (ex.: combinar um plano de melhoria, um estudo, uma meta)."));
+    acoes.slice().sort((a, b) => String(a.status).localeCompare(String(b.status)) || String(a.criadaEm).localeCompare(String(b.criadaEm))).forEach((ac) => {
+      const row = h("div"); row.style.cssText = "display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--linha,#eee)";
+      const concl = ac.status === "concluida";
+      const pil = h("span", null, concl ? "Concluída" : "Em andamento"); pil.style.cssText = "font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;white-space:nowrap;color:#fff;background:" + (concl ? "#1E6B44" : "#C9871F");
+      row.appendChild(pil);
+      const txt = h("span", null, ac.texto + (ac.tipo ? " · " + (ac.tipo === "u" ? "1:1" : "Feedback") : "")); txt.style.cssText = "flex:1;font-size:12.5px" + (concl ? ";text-decoration:line-through;color:#8a7a78" : "");
+      row.appendChild(txt);
+      const bT = h("button", "btn-cad-secundario", concl ? "Reabrir" : "Concluir"); bT.type = "button"; bT.style.cssText = "padding:2px 8px;font-size:11.5px";
+      bT.addEventListener("click", async () => { bT.disabled = true; try { await atualizarAcao(p.email, anoCoord, ac.id, concl ? { status: "andamento", concluidaEm: "" } : { status: "concluida", concluidaEm: new Date().toISOString().slice(0, 10) }); renderCoordenacao(area); } catch (e) { bT.disabled = false; if (BI.avisar) BI.avisar("Erro ao atualizar ação."); } });
+      row.appendChild(bT);
+      const bX = h("button", "btn-excluir", "×"); bX.type = "button"; bX.title = "Remover ação"; bX.style.cssText = "padding:2px 8px";
+      bX.addEventListener("click", async () => { if (!window.confirm("Remover esta ação?")) return; try { await removerAcao(p.email, anoCoord, ac.id); renderCoordenacao(area); } catch (e) { if (BI.avisar) BI.avisar("Erro ao remover ação."); } });
+      row.appendChild(bX);
+      lista.appendChild(row);
+    });
+    // criar nova
+    const nova = h("div"); nova.style.cssText = "display:flex;gap:6px;margin-top:8px;flex-wrap:wrap";
+    const inp = h("input"); inp.type = "text"; inp.placeholder = "Nova ação (o que combinar/acompanhar)…"; inp.style.cssText = "flex:1;min-width:160px;padding:6px 8px;border:1px solid var(--linha,#e5d8d8);border-radius:6px;font:inherit;font-size:12.5px";
+    const selTipo = h("select"); [["", "Geral"], ["u", "1:1"], ["f", "Feedback"]].forEach(([v, r]) => { const o = h("option", null, r); o.value = v; selTipo.appendChild(o); });
+    const bAdd = h("button", "btn-cad-primario", "Adicionar"); bAdd.type = "button"; bAdd.style.cssText = "padding:4px 12px";
+    const criar = async () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } bAdd.disabled = true; try { await adicionarAcao(p.email, anoCoord, t, selTipo.value, mesCoord); renderCoordenacao(area); } catch (e) { bAdd.disabled = false; if (BI.avisar) BI.avisar("Erro ao criar ação."); } };
+    bAdd.addEventListener("click", criar);
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); criar(); } });
+    nova.appendChild(inp); nova.appendChild(selTipo); nova.appendChild(bAdd);
+    wrap.appendChild(nova);
+    return wrap;
+  }
+  function ponto(status, rot) { const ok = status === "sim", nao = status === "nao"; const s = h("span", "umum-dot " + (ok ? "ok" : "no")); s.style.background = ok ? "#2E7D5B" : (nao ? "#C62828" : "#d8cfca"); s.title = rot + (ok ? ": realizado" : (nao ? ": não realizado" : ": pendente")); return s; }
 
   // ================================================================= Ergonomista (meu histórico)
   let anoMeu = anoBase;
@@ -189,14 +280,16 @@
     box.appendChild(h("p", "aet-nota", "Acompanhe mês a mês se o seu 1:1 e o seu Feedback foram realizados pelo coordenador. Quem preenche é o coordenador." + (coord ? " Seu coordenador: " + nomeDe(coord) + "." : " Você ainda não tem coordenador vinculado.")));
 
     const wrap = h("div", "tabela-scroll"); const tb = h("table", "tabela-dados umum-tab");
-    const thead = h("thead"); const tr0 = h("tr"); ["Mês", "1:1", "Feedback"].forEach((t) => tr0.appendChild(h("th", null, t))); thead.appendChild(tr0); tb.appendChild(thead);
+    const thead = h("thead"); const tr0 = h("tr"); ["Mês", "1:1", "Feedback", "Anotações"].forEach((t) => tr0.appendChild(h("th", null, t))); thead.appendChild(tr0); tb.appendChild(thead);
     const tbody = h("tbody");
     let totU = 0, totF = 0;
     for (let m = 0; m < 12; m++) {
-      const u = marcado(email, anoMeu, m, "u"), f = marcado(email, anoMeu, m, "f"); if (u) totU++; if (f) totF++;
+      const su = statusDe(email, anoMeu, m, "u"), sf = statusDe(email, anoMeu, m, "f"); if (su === "sim") totU++; if (sf === "sim") totF++;
       const tr = h("tr");
       tr.appendChild(h("td", null, MESES[m]));
-      tr.appendChild(tdStatus(u)); tr.appendChild(tdStatus(f));
+      tr.appendChild(tdStatus(su)); tr.appendChild(tdStatus(sf));
+      const obs = [obsDe(email, anoMeu, m, "u"), obsDe(email, anoMeu, m, "f")].filter(Boolean);
+      const tdO = h("td", null, obs.join(" · ")); tdO.style.cssText = "font-size:12px;color:var(--texto-suave,#6b5b58)"; tr.appendChild(tdO);
       tbody.appendChild(tr);
     }
     tb.appendChild(tbody); wrap.appendChild(tb); box.appendChild(wrap);
@@ -204,9 +297,19 @@
     resumo.appendChild(kpi(totU + " / 12", "1:1 realizados no ano"));
     resumo.appendChild(kpi(totF + " / 12", "Feedbacks realizados no ano"));
     box.appendChild(resumo);
+    // minhas ações de desenvolvimento (só leitura)
+    const acoes = acoesDe(email, anoMeu);
+    if (acoes.length) {
+      box.appendChild(subtitulo("Minhas ações de desenvolvimento (" + anoMeu + ")"));
+      const tbA = tabela(["Ação", "Tipo", "Status", "Criada em", "Concluída em"]);
+      acoes.slice().sort((a, b) => String(a.status).localeCompare(String(b.status)) || String(a.criadaEm).localeCompare(String(b.criadaEm))).forEach((ac) => {
+        tbA.corpo.appendChild(linhaTab([ac.texto, ac.tipo === "u" ? "1:1" : (ac.tipo === "f" ? "Feedback" : "Geral"), ac.status === "concluida" ? "Concluída" : "Em andamento", ac.criadaEm || "-", ac.concluidaEm || "-"]));
+      });
+      box.appendChild(tbA.wrap);
+    }
     area.appendChild(box);
   }
-  function tdStatus(ok) { const td = h("td"); const s = h("span", "umum-badge " + (ok ? "ok" : "no"), ok ? "Realizado" : "Pendente"); td.appendChild(s); return td; }
+  function tdStatus(status) { const td = h("td"); const ok = status === "sim", nao = status === "nao"; const s = h("span", "umum-badge " + (ok ? "ok" : "no"), ok ? "Realizado" : (nao ? "Não realizado" : "Pendente")); if (nao) s.style.background = "#C62828"; td.appendChild(s); return td; }
 
   // ================================================================= Dashboard
   let anoDash = anoBase; const graficos = {};
@@ -263,6 +366,28 @@
     alvos.forEach((p) => { let u = 0, f = 0; for (let m = 0; m < 12; m++) { if (marcado(p.email, anoDash, m, "u")) u++; if (marcado(p.email, anoDash, m, "f")) f++; } tbL.corpo.appendChild(linhaTab([p.nome, nomeDe(coordDe(p.email)), u + " / 12", f + " / 12"])); });
     box.appendChild(tbL.wrap);
 
+    // V 2.77 (Alexandre): ações de desenvolvimento (1:1/Feedback) — acompanhamento por liderado.
+    let totAnd = 0, totConc = 0; const linhasAc = [];
+    alvos.forEach((p) => {
+      const ac = acoesDe(p.email, anoDash); if (!ac.length) return;
+      const nAnd = ac.filter((a) => a.status !== "concluida").length, nConc = ac.filter((a) => a.status === "concluida").length;
+      totAnd += nAnd; totConc += nConc;
+      linhasAc.push([p.nome, String(nAnd), String(nConc), String(ac.length)]);
+    });
+    box.appendChild(subtitulo("Ações de desenvolvimento (1:1 / Feedback)"));
+    const cardsAc = h("div", "coord-kpis");
+    cardsAc.appendChild(kpi(String(totAnd), "Ações em andamento"));
+    cardsAc.appendChild(kpi(String(totConc), "Ações concluídas"));
+    cardsAc.appendChild(kpi(String(totAnd + totConc), "Total de ações no ano"));
+    box.appendChild(cardsAc);
+    if (linhasAc.length) {
+      const tbAc = tabela(["Liderado", "Em andamento", "Concluídas", "Total"]);
+      linhasAc.sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).forEach((l) => tbAc.corpo.appendChild(linhaTab(l)));
+      box.appendChild(tbAc.wrap);
+    } else {
+      box.appendChild(h("p", "aet-nota", "Nenhuma ação de desenvolvimento registrada em " + anoDash + ". Crie na tela “1:1 e Feedback”, no card de cada liderado."));
+    }
+
     area.appendChild(box);
 
     if (typeof Chart !== "undefined") {
@@ -301,8 +426,10 @@
     const ce = String(coordEmail || "").toLowerCase(); const v = vinculos(); const out = [];
     Object.keys(v).forEach((lid) => {
       if (String(v[lid] || "").toLowerCase() !== ce) return;
-      const u = marcado(lid, ano, mes, "u"), f = marcado(lid, ano, mes, "f");
-      if (!u || !f) out.push({ email: lid, nome: nomeDe(lid), falta1a1: !u, faltaFb: !f });
+      // V 2.77 (Alexandre): "não realizado" já é uma marcação do coordenador — não fica pendente.
+      // Pendência = sem marcação nenhuma (status vazio).
+      const faltaU = statusDe(lid, ano, mes, "u") === "", faltaF = statusDe(lid, ano, mes, "f") === "";
+      if (faltaU || faltaF) out.push({ email: lid, nome: nomeDe(lid), falta1a1: faltaU, faltaFb: faltaF });
     });
     return out.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   }

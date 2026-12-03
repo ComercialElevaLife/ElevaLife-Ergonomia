@@ -38,6 +38,8 @@ async function tratar(request, context) {
       // V 2.50 (Alexandre - solicitação 5): carteira de cobrança do ADM (ids de cliente). O ADM
       // vê tudo, mas o front usa isto para mostrar as notificações de cobrança só da carteira dele.
       clientesGestao: identidade.clientesGestao || [],
+      // V 2.76 (Alexandre): login demonstrativo (só vê a empresa demo).
+      demo: identidade.demo === true,
       acessoLiberado: Boolean(identidade.papel),
     },
   };
