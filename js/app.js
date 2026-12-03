@@ -10086,7 +10086,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     // V 2.30 (Alexandre): "Fatores vigentes" = ativos COM graduação (bate com o gráfico). Os ativos
     // sem graduação viram pendência/notificação (ver avaliacoesSemGraduacaoNotif), não entram aqui.
     try { fatoresArr = F(dados.fatorRisco || [], ["Dt Identificacao"]).filter((l) => Calc.riscoAtivo(l) && Calc.temGraduacao(l)); } catch (e) { /* */ }
-    const fatores = fatoresArr.length;
+    // V 2.82 (Alexandre): no gráfico/KPI "Fatores de risco", a AET gerada da AEP supera a AEP no
+    // mesmo posto (conta o fator da AET). fatoresArr segue inteiro para o cálculo por avaliação.
+    const fatoresDedup = Calc.semFatoresSupersedidos ? Calc.semFatoresSupersedidos(fatoresArr) : fatoresArr;
+    const fatores = fatoresDedup.length;
 
     const avaliacaoArr = F(dados.avaliacaoErgonomica || [], ["Data Avaliacao"]);
     const aeps = avaliacaoArr.length;
@@ -10186,13 +10189,13 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
 
       // 1b) Fatores de risco (inventário) — V 2.29 (Alexandre): voltou à Visão Geral. Pizza dos
       // fatores vigentes por graduação (quantos Alto, Moderado, Baixo, Muito Alto).
-      const fatCritVG = fatoresArr.reduce((s, l) => { const c = Calc.nivelCanonico(l["Graduacao Risco"]); return s + ((c === "Alto" || c === "Muito Alto") ? 1 : 0); }, 0);
+      const fatCritVG = fatoresDedup.reduce((s, l) => { const c = Calc.nivelCanonico(l["Graduacao Risco"]); return s + ((c === "Alto" || c === "Muito Alto") ? 1 : 0); }, 0);
       cardServico({
         titulo: "Fatores de risco (inventário)", abrir: "ergo",
         kpis: [{ num: fatores, rot: "Fatores vigentes" }, { num: fatCritVG, rot: "Alto / Muito Alto", alerta: fatCritVG > 0 }],
         canvasId: "vg-fatores", legendaId: "vg-fatores-leg",
-        render: () => renderDonutNiveis("vg-fatores", "vg-fatores-leg", Calc.distribuicaoPorNivelRisco(fatoresArr, "Graduacao Risco"), "fatores", "fator(es)",
-          (n) => ({ titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es)`, chave: "fatorRisco", linhas: fatoresArr.filter((l) => Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) })),
+        render: () => renderDonutNiveis("vg-fatores", "vg-fatores-leg", Calc.distribuicaoPorNivelRisco(fatoresDedup, "Graduacao Risco"), "fatores", "fator(es)",
+          (n) => ({ titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es)`, chave: "fatorRisco", linhas: fatoresDedup.filter((l) => Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) })),
       });
 
       // 2) Plano de Ação
@@ -10692,6 +10695,20 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     lb.appendChild(busca); barra.appendChild(lb);
     raiz.appendChild(barra);
 
+    // V 2.82 (Alexandre): lançar AÇÃO MANUAL (ex.: ações antigas já concluídas). Abre o formulário
+    // completo do Plano de Ação SEM exigir vínculo com fator — o ergonomista preenche todos os campos
+    // (posto, ação, responsável, prazo, conclusão e evidência, inclusive evidência digitada).
+    if (!somenteLeitura) {
+      const bNova = h("button", "btn-novo-registro", "+ Nova ação (manual)"); bNova.type = "button";
+      bNova.title = "Lançar uma ação manualmente — útil para registrar ações antigas já concluídas. Preencha todos os campos; não precisa estar ligada a um fator.";
+      bNova.style.cssText = "margin:4px 0 10px";
+      bNova.addEventListener("click", () => {
+        abrirFormNovo("planoAcao");
+        try { const fc = document.getElementById("form-container-planoAcao"); if (fc && fc.scrollIntoView) fc.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+      });
+      raiz.appendChild(bNova);
+    }
+
     // resumo por status
     const resumo = h("div", "plano-resumo");
     Calc.STATUS_ACAO_ORDEM.forEach((st) => {
@@ -10705,7 +10722,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     raiz.appendChild(resumo);
     raiz.appendChild(h("p", "plano-nota", "Defina o prazo (previsão de conclusão), o responsável e o e-mail de cada ação. O e-mail só é liberado depois do prazo e, ao ser informado, o responsável recebe o aviso automaticamente, além dos lembretes do prazo; apagando o e-mail, o responsável deixa de receber. Ação com prazo vencido e não concluída aparece como Atrasada. Para concluir, use “Concluir”: anexe a evidência (se o ergonomista concluir sem evidência, a ação fica “Aguardando aprovação” de um Administrador) e, nas ações da AEP e da AET marcadas para reduzir o risco, anexe a nova foto do fator e faça a reavaliação do risco (a análise é atualizada automaticamente)."));
 
-    if (!vis.length) { raiz.appendChild(h("div", "plano-vazio", todas.length ? "Nenhuma ação neste filtro." : "Nenhuma ação no plano. As ações nascem no Inventário de Riscos da AEP, na Análise de risco do Psicossocial e na AET.")); return; }
+    if (!vis.length) { raiz.appendChild(h("div", "plano-vazio", todas.length ? "Nenhuma ação neste filtro." : "Nenhuma ação no plano. As ações nascem no Inventário de Riscos da AEP, na Análise de risco do Psicossocial e na AET — ou use “+ Nova ação (manual)” acima para lançar uma ação (ex.: antiga, já concluída).")); return; }
     raiz.appendChild(h("div", "plano-contagem", `${vis.length} ação(ões)` + (vis.length !== todas.length ? ` de ${todas.length}` : "")));
     const wrap = h("div", "tabela-scroll");
     const tb = document.createElement("table"); tb.className = "tabela-dados plano-tabela";
@@ -10929,8 +10946,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     }));
 
     // V 1.35: Inventario em rosca (total no centro) e em tabela; sairam os Prazos e as AETs anexadas.
-    renderDonutNiveis("chart-fatorrisco-graduacao", "legenda-fatorrisco-graduacao", Calc.distribuicaoPorNivelRisco(fatorRiscoF, "Graduacao Risco"), "fatores", "fator(es)", (n) => ({
-      titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es) de risco`, chave: "fatorRisco", linhas: fatorRiscoF.filter((l) => Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) }));
+    // V 2.82 (Alexandre): na origem "Todos", o fator da AET supera o da AEP no mesmo posto (conta 1).
+    // Nas abas "Riscos AEP"/"Riscos AET" a lista já vem de uma origem só, então nada é removido.
+    const fatorRiscoGrad = Calc.semFatoresSupersedidos ? Calc.semFatoresSupersedidos(fatorRiscoF) : fatorRiscoF;
+    renderDonutNiveis("chart-fatorrisco-graduacao", "legenda-fatorrisco-graduacao", Calc.distribuicaoPorNivelRisco(fatorRiscoGrad, "Graduacao Risco"), "fatores", "fator(es)", (n) => ({
+      titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es) de risco`, chave: "fatorRisco", linhas: fatorRiscoGrad.filter((l) => Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) }));
     renderTabelaInventario(fatorRiscoF);
     renderEvolucaoRiscos(Calc.evolucaoMensalRiscos(fatorRiscoTodosF, hoje, 24));
     // V 2.27 (Alexandre): evolução da QUANTIDADE de fatores identificados por mês (linha simples).

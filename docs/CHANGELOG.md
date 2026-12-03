@@ -2,6 +2,16 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.82 — 03/12/2026
+
+**Fatores de risco — AET supera AEP (dedup de fator) + "Trivial" de volta nos gráficos + ação manual no Plano.**
+
+- **Gráfico "Fatores de risco (inventário)" por graduação (Visão Geral e Gestão de Riscos):** quando um posto tem fator da **AET** (gerada da AEP), os fatores **AEP** do mesmo posto deixam de contar — vale a graduação do fator da AET. Nas abas **"Riscos AEP"** e **"Riscos AET"** cada origem continua separada. *(Fecha a parte de "fatores" do pedido da contabilização AEP/AET.)*
+- **"Trivial" voltou aos gráficos.** Graduações **"Trivial"** (e "Leve"/"Médio" acentuado) não estavam mapeadas no nível canônico e **sumiam** de todos os gráficos de risco. Agora "Trivial" entra na faixa **Baixo** (igual a "Muito Baixo"/"Tolerável"). *(`js/calc.js`.)*
+- **Ação manual no Plano de Ação.** Novo botão **"+ Nova ação (manual)"** na tela do Plano de Ação: o ergonomista lança uma ação preenchendo todos os campos (posto, ação, responsável, prazo, conclusão e evidência — inclusive **evidência digitada**), sem precisar estar ligada a um fator. Útil para registrar **ações antigas já concluídas**. *(`js/app.js`.)*
+
+*(`js/calc.js`, `js/app.js`.)* Service worker subiu para `sige-v197`.
+
 ## V 2.81 — 03/12/2026
 
 **Risco por avaliação — a AET gerada da AEP passa a SUPERAR a AEP (não conta em dobro).** No gráfico **"Riscos ergonômicos (por avaliação)"** (Visão Geral e Gestão de Riscos → origem "Todos"), quando um posto (Cliente+Unidade+Setor+Posto+Cargo) tem uma **AET**, a **AEP do mesmo posto deixa de ser contabilizada** — o posto conta **1 risco**, pela graduação da AET (a mais fidedigna). Nas abas **"Riscos AEP"** e **"Riscos AET"** cada origem continua aparecendo separada (lá só entra uma origem, então não há o que superar). O drill-down acompanha a contagem. *Validado com dados reais (Gerdau Cotia): total caiu de 91 → 90, suprimindo a AEP do posto que já tem AET.* *(`js/calc.js`, `js/app.js`.)*

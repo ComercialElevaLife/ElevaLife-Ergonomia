@@ -845,6 +845,17 @@
     return melhor;
   }
 
+  // V 2.82 (Alexandre): dedup de FATOR entre AEP e AET. Onde um posto tem fator da AET (gerada da
+  // AEP), os fatores AEP desse mesmo posto são SUPERADOS e saem da contagem — a graduação do fator
+  // da AET é a que conta. Se a lista não tem fator AET no posto (ex.: aba "Riscos AEP", só AEP),
+  // nada é removido. Usada no gráfico "Fatores de risco (inventário)" por graduação.
+  function semFatoresSupersedidos(fatores) {
+    const postosAET = new Set();
+    (fatores || []).forEach((f) => { if (riscoAtivo(f) && origemDe(f) === "AET") postosAET.add(postoDe(f)); });
+    if (!postosAET.size) return fatores || [];
+    return (fatores || []).filter((f) => !(origemDe(f) === "AEP" && postosAET.has(postoDe(f))));
+  }
+
   function topSetores(mapaRiscoF, n) {
     const porSetor = {};
     mapaRiscoF.forEach((l) => {
@@ -943,7 +954,10 @@
   // Baixo", "Altissimo" - ver MATRIZES_RISCO); o painel usa sempre os 4
   // NIVEIS_RISCO. Sem este agrupamento, esses fatores eram silenciosamente
   // ignorados nas contagens (bug achado na calibracao dos indicadores, V 1.0).
-  const NIVEL_CANONICO = { "Muito Baixo": "Baixo", "Moderado": "Medio", "Altíssimo": "Muito Alto", "Irrelevante": "Baixo", "Tolerável": "Baixo", "Intolerável": "Muito Alto" };
+  // V 2.82 (Alexandre): "Trivial"/"Leve"/"Médio" (acentuado) não estavam mapeados e caíam FORA dos
+  // gráficos (o nível canônico tem 4 faixas: Baixo/Médio/Alto/Muito Alto). "Trivial" entra em Baixo
+  // (igual a "Muito Baixo"/"Tolerável"); "Leve" em Baixo; "Médio" (acento) casa com "Medio".
+  const NIVEL_CANONICO = { "Muito Baixo": "Baixo", "Moderado": "Medio", "Altíssimo": "Muito Alto", "Irrelevante": "Baixo", "Tolerável": "Baixo", "Intolerável": "Muito Alto", "Trivial": "Baixo", "Leve": "Baixo", "Médio": "Medio" };
   function nivelCanonico(nivel) { return NIVEL_CANONICO[nivel] || nivel; }
 
   // ------------------------------------------------------------------
@@ -1398,6 +1412,7 @@
     mapaRiscoDasAnalises,
     riscoDasAvaliacoes,
     nivelDaAvaliacao,
+    semFatoresSupersedidos,
     SEM_RISCO,
     topSetores,
     distribuicaoPorNivelRisco,
