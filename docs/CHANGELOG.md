@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.84 — 03/12/2026
+
+**Histórico de risco manual — agora onde o usuário realmente abre o fator.** No v2.83 o editor ficou só no formulário completo do fator; mas no Inventário o fator é aberto pelo **detalhe do risco** (clicar na linha), que mostrava o histórico só para leitura. Agora, nesse detalhe, há **"✏️ Editar / trazer histórico antigo (manual)"** (bloco recolhível): define a graduação inicial, lança mudanças com data/motivo e clica **"Salvar histórico"**. Vale para fatores de AEP e de AET. O editor segue também no formulário completo do fator. *(`js/app.js`.)*
+
+Service worker subiu para `sige-v199`.
+
 ## V 2.83 — 03/12/2026
 
 **Histórico de risco manual na AEP/AET.** No formulário de cada fator de risco (Inventário de Riscos — vale para fatores de AEP e de AET) há uma nova seção **"📈 Histórico de risco (trazer histórico antigo)"**: o ergonomista define a **graduação inicial** e lança **mudanças de graduação com data e motivo** (botão "+ Mudança de graduação"). Isso alimenta a **"Evolução dos riscos"** com o histórico anterior ao sistema. O risco **atual** continua sendo a graduação calculada; os eventos gerados pela conclusão de ações (Plano de Ação) aparecem marcados (⛓ do Plano) e são preservados. *(`js/app.js`.)*

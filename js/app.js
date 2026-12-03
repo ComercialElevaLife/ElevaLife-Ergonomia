@@ -1126,6 +1126,31 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         });
         sHist.appendChild(tl);
       }
+      // V 2.83 (Alexandre): editor MANUAL do histórico, aqui no detalhe do fator (onde o usuário olha
+      // o risco). Colapsável; só para quem edita. Salva "Historico Risco" + "Graduacao Inicial".
+      if (!ehUsuarioCliente() && !(window.BI.DB.estado && window.BI.DB.estado.somenteLeitura)) {
+        const det = document.createElement("details"); det.style.marginTop = "8px";
+        const sum = document.createElement("summary"); sum.textContent = "✏️ Editar / trazer histórico antigo (manual)"; sum.style.cssText = "cursor:pointer;font-weight:600;color:#A34E56;margin:4px 0";
+        det.appendChild(sum);
+        const ed = construirEditorHistoricoRisco(atual);
+        det.appendChild(ed.el);
+        const barra = document.createElement("div"); barra.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap";
+        const bSalvar = document.createElement("button"); bSalvar.type = "button"; bSalvar.className = "btn-cad-primario"; bSalvar.textContent = "Salvar histórico";
+        const msg = document.createElement("span"); msg.className = "aet-nota"; msg.style.margin = "0";
+        bSalvar.addEventListener("click", async () => {
+          bSalvar.disabled = true; msg.style.color = ""; msg.textContent = "Salvando…";
+          try {
+            const hr = ed.ler();
+            const doc = Object.assign({}, semInternos(atual), { "Historico Risco": hr.eventos, "Graduacao Inicial": hr.inicial });
+            await window.BI.DB.salvar("fatorRisco", atual._id || atual.id, doc);
+            await window.BI.DB.recarregar(["fatorRisco"]);
+            msg.style.color = "#1E6B44"; msg.textContent = "Histórico salvo. Reabra o fator para ver a evolução atualizada.";
+            try { renderizarTudo(); } catch (e) { /* */ }
+          } catch (e) { msg.style.color = "#C62828"; msg.textContent = "Erro ao salvar: " + ((e && e.message) || e); bSalvar.disabled = false; }
+        });
+        barra.appendChild(bSalvar); barra.appendChild(msg); det.appendChild(barra);
+        sHist.appendChild(det);
+      }
       const acoes = (window.BI.dados.planoAcao || []).filter((a) => a["Fator Risco Id"] === (atual._id || atual.id));
       if (acoes.length) {
         const sA = secao("Ações do plano (" + acoes.length + ")"); const hoje = hojeMeiaNoite();
@@ -2604,15 +2629,16 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       // V 2.83 (Alexandre): o ergonomista pode trazer o HISTÓRICO ANTIGO do risco (anterior ao
       // sistema) — graduação inicial e mudanças ao longo do tempo. Alimenta a evolução dos riscos.
       comSecao([
-        { campo: "Historico Risco", rotulo: "", tipo: "personalizado", construir: (form, iniciais) => construirEditorHistoricoRisco(form, iniciais) },
+        { campo: "Historico Risco", rotulo: "", tipo: "personalizado", construir: (form, iniciais) => { const ed = construirEditorHistoricoRisco(iniciais); form._editorHistorico = { ler: ed.ler }; return ed.el; } },
       ], "📈 Histórico de risco (trazer histórico antigo)")
     );
   }
 
   // V 2.83 (Alexandre): editor manual do histórico de risco de um fator (AEP ou AET — ambos são
   // fatorRisco). Guarda em "Historico Risco" [{data, de, para, motivo, manual}] e "Graduacao Inicial".
-  // O risco ATUAL continua sendo "Graduacao Risco" (calculado). Lido no aoPrepararDados do fatorRisco.
-  function construirEditorHistoricoRisco(form, ini) {
+  // O risco ATUAL continua sendo "Graduacao Risco" (calculado). Devolve { el, ler } — usado tanto no
+  // formulário completo do fator quanto no DETALHE do risco (abrirDetalheRisco).
+  function construirEditorHistoricoRisco(ini) {
     const C = window.BI.Calc;
     const h = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
     const rot = (n) => (C && C.rotuloNivel ? C.rotuloNivel(n) : n);
@@ -2648,15 +2674,13 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     bAdd.addEventListener("click", () => { eventos.push({ data: "", para: "", motivo: "", manual: true }); desenhar(); });
     wrap.appendChild(bAdd);
 
-    form._editorHistorico = {
-      ler: () => {
-        const evs = eventos.filter((e) => e.data && e.para).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
-        let prev = inicial || "";
-        evs.forEach((e) => { e.de = prev; prev = e.para; });
-        return { eventos: evs, inicial: inicial || "" };
-      },
+    const ler = () => {
+      const evs = eventos.filter((e) => e.data && e.para).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
+      let prev = inicial || "";
+      evs.forEach((e) => { e.de = prev; prev = e.para; });
+      return { eventos: evs, inicial: inicial || "" };
     };
-    return wrap;
+    return { el: wrap, ler };
   }
 
   // V 1.4: formulario enxuto. Campos que o sistema preenche sozinho (Texto, Emitido Por,
