@@ -2,6 +2,17 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.85 — 03/12/2026
+
+**Histórico/evolução do risco saiu do laudo (é controle interno).** A evolução do risco (risco inicial → mudanças ao longo do tempo) continua nos **gráficos de evolução** e no detalhe do fator, mas **não aparece mais no laudo** (AEP PDF, AEP Word e AET). O laudo mantém o **risco atual** por fator e as ações. Mudanças:
+
+- Removida a linha "Evolução do risco" de cada fator (PDF, Word e AET).
+- A seção "Evolução dos riscos" virou **"Resumo dos riscos (situação atual)"** — tabela com Setor·posto, Fator, Segmento e **Risco atual** (sem "Risco inicial" nem "Evolução").
+- Seção 10 passou a se chamar só **"10. Plano de ação"**; a 8.3, **"8.3 Recomendações e medidas de controle"** (saiu a caixa "Como a evolução do risco é registrada").
+- A tabela de "Riscos eliminados" perdeu a coluna "Evolução" (mantém Fator, Segmento, Eliminado em).
+
+*(`js/laudo.js`, `js/laudo-docx.js`, `js/laudo-aet.js`, `js/laudo-textos.js`.)* Service worker subiu para `sige-v200`.
+
 ## V 2.84 — 03/12/2026
 
 **Histórico de risco manual — agora onde o usuário realmente abre o fator.** No v2.83 o editor ficou só no formulário completo do fator; mas no Inventário o fator é aberto pelo **detalhe do risco** (clicar na linha), que mostrava o histórico só para leitura. Agora, nesse detalhe, há **"✏️ Editar / trazer histórico antigo (manual)"** (bloco recolhível): define a graduação inicial, lança mudanças com data/motivo e clica **"Salvar histórico"**. Vale para fatores de AEP e de AET. O editor segue também no formulário completo do fator. *(`js/app.js`.)*

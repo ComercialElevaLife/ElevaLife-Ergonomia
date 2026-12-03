@@ -324,12 +324,12 @@
       B.push(legenda(NOTA_MATRIZ));
       B.push(P(TXT_RISCO_POSTO));
     }
-    B.push(H2("s83", "8.3 Recomendações e evolução do risco"), paragrafos("Medidas Intro"));
+    B.push(H2("s83", "8.3 Recomendações e medidas de controle"), paragrafos("Medidas Intro"));
     {
       const desc = linhasDe("Medidas Tipos"); const pil = [C.vinhoE, C.tealE, C.vinhoM];
       B.push(tbl([22, 78], (Acoes ? Acoes.tipos() : []).map((t, i) => [{ t: t.rotulo, pilula: pil[i % 3] }, desc[i % (desc.length || 1)] || ""]), {}));
     }
-    B.push(caixa(titDe("caixa-residual", "Como a evolução do risco é registrada"), texto("Residual Caixa").split("\n").map((t) => par(rico(t, { tam: 9, cor: C.texto }), { jc: "both", depois: 50 })).join("")));
+    // V 2.85 (Alexandre): removida a caixa "Como a evolução do risco é registrada" (controle interno).
 
     // ================================================================ 9
     B.push(H1("s9", "9. Avaliações ergonômicas preliminares", true), paragrafos("Avaliacoes Intro"));
@@ -395,8 +395,7 @@
         const lbl = (t) => ({ t, b: true, cor: C.cinza, tam: 7, fundo: "FFFFFF" });
         B.push(tbl([1, 1, 1, 1], [[lbl("RISCO DO FATOR"), lbl("PROBABILIDADE"), lbl("SEVERIDADE"), lbl("SEGMENTO ACOMETIDO")], [{ t: g, pilula: hex(corNivel(g)), tam: 8 }, { t: Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-", b: true, tam: 9, fundo: "FFFFFF" }, { t: Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-", b: true, tam: 9, fundo: "FFFFFF" }, { t: fr["Segmento Corporal"] || "Não identificado", b: true, tam: 9, fundo: "FFFFFF" }]], { semBorda: true, bordaBranca: true, margemV: 30 }));
         B.push(par(run(`Probabilidade ${Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-"}  ×  Severidade ${Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-"}  =  Pontuação ${p != null ? p : "-"} · graduação pela matriz do cliente`, { tam: 8, cor: C.cinza }), { depois: 60 }));
-        const ev = Calc.textoEvolucaoRisco ? Calc.textoEvolucaoRisco(fr) : "";
-        if (ev) B.push(par(rico(`**Evolução do risco:** ${ev}`, { tam: 8.5, cor: C.texto }), { depois: 60 }));
+        // V 2.85 (Alexandre): histórico/evolução do risco é controle interno (gráficos), não sai no laudo.
         const acoesF = acoesDe(fr);
         if (acoesF.length) {
           const sorted = acoesF.slice().sort((a, b) => (Number(a["Nr Acao"]) || 0) - (Number(b["Nr Acao"]) || 0));
@@ -418,12 +417,12 @@
       const elim = eliminadosDoPosto(av);
       if (elim.length) {
         B.push(H3(titDe("p-eliminados", "Riscos eliminados neste posto")));
-        B.push(tbl([30, 16, 12, 42], elim.map((f) => [f.Fator || "-", f["Segmento Corporal"] || "-", dataBR(f["Eliminado Em"]), Calc.textoEvolucaoRisco(f) || "-"]), { cab: ["Fator de risco", "Segmento", "Eliminado em", "Evolução"], zebra: true, tam: 8 }));
+        B.push(tbl([44, 28, 28], elim.map((f) => [f.Fator || "-", f["Segmento Corporal"] || "-", dataBR(f["Eliminado Em"])]), { cab: ["Fator de risco", "Segmento", "Eliminado em"], zebra: true, tam: 8 }));
       }
     });
 
     // ================================================================ 10 a 12
-    B.push(H1("s10", "10. Plano de ação e evolução dos riscos", true), paragrafos("Recomendacoes"));
+    B.push(H1("s10", "10. Plano de ação", true), paragrafos("Recomendacoes"));
     {
       B.push(azulejos(contagemStatus(todasAcoes, ctx.hoje)));
     }
@@ -432,12 +431,12 @@
       // V 1.46 (Alexandre): Ação, Setor, Fator (coluna própria), Tipo, Descrição; sem Responsável/Prazo/Situação.
       B.push(tbl([8, 20, 28, 16, 28], ord.map(({ av, fr, a }) => { const d = dadosAcao(a, grau(fr)); return [{ t: d.nr, b: true }, av.Setor || "-", fr.Fator || "-", d.tipo || "-", { t: d.descricao || "-", extra: d.evidencia }]; }), { cab: ["Ação", "Setor", "Fator", "Tipo", "Descrição"], zebra: true, tam: 7.8 }));
     } else B.push(P("Nenhuma ação cadastrada para os fatores deste documento.", { cor: C.cinza }));
-    B.push(H3(titDe("residual", "Evolução dos riscos")));
-    B.push(tbl([16, 24, 12, 12, 12, 24], todosComEliminados.map(({ av, fr }) => {
-      const ini = Calc.graduacaoInicial(fr) || grau(fr); const elim = fr["Risco Eliminado"] === "Sim";
-      return [`${av.Setor} · ${av["Posto Trabalho"]}`, fr.Fator || "", fr["Segmento Corporal"] || "-", { t: ini, pilula: hex(corNivel(ini)), tam: 7.5 }, elim ? { t: "Eliminado", b: true, cor: C.tealE } : { t: grau(fr), pilula: hex(corNivel(grau(fr))), tam: 7.5 }, Calc.textoEvolucaoRisco(fr) || "Sem reavaliação"];
-    }), { cab: ["Setor · posto", "Fator de risco", "Segmento", "Risco inicial", "Risco atual", "Evolução"], zebra: true, tam: 7.8 }));
-    B.push(legenda(texto("Residual Legenda")));
+    // V 2.85 (Alexandre): resumo com o RISCO ATUAL por fator. Histórico/evolução não sai no laudo.
+    B.push(H3(titDe("residual", "Resumo dos riscos (situação atual)")));
+    B.push(tbl([22, 30, 16, 16], todosComEliminados.map(({ av, fr }) => {
+      const elim = fr["Risco Eliminado"] === "Sim";
+      return [`${av.Setor} · ${av["Posto Trabalho"]}`, fr.Fator || "", fr["Segmento Corporal"] || "-", elim ? { t: "Eliminado", b: true, cor: C.tealE } : { t: grau(fr), pilula: hex(corNivel(grau(fr))), tam: 7.5 }];
+    }), { cab: ["Setor · posto", "Fator de risco", "Segmento", "Risco atual"], zebra: true, tam: 7.8 }));
     // V 1.46 (Alexandre): Referências movidas para o fim (após a Conclusão).
     B.push(H1("s12", "11. Conclusão e validação do documento", true), paragrafos("Conclusao"));
     {

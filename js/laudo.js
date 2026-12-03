@@ -782,16 +782,11 @@
         legenda(NOTA_MATRIZ);
       }
       paragrafo(TXT_RISCO_POSTO, {});
-      h2("s83", "8.3 Recomendações e evolução do risco");
+      h2("s83", "8.3 Recomendações e medidas de controle");
       paragrafos("Medidas Intro");
       tabela(null, (Acoes ? Acoes.tipos() : []).map((t, i) => [{ t: t.rotulo, pilula: [PAL.vinhoE, PAL.tealE, PAL.vinhoM][i % 3] }, (linhasDe("Medidas Tipos")[i % (linhasDe("Medidas Tipos").length || 1)] || "")]), [22, 78]);
-      {
-        const txt = texto("Residual Caixa");
-        const q = txt.split("\n").map((p) => quebrar(palavras(p), L - 24, 8.2)); const h = 26 + q.reduce((s, x) => s + x.linhas.length * 11.6 + 3, 0);
-        garantir(h + 8); caixa(M, y, L, h, PAL.creme); preencher(PAL.vinho); doc.rect(M, y, 3, h, "F");
-        fonte("bold", 8.5); cor(PAL.vinhoE); doc.text(titDe("caixa-residual", "Como a evolução do risco é registrada"), M + 12, y + 14);
-        const y0 = y; y = y0 + 26; txt.split("\n").forEach((p) => paragrafo(p, { tam: 8.2, largura: L - 12, recuo: 12, depois: 3 })); y = y0 + h + 8;
-      }
+      // V 2.85 (Alexandre): removida a caixa "Como a evolução do risco é registrada" — a evolução é
+      // controle interno (gráficos), não sai no laudo.
 
       // ============================ 9 ===================================================
       h1("s9", "9. Avaliações ergonômicas preliminares", true);
@@ -893,8 +888,7 @@
             y += 26;
             fonte("normal", 7.2); cor(PAL.cinza);
             doc.text(`Probabilidade ${Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-"}  ×  Severidade ${Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-"}  =  Pontuação ${p != null ? p : "-"} · graduação pela matriz do cliente`, M, y + 4); y += 12;
-            const ev = Calc.textoEvolucaoRisco ? Calc.textoEvolucaoRisco(fr) : "";
-            if (ev) paragrafo(`**Evolução do risco:** ${ev}`, { tam: 7.6, justificar: false, depois: 4 });
+            // V 2.85 (Alexandre): o HISTÓRICO/EVOLUÇÃO do risco é controle interno (gráficos) e NÃO sai no laudo.
           }
           const acoesF = acoesDe(fr);
           if (acoesF.length) {
@@ -924,7 +918,7 @@
         const elim = eliminadosDoPosto(av);
         if (elim.length) {
           h3(titDe("p-eliminados", "Riscos eliminados neste posto"));
-          tabela(["Fator de risco", "Segmento", "Eliminado em", "Evolução"], elim.map((f) => [f.Fator || "-", f["Segmento Corporal"] || "-", dataBR(f["Eliminado Em"]), Calc.textoEvolucaoRisco(f) || "-"]), [30, 16, 12, 42], { tam: 7.2 });
+          tabela(["Fator de risco", "Segmento", "Eliminado em"], elim.map((f) => [f.Fator || "-", f["Segmento Corporal"] || "-", dataBR(f["Eliminado Em"])]), [44, 28, 28], { tam: 7.2 });
         }
       });
 
@@ -935,7 +929,7 @@
       }
 
       // ============================ 10 ==================================================
-      h1("s10", "10. Plano de ação e evolução dos riscos", true);
+      h1("s10", "10. Plano de ação", true);
       paragrafos("Recomendacoes");
       {
         azulejos(contagemStatus(todasAcoes, hoje));
@@ -949,13 +943,13 @@
           return [l[0], av.Setor || "-", fr.Fator || "-", { t: Acoes.rotuloTipo(a["Tipo Acao"]) || a["Categoria Acao"] || "-" }, { t: a["Acao Recomendada"] || "-", extra: l[1].extra }];
         }), [8, 20, 28, 16, 28], { tam: 7 });
       } else paragrafo("Nenhuma ação cadastrada para os fatores deste documento.", { cor: PAL.cinza });
-      // V 1.31: evolucao de cada risco (inicial -> atual), com as reavaliacoes feitas ao concluir as acoes
-      h3(titDe("residual", "Evolução dos riscos"));
-      tabela(["Setor · posto", "Fator de risco", "Segmento", "Risco inicial", "Risco atual", "Evolução"], todosComEliminados.map(({ av, fr }) => {
-        const ini = Calc.graduacaoInicial(fr) || grau(fr); const elim = fr["Risco Eliminado"] === "Sim";
-        return [`${av.Setor} · ${av["Posto Trabalho"]}`, fr.Fator || "", fr["Segmento Corporal"] || "-", { t: ini, pilula: corNivel(ini) }, elim ? { t: "Eliminado", cor: PAL.tealE, negrito: true } : { t: grau(fr), pilula: corNivel(grau(fr)) }, Calc.textoEvolucaoRisco(fr) || "Sem reavaliação"];
-      }), [16, 24, 12, 12, 12, 24], { tam: 7 });
-      legenda(texto("Residual Legenda"));
+      // V 2.85 (Alexandre): o laudo mostra o RISCO ATUAL por fator (resumo). O histórico/evolução
+      // (risco inicial → mudanças) é controle INTERNO (aparece só nos gráficos de evolução), não no laudo.
+      h3(titDe("residual", "Resumo dos riscos (situação atual)"));
+      tabela(["Setor · posto", "Fator de risco", "Segmento", "Risco atual"], todosComEliminados.map(({ av, fr }) => {
+        const elim = fr["Risco Eliminado"] === "Sim";
+        return [`${av.Setor} · ${av["Posto Trabalho"]}`, fr.Fator || "", fr["Segmento Corporal"] || "-", elim ? { t: "Eliminado", cor: PAL.tealE, negrito: true } : { t: grau(fr), pilula: corNivel(grau(fr)) }];
+      }), [22, 30, 16, 16], { tam: 7 });
 
       // ============================ 11 ==================================================
       // V 1.46 (Alexandre): Referências movidas para o FIM do documento (própria página, última coisa).

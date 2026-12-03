@@ -238,8 +238,7 @@
             return [cell(nome, { bold: true, size: 7.8 }), cell(fa.fonte || "-", { size: 7.8 }), cell(fa.consequencia || "-", { size: 7.8 }), cell((Array.isArray(fa.segmento) ? fa.segmento.join(", ") : fa.segmento) || "-", { size: 7.8 }), cell((row && row["Metodologia AET"]) || "-", { size: 7.8 }), cell(sev, { size: 7.8, align: "c" }), cell(prob, { size: 7.8, align: "c" }), pill(gr)];
           })), [1400, 1300, 1300, 900, 1150, 1050, 1050, 1204], { va: "t" });
           }
-          // evolucao (quando houve reavaliacao)
-          linhasF.forEach(({ row }) => { if (row && Array.isArray(row["Historico Risco"]) && row["Historico Risco"].length) P(`**Evolução – ${row.Fator}:** ${C.textoEvolucaoRisco(row)}`, { s: 8 }); });
+          // V 2.85 (Alexandre): histórico/evolução do risco é controle interno (gráficos), não sai no laudo da AET.
           // V 1.85 (Alexandre): no modelo Unimed, o print do resultado OCRA (que vale como o
           // risco da atividade) sai logo após a tabela de fatores.
           if (uni) {
