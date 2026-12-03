@@ -403,13 +403,18 @@
     // por ergonomista (só os que têm ao menos uma nota no período coberto)
     const porErgo = new Map();
     todas.forEach((a) => { const em = String(a.EmailErgonomista || "").toLowerCase(); if (!em) return; if (!porErgo.has(em)) porErgo.set(em, a.Ergonomista || em); });
-    const datasets = [{ label: "Geral", data: geral, borderColor: "#111", backgroundColor: "#111", borderWidth: 3, tension: 0.25, spanGaps: true, pointRadius: 3 }];
+    // V 2.80 (Alexandre): com 1 ciclo só, destaca o ponto (maior) e mostra o valor; conforme
+    // entram mais ciclos, vira linha normal e "se molda".
+    const poucos = labels.length <= 2;
+    const datasets = [{ label: "Geral", data: geral, borderColor: "#111", backgroundColor: "#111", borderWidth: 3, tension: 0.25, spanGaps: true, pointRadius: poucos ? 7 : 3, pointHoverRadius: poucos ? 9 : 5,
+      datalabels: { display: true, align: "top", offset: 6, color: "#111", font: { weight: "bold", size: 12 }, formatter: (v) => (v == null ? "" : num1(v)) } }];
     let ci = 0;
     porErgo.forEach((nome, em) => {
       const serie = ciclos.map((c) => { const v = notasNoCiclo(todas.filter((a) => String(a.EmailErgonomista || "").toLowerCase() === em), c); return v.length ? med(v) : null; });
       if (serie.every((v) => v == null)) return;
       const cor = CORES_ERGO[ci++ % CORES_ERGO.length];
-      datasets.push({ label: nome, data: serie, borderColor: cor, backgroundColor: cor, borderWidth: 1.5, tension: 0.25, spanGaps: true, pointRadius: 2 });
+      datasets.push({ label: nome, data: serie, borderColor: cor, backgroundColor: cor, borderWidth: 1.5, tension: 0.25, spanGaps: true, pointRadius: poucos ? 5 : 2, pointHoverRadius: poucos ? 7 : 4,
+        datalabels: { display: false } });
     });
     const wrap = h("div"); wrap.style.cssText = "margin-top:16px";
     wrap.appendChild(h("div", "aet-subtitulo", "Evolução das notas por ciclo (obrigatório a cada 3 meses — 1º: dez/2026)"));
@@ -424,8 +429,9 @@
           type: "line",
           data: { labels, datasets },
           options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+            layout: { padding: { top: 18, right: 16, left: 4 } },
             plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }, datalabels: { display: false } },
-            scales: { y: { min: 0, max: 100, title: { display: true, text: "Nota (0–100)" } } } },
+            scales: { x: { offset: true }, y: { min: 0, max: 100, title: { display: true, text: "Nota (0–100)" } } } },
         });
       } catch (e) { console.error("grafico evolucao", e); }
     }, 30);
@@ -442,7 +448,13 @@
 
     // ---- filtros (ano / semestre / trimestre / mês)
     const anos = anosDisponiveis(todasBruto);
-    if (_pf.ano == null || anos.indexOf(_pf.ano) === -1) _pf.ano = anos[anos.length - 1];
+    // V 2.80 (Alexandre): abre no ano que REALMENTE tem avaliação (senão o painel abria em 2027 vazio,
+    // escondendo o ranking). Usa o ano da avaliação mais recente; se não houver, o ano atual.
+    if (_pf.ano == null || anos.indexOf(_pf.ano) === -1) {
+      const anosComAval = todasBruto.map((a) => Number(String(a["Data Avaliacao"] || "").slice(0, 4))).filter(Boolean);
+      const cur = new Date().getFullYear();
+      _pf.ano = anosComAval.length ? Math.max.apply(null, anosComAval) : (anos.indexOf(cur) >= 0 ? cur : anos[anos.length - 1]);
+    }
     const barra = h("div", "kpi-ctrls"); barra.style.cssText = "display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:4px 0 12px";
     const campo = (rot, el) => { const w = h("label", "aet-campo"); w.appendChild(h("span", "aet-rot", rot)); w.appendChild(el); return w; };
     const selAno = h("select"); anos.forEach((a) => { const o = h("option", null, String(a)); o.value = a; if (a === _pf.ano) o.selected = true; selAno.appendChild(o); });
@@ -475,6 +487,20 @@
     kg.appendChild(kpiTile(mediaB == null ? "—" : num1(mediaB), "Média Bloco B (DNA 2.0)", corNota(mediaB)));
     box.appendChild(kg);
 
+    // ---- RANKING dos ergonomistas (classificação por nota) — em destaque, no topo do painel.
+    // V 2.80 (Alexandre): volta o ranking antigo (ordem de classificação), numerado e com medalha.
+    if (comNota.length) {
+      const sec1 = h("div"); sec1.style.cssText = "margin-top:16px;padding:12px 14px;border:1px solid var(--linha,#e5d8d8);border-radius:10px;background:var(--fundo-suave,#f7f2ee)";
+      sec1.appendChild(h("div", "aet-subtitulo", "🏆 Ranking dos ergonomistas — classificação por nota (" + _pf.ano + ")"));
+      const ordenado = comNota.slice().sort((a, b) => (b.r.notaFinal || 0) - (a.r.notaFinal || 0));
+      ordenado.forEach((x, i) => {
+        const pos = i + 1; const medalha = pos === 1 ? "🥇 " : pos === 2 ? "🥈 " : pos === 3 ? "🥉 " : "";
+        const nome = (x.a.Ergonomista || x.a.EmailErgonomista || "-") + (x.a.Ciclo ? " · " + x.a.Ciclo : "");
+        sec1.appendChild(barraLinha(pos + "º  " + medalha + nome, x.r.notaFinal, corNota(x.r.notaFinal)));
+      });
+      box.appendChild(sec1);
+    }
+
     // gráfico de evolução (sempre mostra o histórico completo de ciclos, independente do filtro de período)
     const gEvol = graficoEvolucao(todasBruto);
     if (gEvol) box.appendChild(gEvol);
@@ -484,13 +510,6 @@
       box.appendChild(estruturaAvaliada());
       area.appendChild(box); return;
     }
-    // Nota por ergonomista (mais recente)
-    const sec1 = h("div"); sec1.style.marginTop = "14px";
-    sec1.appendChild(h("div", "aet-subtitulo", "Nota final por ergonomista (mais recente no período)"));
-    comNota.slice().sort((a, b) => (b.r.notaFinal || 0) - (a.r.notaFinal || 0)).forEach((x) => {
-      sec1.appendChild(barraLinha((x.a.Ergonomista || x.a.EmailErgonomista || "-") + (x.a.Ciclo ? " · " + x.a.Ciclo : ""), x.r.notaFinal, corNota(x.r.notaFinal)));
-    });
-    box.appendChild(sec1);
     // Média por eixo (sobre as avaliações mais recentes)
     const sec2 = h("div"); sec2.style.marginTop = "16px";
     sec2.appendChild(h("div", "aet-subtitulo", "Média por eixo (todas as avaliações mais recentes)"));

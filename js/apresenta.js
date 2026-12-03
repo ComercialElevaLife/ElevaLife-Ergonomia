@@ -93,11 +93,12 @@
 
   function anonimizarNo(root) {
     if (!root) return;
-    // text nodes
+    // text nodes — V 2.80: inclui o texto das OPTIONS (selects/filtros nativos). Trocar o texto da
+    // option também troca o valor exibido do <select>, de forma reversível (o value não muda).
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(n) {
         const p = n.parentNode; if (!p) return NodeFilter.FILTER_REJECT;
-        const tag = p.nodeName; if (tag === "SCRIPT" || tag === "STYLE" || tag === "OPTION" || tag === "TEXTAREA") return NodeFilter.FILTER_REJECT;
+        const tag = p.nodeName; if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") return NodeFilter.FILTER_REJECT;
         if (p.closest && p.closest("[data-ap-skip]")) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       },
@@ -108,12 +109,19 @@
       const novo = anonimizarStr(n.nodeValue);
       if (novo !== n.nodeValue) { n.__apOrig = n.nodeValue; n.nodeValue = novo; }
     });
-    // inputs de texto e textareas (valor visível)
-    const campos = root.querySelectorAll ? root.querySelectorAll('input[type="text"], input:not([type]), textarea') : [];
+    // inputs de texto/busca e textareas (valor visível)
+    const campos = root.querySelectorAll ? root.querySelectorAll('input[type="text"], input[type="search"], input:not([type]), textarea') : [];
     campos.forEach((el) => {
       if (el.dataset.apOrig != null) return;
       const novo = anonimizarStr(el.value);
       if (novo !== el.value) { el.dataset.apOrig = el.value; el.value = novo; }
+    });
+    // placeholders que carreguem nomes (ex.: "Buscar em Ultragaz…")
+    const ph = root.querySelectorAll ? root.querySelectorAll("input[placeholder], textarea[placeholder]") : [];
+    ph.forEach((el) => {
+      if (el.dataset.apPh != null) return;
+      const novo = anonimizarStr(el.getAttribute("placeholder") || "");
+      if (novo !== el.getAttribute("placeholder")) { el.dataset.apPh = el.getAttribute("placeholder"); el.setAttribute("placeholder", novo); }
     });
   }
 
@@ -123,31 +131,74 @@
     let cur; const nós = []; while ((cur = tw.nextNode())) nós.push(cur);
     nós.forEach((n) => { if (n.__apOrig != null) { n.nodeValue = n.__apOrig; delete n.__apOrig; } });
     document.querySelectorAll("[data-ap-orig]").forEach((el) => { el.value = el.dataset.apOrig; delete el.dataset.apOrig; });
+    document.querySelectorAll("[data-ap-ph]").forEach((el) => { el.setAttribute("placeholder", el.dataset.apPh); delete el.dataset.apPh; });
+  }
+
+  // V 2.80 (Alexandre): anonimiza também os GRÁFICOS (Chart.js, canvas) — legenda, rótulos de eixo
+  // e tooltip. Hook global nos defaults do Chart; vale para todos os gráficos, presentes e futuros.
+  function instalarHookGraficos() {
+    const C = g.Chart; if (!C || C.__apHook) return;
+    const anon = (x) => anonimizarStr(String(x == null ? "" : x));
+    const envolve = (r) => (!ativo ? r : (Array.isArray(r) ? r.map(anon) : anon(r)));
+    try {
+      const lg = C.defaults && C.defaults.plugins && C.defaults.plugins.legend && C.defaults.plugins.legend.labels;
+      if (lg && typeof lg.generateLabels === "function") {
+        const base = lg.generateLabels;
+        lg.generateLabels = function (chart) { const items = base.call(this, chart) || []; if (ativo) items.forEach((it) => { if (it && it.text != null) it.text = anon(it.text); }); return items; };
+      }
+      // rótulos de eixo (categorias: nomes de cliente/pessoa no eixo X/Y) — via plugin que
+      // reescreve os ticks já calculados, no momento do desenho. Reversível (recalculados ao desligar).
+      if (typeof C.register === "function") {
+        C.register({
+          id: "apAnonEixos",
+          afterLayout(chart) {
+            if (!ativo) return;
+            try {
+              const scs = chart.scales || {};
+              Object.keys(scs).forEach((k) => { (scs[k].ticks || []).forEach((t) => { if (t && t.label != null) t.label = Array.isArray(t.label) ? t.label.map(anon) : anon(t.label); }); });
+            } catch (e) { /* */ }
+          },
+        });
+      }
+      const tt = C.defaults && C.defaults.plugins && C.defaults.plugins.tooltip && C.defaults.plugins.tooltip.callbacks;
+      if (tt) {
+        if (typeof tt.title === "function") { const b = tt.title; tt.title = function (it) { return envolve(b.call(this, it)); }; }
+        if (typeof tt.label === "function") { const b = tt.label; tt.label = function (it) { return envolve(b.call(this, it)); }; }
+      }
+      C.__apHook = true;
+    } catch (e) { /* nunca quebra o modo apresentação por causa do gráfico */ }
+  }
+  function atualizarGraficos() {
+    const C = g.Chart; if (!C) return;
+    try { const insts = C.instances; if (insts) Object.keys(insts).forEach((k) => { try { insts[k].update(); } catch (e) {} }); } catch (e) {}
   }
 
   function agendar(root) {
     if (!ativo) return;
     clearTimeout(pend);
-    pend = setTimeout(() => { try { anonimizarNo(root || document.querySelector("main") || document.body); } catch (e) { /* */ } }, 120);
+    pend = setTimeout(() => { try { anonimizarNo(root || document.body); atualizarGraficos(); } catch (e) { /* */ } }, 120);
   }
 
   function ligar() {
     if (ativo) return; ativo = true;
     construirMapa();
-    anonimizarNo(document.querySelector("main") || document.body);
+    instalarHookGraficos();
+    anonimizarNo(document.body);
+    atualizarGraficos();
     if (!observer) {
       observer = new MutationObserver((muts) => {
         if (!ativo) return;
         for (const mt of muts) { if (mt.addedNodes && mt.addedNodes.length) { agendar(); break; } }
       });
     }
-    try { observer.observe(document.querySelector("main") || document.body, { childList: true, subtree: true }); } catch (e) {}
+    try { observer.observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   }
   function desligar() {
     if (!ativo) return; ativo = false;
     try { observer && observer.disconnect(); } catch (e) {}
     clearTimeout(pend);
     restaurarTudo();
+    atualizarGraficos();
   }
 
   BI.Apresenta = {

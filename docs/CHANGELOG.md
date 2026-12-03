@@ -2,6 +2,25 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.80 — 03/12/2026
+
+**Painel de avaliações de ergonomistas — ranking de volta + gráfico em destaque.**
+
+- **Ranking (classificação por nota) de volta, em destaque.** Voltou a lista ordenada dos ergonomistas (1º, 2º, 3º, com medalha), agora num bloco destacado no topo do painel.
+- **Abre no ano certo.** O painel passa a abrir no ano que **tem** avaliações (antes abria em 2027 vazio e escondia o ranking/KPIs).
+- **Gráfico com destaque para o 1º ciclo.** Com só um ciclo (dez/2026), o ponto aparece **maior e com o valor rotulado**; conforme entram mais ciclos, vira linha e se molda.
+
+*(`js/aval-ergonomista.js`.)*
+
+**Modo apresentação — anonimização de verdade em tudo.** Correção do que ainda vazava:
+
+- **Varre a página inteira** (antes só o `<main>`), então os **filtros** do topo e modais também são anonimizados.
+- **Selects/listas** (incluindo filtros nativos) têm os nomes trocados por apelidos, de forma reversível.
+- **Campos digitáveis, buscas e placeholders** (ex.: “Buscar em Ultragaz…”) também.
+- **Gráficos (Chart.js):** legenda, rótulos de eixo e tooltip passam a ser anonimizados por um hook global — vale para todos os gráficos, atuais e futuros. Testado: liga, anonimiza tudo e **volta ao original** ao desligar, sem erros.
+
+*(`js/apresenta.js`.)* Service worker subiu para `sige-v195`.
+
 ## V 2.79 — 03/12/2026
 
 **Removido o banner “Organizar as avaliações (AEP) — uma por posto e cargo”.** Postos/cargos iguais em **unidades diferentes** são avaliações **distintas** e devem ficar como estão — o sistema não mescla nem numera AEPs em lote mais. Se existirem duas análises iguais, ficam as duas do jeito que estão. A faixa de aviso (e o botão “Atualizar agora”) não aparece mais. *(A chave da AEP já considerava a Unidade.)* *(`js/app.js`.)*
