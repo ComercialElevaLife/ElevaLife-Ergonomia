@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.89 — 04/12/2026
+
+**Modo demonstrativo isolado de verdade e com Psicossocial preenchido.** Dois vazamentos corrigidos e mais dados no demo:
+
+- **Psicossocial (Diagnóstico organizacional):** antes mostrava os clientes REAIS do SIGE e sem resultados. O módulo roda num iframe com fetch próprio, que não recebia o marcador de demo. Agora o iframe também envia o cabeçalho de demonstração (via sessionStorage compartilhado), e o backend passa a enxergar **só a Empresa Demonstrativa**. Além disso, o seed grava os "números resumidos" (pessoas, respostas, adesão, ISO 45003, graduação dos GHEs) direto na empresa demo, então o **Painel geral já aparece preenchido** — sem precisar clicar em "Atualizar números".
+- **Cadastro interno (ergonomistas, certificados, usuários) e demais coleções globais:** não apareciam filtrados no demo, então vazava gente/dado real. Agora as coleções globais respeitam o modo demo pela flag `Demo` no documento: no modo demo só aparecem os itens `Demo:true`; fora dele, esses itens somem e os reais nunca aparecem no demo. Os usuários reais ficam ocultos no modo demo.
+- **Seed do demo** agora cria **ergonomistas e certificados de calibração** de demonstração (para os laudos terem responsável técnico/executor) — isolados, ids fixos (recriar não duplica).
+- Exceções sempre visíveis (necessárias ao app): nomes de tipos de ação e modelos de laudo.
+
 ## V 2.88 — 04/12/2026
 
 **Correção urgente: a Empresa Demonstrativa não dispara mais e-mails.** Ao criar/recriar a demonstração, o sistema gravava dezenas de ações "concluídas sem evidência" e cada uma disparava um e-mail de notificação (enxurrada na caixa de entrada). Agora **nenhuma notificação por e-mail é enviada para a empresa demo**, em nenhum momento:

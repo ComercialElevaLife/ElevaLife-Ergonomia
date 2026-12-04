@@ -5,6 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo-icone-bordo.png">
+<!-- V 2.88 (Alexandre): MODO DEMONSTRATIVO. Este módulo roda em iframe, com fetch próprio (o shim
+     do db.js não o alcança). Como o iframe é da MESMA ORIGEM, ele compartilha o sessionStorage do
+     SIGE: quando "sige-modo-demo" = "1", toda chamada /api/* leva o cabeçalho x-sige-demo: 1 e o
+     backend passa a enxergar só a Empresa Demonstrativa (ver shared/tenant.js, psicossocial.js). -->
+<script>
+(function () {
+  function demoOn() { try { return sessionStorage.getItem("sige-modo-demo") === "1"; } catch (e) { return false; } }
+  if (!window.__sigeFetchDemoIframe && typeof window.fetch === "function") {
+    var orig = window.fetch.bind(window);
+    window.fetch = function (entrada, init) {
+      try {
+        var url = typeof entrada === "string" ? entrada : (entrada && entrada.url) || "";
+        if (/\/api\//.test(url) && demoOn()) {
+          init = Object.assign({}, init);
+          var h = new Headers((init && init.headers) || (typeof entrada !== "string" && entrada && entrada.headers) || {});
+          h.set("x-sige-demo", "1");
+          init.headers = h;
+        }
+      } catch (e) { /* nunca quebra o fetch */ }
+      return orig(entrada, init);
+    };
+    window.__sigeFetchDemoIframe = true;
+  }
+})();
+</script>
 <!-- S.I.G.E. V 1.30 - Riscos Psicossociais. Gerado a partir do protótipo; a ponte com a API do SIGE fica em js/psicossocial-sige.js -->
 <script src="/js/calc.js"></script>
 <script src="/js/psicossocial-sige.js"></script>

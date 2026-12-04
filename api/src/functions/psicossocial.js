@@ -200,6 +200,11 @@ async function excluirEmpresaLote(eid, limiteMs = 20000) {
 const EID_SIGE = "e_sige-";
 const clienteDoEid = (eid) => (String(eid || "").startsWith(EID_SIGE) ? String(eid).slice(EID_SIGE.length) : null);
 function escopoPsico(identidade) {
+  // V 2.88 (Alexandre): MODO DEMONSTRATIVO (admin com x-sige-demo, ou login demo) — o módulo
+  // psicossocial passa a enxergar SÓ a Empresa Demonstrativa (e_sige-empresa-demo). Reaproveita
+  // o mesmo escopo-por-Set usado pelos ergonomistas: a listagem de empresas e o acesso aos
+  // documentos ficam restritos a ela. Nenhum cliente real aparece no diagnóstico em modo demo.
+  if (identidade && identidade.demo) return new Set([EID_SIGE + "empresa-demo"]);
   if (identidade.papel === PAPEIS.ADMIN) return null;
   return new Set((identidade.empresasVinculadas || []).map((id) => EID_SIGE + id));
 }

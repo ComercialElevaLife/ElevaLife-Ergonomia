@@ -316,6 +316,18 @@ function semDemo(colecao, docs, identidade) {
   return (docs || []).filter((d) => !ehDemo(d));
 }
 
+// V 2.88 (Alexandre): isolamento do MODO DEMONSTRATIVO para coleções GLOBAIS (ergonomistas,
+// certificados, KPIs, agenda, 1:1, contratos...). Como não têm EmpresaId, usamos a flag Demo no
+// próprio doc: no modo demo só aparecem os docs Demo===true; fora do modo demo eles somem (e os
+// reais nunca aparecem no demo). Exceção: coleções de configuração que o app precisa sempre
+// (nomes de tipos de ação, modelos de laudo) continuam visíveis nos dois modos.
+const GLOBAIS_SEMPRE_VISIVEIS = new Set(["configuracao", "modeloLaudo"]);
+function filtrarGlobalDemo(colecao, docs, identidade) {
+  if (GLOBAIS_SEMPRE_VISIVEIS.has(colecao)) return docs || [];
+  const demo = !!(identidade && identidade.demo);
+  return (docs || []).filter((d) => (d && d.Demo === true) === demo);
+}
+
 // V 2.05: allowlist do módulo Contratos & Budget. Fica em configuracao/contratosAcesso
 // ({ usuarios:[emails] }); se não existir, usa o padrão (alexandre + joao). Qualquer um
 // na lista pode gerenciar a lista e os dados.
@@ -340,7 +352,7 @@ async function listarComFiltro(container, colecao, identidade) {
   // APENAS as avaliações com o e-mail dele (o ergonomista avaliado vê só a dele).
   if (colecao === "avaliacaoErgonomista") {
     const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
-    if (identidade.papel === "Administrador") return resources;
+    if (identidade.papel === "Administrador") return filtrarGlobalDemo(colecao, resources, identidade);
     const meu = String(identidade.email || "").toLowerCase();
     return (resources || []).filter((d) => String(d.EmailErgonomista || "").toLowerCase() === meu);
   }
@@ -348,7 +360,7 @@ async function listarComFiltro(container, colecao, identidade) {
   // para o painel geral; qualquer outro papel vê APENAS a própria agenda.
   if (colecao === "agendaErgo") {
     const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
-    if (identidade.papel === "Administrador") return resources;
+    if (identidade.papel === "Administrador") return filtrarGlobalDemo(colecao, resources, identidade);
     const meu = String(identidade.email || "").toLowerCase();
     return (resources || []).filter((d) => String(d.EmailErgonomista || "").toLowerCase() === meu);
   }
@@ -356,7 +368,7 @@ async function listarComFiltro(container, colecao, identidade) {
   // APENAS o registro com o e-mail dele.
   if (colecao === "umUmFeedback") {
     const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
-    if (identidade.papel === "Administrador") return resources;
+    if (identidade.papel === "Administrador") return filtrarGlobalDemo(colecao, resources, identidade);
     const meu = String(identidade.email || "").toLowerCase();
     return (resources || []).filter((d) => String(d.Liderado || "").toLowerCase() === meu);
   }
@@ -364,11 +376,11 @@ async function listarComFiltro(container, colecao, identidade) {
   if (COLECOES_SO_ADMIN_LE.includes(colecao)) {
     if (identidade.papel !== "Administrador") return [];
     const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
-    return resources;
+    return filtrarGlobalDemo(colecao, resources, identidade);
   }
   if (COLECOES_GLOBAIS.includes(colecao)) {
     const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
-    return resources;
+    return filtrarGlobalDemo(colecao, resources, identidade);
   }
   const empresas = empresasVisiveis(identidade);
   if (empresas === null) {

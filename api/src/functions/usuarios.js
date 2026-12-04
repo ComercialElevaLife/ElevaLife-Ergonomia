@@ -57,9 +57,12 @@ async function tratar(request, context) {
     switch (request.method) {
       case "GET": {
         const { resources } = await container.items.query("SELECT * FROM c").fetchAll();
+        // V 2.88 (Alexandre): no MODO DEMONSTRATIVO não mostramos os usuários reais do SIGE —
+        // só eventuais usuários marcados como Demo. Assim a tela de Usuários não vaza a equipe real.
+        const visiveis = (identidade && identidade.demo) ? resources.filter((u) => u.Demo === true) : resources;
         // Nunca devolver os hashes/tokens pro frontend - so o necessario pra
         // tela de Usuarios (e-mail, papel, empresas, status da conta).
-        const semSegredos = resources.map((u) => ({
+        const semSegredos = visiveis.map((u) => ({
           id: u.id, Nome: u.Nome || "", Email: u.Email, Papel: u.Papel, EmpresasVinculadas: u.EmpresasVinculadas, UnidadesVinculadas: u.UnidadesVinculadas,
           SetoresVinculados: u.SetoresVinculados || [], ClientesGestao: u.ClientesGestao || [], Demo: u.Demo === true,
           StatusConta: u.StatusConta || (u.SenhaHash ? "Ativo" : "Convidado"),

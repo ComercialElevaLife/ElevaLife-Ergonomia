@@ -8308,6 +8308,24 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       }
       await flush("Cases…");
 
+      // ---- V 2.88: Cadastro interno demo (coleções GLOBAIS marcadas Demo:true). Aparecem SÓ no
+      // modo demonstrativo (ver filtrarGlobalDemo no backend) e somem do SIGE oficial. Ids fixos =
+      // upsert, então recriar a demonstração não duplica. ----
+      setBtn("Cadastro interno (demo)…");
+      const ERGS_DEMO = [
+        { id: "demo-erg-1", Nome: "Dra. Helena Martins", Titulo: "Fisioterapeuta · Ergonomista certificada ABERGO", Registro: "CREFITO-3 12345-F", Email: "helena.demo@elevalife.com.br" },
+        { id: "demo-erg-2", Nome: "Dr. Rafael Souza", Titulo: "Eng. de Segurança do Trabalho · Ergonomista", Registro: "CREA-SP 1234567", Email: "rafael.demo@elevalife.com.br" },
+        { id: "demo-erg-3", Nome: "Dra. Camila Nogueira", Titulo: "Fisioterapeuta do Trabalho", Registro: "CREFITO-3 67890-F", Email: "camila.demo@elevalife.com.br" },
+      ];
+      const CERTS_DEMO = [
+        { id: "demo-cert-1", Nome: "Dinamômetro digital (demonstração)", Validade: diaNoMes(-8, 15) },
+        { id: "demo-cert-2", Nome: "Luxímetro (demonstração)", Validade: diaNoMes(-5, 10) },
+        { id: "demo-cert-3", Nome: "Decibelímetro (demonstração)", Validade: diaNoMes(-3, 20) },
+      ];
+      for (const e of ERGS_DEMO) q("/ergonomista", Object.assign({ Demo: true }, e));
+      for (const c of CERTS_DEMO) q("/certificadoCalibracao", Object.assign({ Demo: true }, c));
+      await flush("Cadastro interno…");
+
       if (window.BI.DB.recarregarTudo) await window.BI.DB.recarregarTudo();
       if (window.BI.avisar) window.BI.avisar("Empresa Demonstrativa criada. Selecione “" + CLI + "” nos filtros para apresentar.");
       if (!silencioso) window.alert("Empresa Demonstrativa COMPLETA criada (2 unidades, " + POSTOS.length + " postos — todos com AEP e AET):\n• " + nAEP + " AEPs, " + nAET + " AETs, " + nFat + " fatores e " + nAc + " ações (todas as faixas e status).\n• Psicossocial nos 2 unidades: " + nPsicoFat + " fatores, " + nLaudo + " grupos no laudo (dashboard) e " + nPsicoHSE + " respostas HSE.\n• " + nColOp + " colaboradores, " + nHHT + " lançamentos de HHT (taxa de frequência, 2026).\n• " + nAbs + " atestados (2026 inteiro) e " + nRes + " restritos.\n• " + nLaud + " laudos no histórico, " + nAcAbs + " ações de absenteísmo e " + nCase + " cases (antes/depois).\n\nSelecione “" + CLI + "” nos filtros para apresentar.");
@@ -8411,8 +8429,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
 
   async function criarPsicoExemplo(api, cid, CLI, GHES, porGhe) {
     const eid = "e_sige-" + cid;
+    const inicio = new Date().toISOString().slice(0, 10);
+    const docEmpresa = { v: 127, k: eid, clienteId: cid, razao: CLI, cnpj: "12.345.678/0001-90", codigo: "EXEMPLO1", status: "aberta", inicio };
     let n = 0;
-    await api("PUT", "/psico/doc?c=" + encodeURIComponent("empresas/" + eid), { v: 127, k: eid, clienteId: cid, razao: CLI, cnpj: "12.345.678/0001-90", codigo: "EXEMPLO1", status: "aberta", inicio: new Date().toISOString().slice(0, 10) });
+    await api("PUT", "/psico/doc?c=" + encodeURIComponent("empresas/" + eid), docEmpresa);
     // Uma faixa de risco por GHE: todos do GHE respondem o padrão que resulta na graduação alvo.
     for (const gh of GHES) {
       const respostas = respostasParaFaixa(gh.g);
@@ -8427,6 +8447,19 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       }
     }
     try { const r33 = {}; for (let i = 0; i < 33; i++) r33[i] = i % 4 === 0 ? "P" : "S"; await api("POST", "/psicopub/iso", { e: eid, nome: "Gestor Exemplo", r: r33 }); } catch (e) { /* segue */ }
+    // V 2.88: grava os "números resumidos" (stats) direto na empresa demo, pro Painel geral do
+    // Diagnóstico já aparecer PREENCHIDO (sem precisar clicar em "Atualizar números"). Ao abrir a
+    // empresa, o subsistema recalcula pelos dados reais (que existem) e mantém consistente.
+    try {
+      const unidadesSet = new Set(GHES.map((g) => g.unidade));
+      const scoreG = { 1: 1.4, 2: 2.3, 3: 3.0, 4: 3.8, 5: 4.6 };
+      const catDe = (g) => Math.max(0, Math.min(4, 5 - g)); // g baixo = risco alto (índice CAT alto)
+      const cat = [0, 0, 0, 0, 0]; let soma = 0;
+      GHES.forEach((g) => { cat[catDe(g.g)]++; soma += (scoreG[g.g] || 3.0); });
+      const geral = GHES.length ? Math.round((soma / GHES.length) * 100) / 100 : null;
+      const stats = { colab: n, unidades: unidadesSet.size, ghes: GHES.length, resp: n, recusas: 0, iso: "Intermediária (20 pts)", cat: cat, classif: GHES.length, acoes: 0, concl: 0, geral: geral };
+      await api("PUT", "/psico/doc?c=" + encodeURIComponent("empresas/" + eid), Object.assign({}, docEmpresa, { stats: stats }));
+    } catch (e) { /* números são best-effort */ }
     return n;
   }
 
