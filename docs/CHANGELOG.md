@@ -2,6 +2,13 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.88 — 04/12/2026
+
+**Correção urgente: a Empresa Demonstrativa não dispara mais e-mails.** Ao criar/recriar a demonstração, o sistema gravava dezenas de ações "concluídas sem evidência" e cada uma disparava um e-mail de notificação (enxurrada na caixa de entrada). Agora **nenhuma notificação por e-mail é enviada para a empresa demo**, em nenhum momento:
+
+- Na gravação (`notificarPlanoAcao` e `notificarAcaoPsico`): retorno imediato quando `EmpresaId === "empresa-demo"`, antes de qualquer envio.
+- No job diário de lembretes do Plano de Ação: as ações e evidências pendentes da empresa demo são filtradas fora.
+
 ## V 2.87 — 04/12/2026
 
 **O modo demonstrativo agora "só funciona".** Antes, ao entrar no modo demonstrativo sem ter criado a Empresa Demonstrativa, você caía numa tela vazia ("Sem dados para o filtro atual"). Agora, ao clicar em **🎦 Demonstrativo**, o sistema verifica se a demonstração já tem dados e, se estiver vazia, **cria tudo automaticamente** antes de entrar (com uma tela de progresso). Mudanças:

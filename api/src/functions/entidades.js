@@ -423,6 +423,8 @@ async function avaliarPlanoAcaoComArquivos(existente, novo, identidade, context)
 // prazo preenchidos; reenvia quando um dos tres muda (ou a pedido: _reenviarPsico).
 async function notificarAcaoPsico(context, container, resource, reenviar) {
   try {
+    // V 2.88: a EMPRESA DEMONSTRATIVA nunca dispara e-mail/notificação (seria spam na apresentação).
+    if (resource && resource.EmpresaId === EMPRESA_DEMO) return resource;
     const email = String(resource["E-mail Responsavel"] || "").trim();
     // V 1.33: sai com e-mail e previsao de conclusao (o nome do responsavel deixou de ser obrigatorio)
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !resource["Dt Programada"]) return resource;
@@ -444,6 +446,9 @@ async function notificarAcaoPsico(context, container, resource, reenviar) {
 }
 
 async function notificarPlanoAcao(context, existente, resource, container, reenviar) {
+  // V 2.88: a EMPRESA DEMONSTRATIVA nunca dispara e-mail/notificação (evita enxurrada de e-mails
+  // ao criar/recriar a demonstração). Os dados demo são só para apresentação, isolados do SIGE.
+  if (resource && resource.EmpresaId === EMPRESA_DEMO) return resource;
   try {
     if (resource.Origem !== "Riscos Psicossociais" && (precisaNotificarAtribuicao(existente, resource) || (reenviar && precisaNotificarAtribuicao(null, resource)))) {
       const fx = await fotosDaAcaoAET(resource, context);

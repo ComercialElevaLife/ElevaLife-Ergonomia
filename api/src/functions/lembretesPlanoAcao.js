@@ -265,7 +265,9 @@ async function executarLembretes(context) {
   const container = obterContainer("planoAcao");
   const hojeMs = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
 
-  const [acoes, admins] = await Promise.all([buscarAcoesAbertas(container), buscarAdmins()]);
+  const [acoesTodas, admins] = await Promise.all([buscarAcoesAbertas(container), buscarAdmins()]);
+  // V 2.88: a EMPRESA DEMONSTRATIVA ("empresa-demo") nunca entra nos lembretes por e-mail.
+  const acoes = (acoesTodas || []).filter((a) => a.EmpresaId !== "empresa-demo");
   context.log(`Lembretes Plano de Acao: ${acoes.length} acao(oes) em aberto, ${admins.length} administrador(es) ativo(s).`);
 
   const resumo = { data: new Date(hojeMs).toISOString().slice(0, 10), acoesEmAberto: acoes.length, administradores: admins.length, acoesNotificadas: 0, falhas: 0 };
@@ -281,7 +283,7 @@ async function executarLembretes(context) {
   resumo.evidenciasPendentes = 0;
   resumo.evidenciasNotificadas = 0;
   try {
-    const pendentes = await buscarDispensasPendentes(container);
+    const pendentes = (await buscarDispensasPendentes(container)).filter((a) => a.EmpresaId !== "empresa-demo");
     resumo.evidenciasPendentes = pendentes.length;
     for (const acao of pendentes) {
       try {
