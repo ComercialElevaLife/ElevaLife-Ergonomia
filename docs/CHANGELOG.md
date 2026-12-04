@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.87 — 04/12/2026
+
+**O modo demonstrativo agora "só funciona".** Antes, ao entrar no modo demonstrativo sem ter criado a Empresa Demonstrativa, você caía numa tela vazia ("Sem dados para o filtro atual"). Agora, ao clicar em **🎦 Demonstrativo**, o sistema verifica se a demonstração já tem dados e, se estiver vazia, **cria tudo automaticamente** antes de entrar (com uma tela de progresso). Mudanças:
+
+- Ao entrar no modo demo, se a Empresa Demonstrativa não existir, o seed completo roda sozinho (empresa, unidades, AEP + AET em todos os postos, fatores, plano de ação, psicossocial, colaboradores, HHT, absenteísmo, restritos, laudos, ações de absenteísmo e cases). Overlay de progresso enquanto prepara.
+- Nova opção **↻ Recriar dados demo** na faixa do rodapé: regera os dados da demonstração sem sair do modo (útil se quiser um conjunto novo na hora). Só mexe na empresa demo.
+- O seed virou chamável em modo silencioso (sem confirmações) para esses fluxos automáticos.
+
 ## V 2.86 — 04/12/2026
 
 **Modo demonstrativo com um botão (sem precisar de login nem e-mail).** Agora o Administrador entra numa "versão demonstrativa" do próprio sistema com um clique — não precisa criar login nem vincular e-mail. No topo, ao lado de **Apresentação**, aparece o botão **🎦 Demonstrativo** (só para Administrador). Ao clicar, o sistema recarrega mostrando **apenas a Empresa Demonstrativa**, com todas as telas preenchidas para apresentar. Uma faixa no rodapé avisa que você está no modo demonstrativo e traz o botão **"Voltar ao SIGE oficial"** (o próprio botão do topo também volta). Mudanças:

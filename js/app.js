@@ -6798,19 +6798,74 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       faixa.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#6b2f37;color:#fff;font:600 13px/1.4 system-ui,sans-serif;padding:8px 14px;display:flex;align-items:center;justify-content:center;gap:14px;box-shadow:0 -2px 10px rgba(0,0,0,.25)";
       const txt = document.createElement("span");
       txt.textContent = "🎦 MODO DEMONSTRATIVO — você está vendo apenas a Empresa Demonstrativa. Nada aqui afeta o SIGE oficial.";
+      // V 2.87: botão para (re)gerar os dados de demonstração sem sair do modo — útil quando a
+      // empresa demo ainda está vazia. Escreve só em "empresa-demo" (permitido no escopo demo).
+      const bGerar = document.createElement("button");
+      bGerar.type = "button"; bGerar.textContent = "↻ Recriar dados demo";
+      bGerar.style.cssText = "background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:6px;padding:5px 12px;font-weight:700;cursor:pointer";
+      bGerar.addEventListener("click", () => regenerarDemo(bGerar));
       const b = document.createElement("button");
       b.type = "button"; b.textContent = "Voltar ao SIGE oficial";
       b.style.cssText = "background:#fff;color:#6b2f37;border:0;border-radius:6px;padding:5px 12px;font-weight:700;cursor:pointer";
       b.addEventListener("click", sairModoDemo);
-      faixa.appendChild(txt); faixa.appendChild(b);
+      faixa.appendChild(txt); faixa.appendChild(bGerar); faixa.appendChild(b);
       document.body.appendChild(faixa);
     }
   }
-  function entrarModoDemo() {
+  // V 2.87: overlay simples de progresso enquanto a demonstração é preparada (o seed leva alguns segundos).
+  function overlayDemo(msgInicial) {
+    let ov = document.getElementById("overlay-demo");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "overlay-demo";
+      ov.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(43,20,24,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:600 15px/1.5 system-ui,sans-serif;text-align:center;padding:24px";
+      const sp = document.createElement("div"); sp.style.cssText = "width:34px;height:34px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sigeSpin 1s linear infinite";
+      const st = document.createElement("style"); st.textContent = "@keyframes sigeSpin{to{transform:rotate(360deg)}}";
+      const tt = document.createElement("div"); tt.id = "overlay-demo-txt"; tt.textContent = msgInicial || "Preparando a demonstração…";
+      const sub = document.createElement("div"); sub.style.cssText = "font-weight:400;font-size:13px;opacity:.85"; sub.textContent = "Isso leva alguns segundos — estou criando a empresa, avaliações, riscos, ações e cases.";
+      ov.appendChild(st); ov.appendChild(sp); ov.appendChild(tt); ov.appendChild(sub);
+      document.body.appendChild(ov);
+    }
+    return { set: (t) => { const el = document.getElementById("overlay-demo-txt"); if (el && t) el.textContent = t; }, remove: () => { const e = document.getElementById("overlay-demo"); if (e) e.remove(); } };
+  }
+  // V 2.87: verifica (no escopo demo) se a Empresa Demonstrativa já tem cadastro.
+  async function demoTemDados() {
+    try {
+      const r = await fetch("/api/cliente", { credentials: "same-origin", headers: { "x-sige-demo": "1" } });
+      if (!r.ok) return false;
+      const l = await r.json();
+      return Array.isArray(l) && l.some((c) => (c.EmpresaId || c.id) === "empresa-demo");
+    } catch (e) { return false; }
+  }
+  async function entrarModoDemo() {
     if (!ehAdministradorAtual()) return;
+    // Garante que a demonstração tenha dados ANTES de entrar — senão o usuário cai numa tela vazia.
+    let ov = null;
+    try {
+      const tem = await demoTemDados();
+      if (!tem) {
+        ov = overlayDemo("Preparando a demonstração…");
+        await criarEmpresaExemploElevaLife(null, { silencioso: true, aoProgresso: (t) => ov && ov.set(t) });
+      }
+    } catch (e) {
+      if (ov) ov.remove();
+      window.alert("Não consegui preparar os dados de demonstração agora: " + (e && e.message ? e.message : e) + "\n\nTente novamente, ou use “Criar/recriar Empresa Demonstrativa” em Cadastro Empresa › Clientes.");
+      return;
+    }
     try { sessionStorage.setItem("sige-modo-demo", "1"); } catch (e) { /* */ }
-    // Recarrega para refazer TODO o carregamento de dados já no escopo demonstrativo.
     location.reload();
+  }
+  // V 2.87: (re)gera os dados de demonstração já dentro do modo demo (botão na faixa).
+  async function regenerarDemo(botao) {
+    if (!ehAdministradorAtual()) return;
+    if (!window.confirm("Recriar os dados da Empresa Demonstrativa do zero? (só afeta a demonstração, nada do SIGE oficial)")) return;
+    const ov = overlayDemo("Recriando a demonstração…");
+    try {
+      await criarEmpresaExemploElevaLife(null, { silencioso: true, aoProgresso: (t) => ov.set(t) });
+      location.reload();
+    } catch (e) {
+      ov.remove();
+      window.alert("Não consegui recriar os dados de demonstração: " + (e && e.message ? e.message : e));
+    }
   }
   function sairModoDemo() {
     try { sessionStorage.removeItem("sige-modo-demo"); } catch (e) { /* */ }
@@ -7936,10 +7991,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // V 1.41: empresa ElevaLife de EXEMPLO (apresentação) - só para o Alexandre.
   // Cria tudo pela própria API (no navegador): cadastro, colaboradores, AEP com
   // inventário, AET, Plano de Ação, absenteísmo, restritos e Riscos Psicossociais.
-  async function criarEmpresaExemploElevaLife(botao) {
-    if (!ehAdministradorAtual()) return;
-    if (!window.BI.DB.estado.disponivel || window.BI.DB.estado.somenteLeitura) { window.alert("Banco indisponível nesta visualização."); return; }
-    if (!window.confirm("Criar a “Empresa Demonstrativa” COMPLETA (2 unidades, AEP + AET em todos os postos, Psicossocial, Absenteísmo 2026, Restritos, colaboradores, taxa de frequência, laudos, ações de absenteísmo e cases)? Se já existir, é recriada do zero.")) return;
+  async function criarEmpresaExemploElevaLife(botao, opcoes) {
+    opcoes = opcoes || {};
+    const silencioso = !!opcoes.silencioso; // V 2.87: entrada no modo demo chama sem confirm/alert.
+    if (!ehAdministradorAtual()) return false;
+    if (!window.BI.DB.estado.disponivel || window.BI.DB.estado.somenteLeitura) { if (!silencioso) window.alert("Banco indisponível nesta visualização."); else throw new Error("Banco indisponível nesta visualização."); return false; }
+    if (!silencioso && !window.confirm("Criar a “Empresa Demonstrativa” COMPLETA (2 unidades, AEP + AET em todos os postos, Psicossocial, Absenteísmo 2026, Restritos, colaboradores, taxa de frequência, laudos, ações de absenteísmo e cases)? Se já existir, é recriada do zero.")) return false;
     const api = async (method, path, body) => {
       const r = await fetch("/api" + path, { method, credentials: "same-origin", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
       const t = await r.text(); let d; try { d = JSON.parse(t); } catch (e) { d = t; }
@@ -7948,7 +8005,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     };
     const fila = [];
     const q = (path, body) => fila.push({ path, body });
-    const setBtn = (t) => { if (botao) { botao.disabled = true; botao.textContent = t; } };
+    const setBtn = (t) => { if (botao) { botao.disabled = true; botao.textContent = t; } if (opcoes.aoProgresso) { try { opcoes.aoProgresso(t); } catch (e) { /* */ } } };
     async function flush(label) {
       const CONC = 12; const total = fila.length;
       for (let i = 0; i < total; i += CONC) {
@@ -8253,11 +8310,16 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
 
       if (window.BI.DB.recarregarTudo) await window.BI.DB.recarregarTudo();
       if (window.BI.avisar) window.BI.avisar("Empresa Demonstrativa criada. Selecione “" + CLI + "” nos filtros para apresentar.");
-      window.alert("Empresa Demonstrativa COMPLETA criada (2 unidades, " + POSTOS.length + " postos — todos com AEP e AET):\n• " + nAEP + " AEPs, " + nAET + " AETs, " + nFat + " fatores e " + nAc + " ações (todas as faixas e status).\n• Psicossocial nos 2 unidades: " + nPsicoFat + " fatores, " + nLaudo + " grupos no laudo (dashboard) e " + nPsicoHSE + " respostas HSE.\n• " + nColOp + " colaboradores, " + nHHT + " lançamentos de HHT (taxa de frequência, 2026).\n• " + nAbs + " atestados (2026 inteiro) e " + nRes + " restritos.\n• " + nLaud + " laudos no histórico, " + nAcAbs + " ações de absenteísmo e " + nCase + " cases (antes/depois).\n\nSelecione “" + CLI + "” nos filtros para apresentar.");
+      if (!silencioso) window.alert("Empresa Demonstrativa COMPLETA criada (2 unidades, " + POSTOS.length + " postos — todos com AEP e AET):\n• " + nAEP + " AEPs, " + nAET + " AETs, " + nFat + " fatores e " + nAc + " ações (todas as faixas e status).\n• Psicossocial nos 2 unidades: " + nPsicoFat + " fatores, " + nLaudo + " grupos no laudo (dashboard) e " + nPsicoHSE + " respostas HSE.\n• " + nColOp + " colaboradores, " + nHHT + " lançamentos de HHT (taxa de frequência, 2026).\n• " + nAbs + " atestados (2026 inteiro) e " + nRes + " restritos.\n• " + nLaud + " laudos no histórico, " + nAcAbs + " ações de absenteísmo e " + nCase + " cases (antes/depois).\n\nSelecione “" + CLI + "” nos filtros para apresentar.");
+      if (botao) { botao.disabled = false; botao.textContent = "✨ Criar/recriar Empresa Demonstrativa"; }
+      return true;
     } catch (e) {
-      console.error("Empresa Demonstrativa", e); window.alert("Não foi possível criar a Empresa Demonstrativa: " + (e && e.message ? e.message : e));
+      console.error("Empresa Demonstrativa", e);
+      if (botao) { botao.disabled = false; botao.textContent = "✨ Criar/recriar Empresa Demonstrativa"; }
+      if (silencioso) throw e;
+      window.alert("Não foi possível criar a Empresa Demonstrativa: " + (e && e.message ? e.message : e));
+      return false;
     }
-    if (botao) { botao.disabled = false; botao.textContent = "✨ Criar/recriar Empresa Demonstrativa"; }
   }
   function slugLocal(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); }
 
