@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.86 — 04/12/2026
+
+**Modo demonstrativo com um botão (sem precisar de login nem e-mail).** Agora o Administrador entra numa "versão demonstrativa" do próprio sistema com um clique — não precisa criar login nem vincular e-mail. No topo, ao lado de **Apresentação**, aparece o botão **🎦 Demonstrativo** (só para Administrador). Ao clicar, o sistema recarrega mostrando **apenas a Empresa Demonstrativa**, com todas as telas preenchidas para apresentar. Uma faixa no rodapé avisa que você está no modo demonstrativo e traz o botão **"Voltar ao SIGE oficial"** (o próprio botão do topo também volta). Mudanças:
+
+- Botão **🎦 Demonstrativo** no topo (barra de exportação), visível só para Administrador. Entra/sai do modo; no modo demo ele vira **"Voltar ao SIGE"**.
+- Enquanto o modo está ligado, toda chamada à API leva o cabeçalho `x-sige-demo: 1`; no backend (`shared/tenant.js`) o Administrador passa a ser tratado **exatamente como um login demonstrativo** — vê só a empresa demo e qualquer escrita fica confinada a ela. Reaproveita todo o isolamento da v2.76.
+- Estado guardado em `sessionStorage` (persiste ao recarregar, some ao fechar a aba). O toggle recarrega a página para refazer o carregamento já no escopo certo.
+- **Isolamento total:** fora do modo demo, a Empresa Demonstrativa continua invisível em todas as telas do SIGE oficial — os dados demo não poluem nada.
+- É por requisição e só para Administrador: ninguém mais consegue forçar o modo demo, mesmo enviando o cabeçalho.
+
+**Empresa Demonstrativa mais completa.** O seed da Empresa Demonstrativa agora também preenche, além dos módulos que já tinha (cadastros, AEP + AET em todos os postos, fatores, plano de ação em todos os status, psicossocial, colaboradores, HHT, absenteísmo, restritos, HSE): **laudos no histórico** (AEP e AET por unidade), **ações do plano de absenteísmo** (coleção própria, em vários status) e **cases antes/depois** (aprovados e pendentes). Tudo escopo da empresa demo e isolado. Os módulos de **coordenação globais** (agenda, cronograma, avaliação de ergonomistas, 1:1, KPIs, Contratos) ficam de fora de propósito: são globais, não ligados a empresa, e preenchê-los vazaria para o SIGE oficial. `caseErgo` entrou no expurgo automático da lixeira (é por empresa).
+
 ## V 2.85 — 03/12/2026
 
 **Histórico/evolução do risco saiu do laudo (é controle interno).** A evolução do risco (risco inicial → mudanças ao longo do tempo) continua nos **gráficos de evolução** e no detalhe do fator, mas **não aparece mais no laudo** (AEP PDF, AEP Word e AET). O laudo mantém o **risco atual** por fator e as ações. Mudanças:

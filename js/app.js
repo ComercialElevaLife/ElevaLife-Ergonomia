@@ -6763,6 +6763,69 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     if (btn) btn.addEventListener("click", () => aplicar(!document.body.classList.contains("modo-apresentacao"), true));
   }
 
+  // V 2.86 (Alexandre): MODO DEMONSTRATIVO (só Administrador). Em vez de um login separado,
+  // um botão no topo coloca o próprio sistema numa versão demonstrativa que mostra APENAS a
+  // Empresa Demonstrativa (isolada do SIGE oficial — ver shared/tenant.js + db.js). O estado
+  // fica em sessionStorage e o toggle recarrega a página para refazer o carregamento no escopo
+  // certo. Um botão/aviso permite voltar ao SIGE oficial. Nada do demo polui as telas normais.
+  function modoDemoLigado() { try { return sessionStorage.getItem("sige-modo-demo") === "1"; } catch (e) { return false; } }
+  function atualizarBotaoDemo() {
+    const btn = document.getElementById("btn-demonstrativo");
+    if (!btn) return;
+    const on = modoDemoLigado();
+    // O botão só existe para Administrador. No modo demo, o papel continua Administrador.
+    btn.hidden = !ehAdministradorAtual();
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.classList.toggle("ativo", on);
+    const rot = btn.querySelector(".rotulo-topo");
+    if (on) {
+      if (rot) rot.textContent = "Voltar ao SIGE";
+      btn.title = "Você está no MODO DEMONSTRATIVO (só a Empresa Demonstrativa). Clique para voltar ao SIGE oficial.";
+    } else {
+      if (rot) rot.textContent = "Demonstrativo";
+      btn.title = "Entrar no modo demonstrativo: o sistema passa a mostrar só a Empresa Demonstrativa (isolada do SIGE oficial). Só Administrador.";
+    }
+    document.body.classList.toggle("modo-demonstrativo", on);
+    atualizarAvisoDemo();
+  }
+  function atualizarAvisoDemo() {
+    const on = modoDemoLigado();
+    let faixa = document.getElementById("faixa-modo-demo");
+    if (!on) { if (faixa) faixa.remove(); return; }
+    if (!faixa) {
+      faixa = document.createElement("div");
+      faixa.id = "faixa-modo-demo";
+      faixa.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#6b2f37;color:#fff;font:600 13px/1.4 system-ui,sans-serif;padding:8px 14px;display:flex;align-items:center;justify-content:center;gap:14px;box-shadow:0 -2px 10px rgba(0,0,0,.25)";
+      const txt = document.createElement("span");
+      txt.textContent = "🎦 MODO DEMONSTRATIVO — você está vendo apenas a Empresa Demonstrativa. Nada aqui afeta o SIGE oficial.";
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = "Voltar ao SIGE oficial";
+      b.style.cssText = "background:#fff;color:#6b2f37;border:0;border-radius:6px;padding:5px 12px;font-weight:700;cursor:pointer";
+      b.addEventListener("click", sairModoDemo);
+      faixa.appendChild(txt); faixa.appendChild(b);
+      document.body.appendChild(faixa);
+    }
+  }
+  function entrarModoDemo() {
+    if (!ehAdministradorAtual()) return;
+    try { sessionStorage.setItem("sige-modo-demo", "1"); } catch (e) { /* */ }
+    // Recarrega para refazer TODO o carregamento de dados já no escopo demonstrativo.
+    location.reload();
+  }
+  function sairModoDemo() {
+    try { sessionStorage.removeItem("sige-modo-demo"); } catch (e) { /* */ }
+    location.reload();
+  }
+  window.BI.atualizarBotaoDemo = atualizarBotaoDemo;
+  function configurarModoDemonstrativo() {
+    const btn = document.getElementById("btn-demonstrativo");
+    if (btn && !btn.__sigeLig) {
+      btn.__sigeLig = true;
+      btn.addEventListener("click", () => { if (modoDemoLigado()) sairModoDemo(); else entrarModoDemo(); });
+    }
+    atualizarBotaoDemo();
+  }
+
   // V 2.05: mostra/esconde a aba Contratos conforme a allowlist (só quem tem acesso vê).
   window.BI.atualizarAbaContratos = function () {
     const grupo = document.getElementById("grupo-nav-contratos");
@@ -7876,7 +7939,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   async function criarEmpresaExemploElevaLife(botao) {
     if (!ehAdministradorAtual()) return;
     if (!window.BI.DB.estado.disponivel || window.BI.DB.estado.somenteLeitura) { window.alert("Banco indisponível nesta visualização."); return; }
-    if (!window.confirm("Criar a “Empresa Demonstrativa” COMPLETA (2 unidades, AEP + AET em todos os postos, Psicossocial, Absenteísmo 2026, Restritos, colaboradores e taxa de frequência)? Se já existir, é recriada do zero.")) return;
+    if (!window.confirm("Criar a “Empresa Demonstrativa” COMPLETA (2 unidades, AEP + AET em todos os postos, Psicossocial, Absenteísmo 2026, Restritos, colaboradores, taxa de frequência, laudos, ações de absenteísmo e cases)? Se já existir, é recriada do zero.")) return;
     const api = async (method, path, body) => {
       const r = await fetch("/api" + path, { method, credentials: "same-origin", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
       const t = await r.text(); let d; try { d = JSON.parse(t); } catch (e) { d = t; }
@@ -8123,9 +8186,74 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       }
       await flush("Absenteísmo e restritos…");
 
+      // ---- V 2.86: Laudos gerados (AEP + AET) — histórico de laudos preenchido no demo ----
+      setBtn("Laudos…");
+      let nLaud = 0; const ERG_EXEC = "Equipe ElevaLife", RT = "Resp. Técnico ElevaLife";
+      UNIDADES.forEach((u, ui) => {
+        ["AEP", "AET"].forEach((tp, ti) => {
+          nLaud++;
+          q("/laudo", Object.assign({
+            id: "demo-laudo-" + nLaud, Tipo: "Laudo " + tp, Origem: tp, Unidade: u.un,
+            Abrangencia: "Unidade", "Abrangencia Descricao": "Unidade " + u.un,
+            "Emitido Em": diasAtras(40 - ui * 10 - ti * 3), "Emitido Por": ERG_EXEC,
+            "Responsavel Tecnico": RT, "Ergonomista Executor": ERG_EXEC,
+            "Registro Responsavel": "CREA 0000/D", "Registro Executor": "CREFITO 00000-F",
+            Revisao: 1, "Codigo Verificacao": tp + "-DEMO-" + String(nLaud).padStart(4, "0"),
+            "Hash Documento": "demo-" + nLaud, "Arquivo Url": null,
+            Texto: "Laudo de " + tp + " (demonstração) emitido pelo S.I.G.E para a unidade " + u.un + ".",
+          }, base));
+        });
+      });
+      await flush("Laudos…");
+
+      // ---- V 2.86: Plano de ação do ABSENTEÍSMO (coleção própria acaoAbsenteismo) ----
+      setBtn("Ações de absenteísmo…");
+      let nAcAbs = 0;
+      const ACOES_ABS = [
+        "Campanha de ginástica laboral e orientação postural no setor.",
+        "Investigar com o SESMT as causas dos afastamentos recorrentes.",
+        "Revisar o dimensionamento da equipe e a escala de trabalho.",
+        "Acompanhar os colaboradores com restrição pelo Médico do Trabalho.",
+      ];
+      const STAT_ABS = (typeof STATUS_ACAO_ABS !== "undefined") ? STATUS_ACAO_ABS : ["Nao iniciada", "Em andamento", "Concluida"];
+      for (let si = 0; si < SETORES.length; si++) {
+        const s = SETORES[si];
+        for (let mi = 0; mi < 2; mi++) {
+          const m = MESES[(si + mi) % MESES.length]; const st = STAT_ABS[(si + mi) % STAT_ABS.length]; nAcAbs++;
+          q("/acaoAbsenteismo", Object.assign({
+            id: "demo-acabs-" + nAcAbs, Unidade: s.un, Setor: s.setor, "Mes Referencia": mesKey(m),
+            "Acao Recomendada": ACOES_ABS[nAcAbs % ACOES_ABS.length], Responsavel: RESP[nAcAbs % RESP.length],
+            "Status Execucao": st, "Dt Programada": diaNoMes(m, 15),
+            "Dt Conclusao": st === "Concluida" ? diaNoMes(Math.max(0, m - 1), 20) : "",
+          }, base));
+        }
+      }
+      await flush("Absenteísmo (ações)…");
+
+      // ---- V 2.86: Cases (antes/depois) ----
+      setBtn("Cases…");
+      const RISCOS_CASE = ["Altíssimo", "Alto", "Moderado", "Baixo", "Trivial"];
+      const IMPACTOS_CASE = ["Redução no tempo de execução", "Melhora na produtividade"];
+      let nCase = 0;
+      for (let i = 0; i < 6; i++) {
+        const p = POSTOS[(i * 5) % POSTOS.length]; const aprovado = i % 2 === 0; nCase++;
+        q("/caseErgo", Object.assign({
+          id: "demo-case-" + nCase, Unidade: p.un, PostoTrabalho: p.posto,
+          AcaoVinculadaId: "", AcaoVinculadaLabel: "", DataCase: diasAtras(90 - i * 12),
+          RiscoAntigo: RISCOS_CASE[i % 3], RiscoAtual: RISCOS_CASE[3 + (i % 2)],
+          ImpactoTipo: IMPACTOS_CASE[i % IMPACTOS_CASE.length], ImpactoDesc: "Ganho observado após a adequação do posto " + p.posto + ".",
+          MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "",
+          DescricaoAntes: "Antes: " + p.cargo + " executava a tarefa com sobrecarga postural e sem apoio adequado.",
+          DescricaoDepois: "Depois: posto adequado, com redução do risco e da queixa relatada.",
+          Status: aprovado ? "Aprovado" : "Pendente", EmailErgonomista: "equipe@elevalife.com.br",
+          AprovadoPor: aprovado ? "Coordenação ElevaLife" : "", AprovadoEm: aprovado ? diasAtras(80 - i * 12) : "",
+        }, base));
+      }
+      await flush("Cases…");
+
       if (window.BI.DB.recarregarTudo) await window.BI.DB.recarregarTudo();
       if (window.BI.avisar) window.BI.avisar("Empresa Demonstrativa criada. Selecione “" + CLI + "” nos filtros para apresentar.");
-      window.alert("Empresa Demonstrativa COMPLETA criada (2 unidades, " + POSTOS.length + " postos — todos com AEP e AET):\n• " + nAEP + " AEPs, " + nAET + " AETs, " + nFat + " fatores e " + nAc + " ações (todas as faixas e status).\n• Psicossocial nos 2 unidades: " + nPsicoFat + " fatores, " + nLaudo + " grupos no laudo (dashboard) e " + nPsicoHSE + " respostas HSE.\n• " + nColOp + " colaboradores, " + nHHT + " lançamentos de HHT (taxa de frequência, 2026).\n• " + nAbs + " atestados (2026 inteiro) e " + nRes + " restritos.\n\nSelecione “" + CLI + "” nos filtros para apresentar.");
+      window.alert("Empresa Demonstrativa COMPLETA criada (2 unidades, " + POSTOS.length + " postos — todos com AEP e AET):\n• " + nAEP + " AEPs, " + nAET + " AETs, " + nFat + " fatores e " + nAc + " ações (todas as faixas e status).\n• Psicossocial nos 2 unidades: " + nPsicoFat + " fatores, " + nLaudo + " grupos no laudo (dashboard) e " + nPsicoHSE + " respostas HSE.\n• " + nColOp + " colaboradores, " + nHHT + " lançamentos de HHT (taxa de frequência, 2026).\n• " + nAbs + " atestados (2026 inteiro) e " + nRes + " restritos.\n• " + nLaud + " laudos no histórico, " + nAcAbs + " ações de absenteísmo e " + nCase + " cases (antes/depois).\n\nSelecione “" + CLI + "” nos filtros para apresentar.");
     } catch (e) {
       console.error("Empresa Demonstrativa", e); window.alert("Não foi possível criar a Empresa Demonstrativa: " + (e && e.message ? e.message : e));
     }
@@ -10939,6 +11067,8 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       if (secErgo && !secErgo.hidden && window.BI.AgendaErgo) { try { window.BI.AgendaErgo.render(); } catch (e) { console.error(e); } }
       // V 2.05: aba Contratos & Budget — atualiza visibilidade (allowlist) e re-renderiza se aberta.
       try { if (window.BI.atualizarAbaContratos) window.BI.atualizarAbaContratos(); } catch (e) { /* */ }
+      // V 2.86: botão "Demonstrativo" (só Administrador) — ajusta visibilidade após o login.
+      try { if (window.BI.atualizarBotaoDemo) window.BI.atualizarBotaoDemo(); } catch (e) { /* */ }
       const secCtt = document.getElementById("aba-contratos");
       if (secCtt && !secCtt.hidden && window.BI.Contratos) { try { window.BI.Contratos.render(); } catch (e) { console.error(e); } }
       // V 1.46: badge e conteúdo da aba de Notificações acompanham os dados.
@@ -11861,6 +11991,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       try { montarSidebarErgonomista(); } catch (e) { /* aba Ergonomista pode não estar disponível */ }
       try { if (window.BI.atualizarAbaContratos) window.BI.atualizarAbaContratos(); } catch (e) { /* aba Contratos pode não estar disponível */ }
       try { configurarModoApresentacao(); } catch (e) { /* modo apresentação pode não estar disponível */ }
+      try { configurarModoDemonstrativo(); } catch (e) { /* modo demonstrativo pode não estar disponível */ }
       configurarSidebar();
       configurarAbas();
       configurarToggleReferencia();

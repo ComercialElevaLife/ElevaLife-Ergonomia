@@ -132,7 +132,10 @@ async function empresasOrfas(colecoes) {
 // expurgo automático da lixeira apagar também esses documentos. "avaliacaoErgonomista" NÃO entra
 // aqui por ser coleção GLOBAL (não pertence a uma empresa). Os dados da coleta/respostas do módulo
 // psicossocial são apagados à parte, dentro de excluirDadosEmpresa (partição e_sige-<id>).
-const COLECOES_EMPRESA_PADRAO = ["mapaRisco", "planoAcao", "absenteismo", "compativeis", "unidade", "setor", "cargo", "posto", "atividade", "avaliacaoErgonomica", "fatorRisco", "laudo", "aet", "diasUteis", "colaborador", "tempoTrabalho", "acaoAbsenteismo", "psicoLaudo"];
+// V 2.86 (Alexandre): inclui "caseErgo" (cases antes/depois, por empresa) no expurgo automático
+// da lixeira — pertence à empresa, então deve ser apagado junto. (As coleções GLOBAIS continuam
+// de fora: caseConfig, avaliacaoErgonomista, cronograma, agenda, 1:1, KPIs, contratos.)
+const COLECOES_EMPRESA_PADRAO = ["mapaRisco", "planoAcao", "absenteismo", "compativeis", "unidade", "setor", "cargo", "posto", "atividade", "avaliacaoErgonomica", "fatorRisco", "laudo", "aet", "diasUteis", "colaborador", "tempoTrabalho", "acaoAbsenteismo", "caseErgo", "psicoLaudo"];
 async function expurgarLixeiraVencida(diasLimite, colecoes, context, limiteMs = 30000) {
   colecoes = colecoes && colecoes.length ? colecoes : COLECOES_EMPRESA_PADRAO;
   const limite = Date.now() - (diasLimite || 30) * 86400000;

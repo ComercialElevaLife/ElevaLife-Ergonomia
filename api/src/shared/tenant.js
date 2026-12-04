@@ -61,6 +61,17 @@ async function resolverIdentidade(request) {
   // cadastro e TUDO que ele criou continuam no sistema. É reversível (Reativar).
   const desligado = String(doc.StatusConta || "").toLowerCase() === "desligado";
 
+  // V 2.86 (Alexandre): MODO DEMONSTRATIVO do Administrador. Em vez de um login separado,
+  // o ADM entra/sai do modo demo por um botão (o frontend envia o cabeçalho x-sige-demo: 1).
+  // Enquanto o cabeçalho estiver presente, o ADM é tratado EXATAMENTE como um login
+  // demonstrativo (vê SÓ a empresa demo; escrita confinada a ela), reaproveitando todo o
+  // isolamento da v2.76. É por requisição e sem estado no servidor: sem o cabeçalho, o ADM
+  // volta a enxergar o SIG oficial. Só vale para Administrador — ninguém mais consegue forçar.
+  let pediuDemo = false;
+  try { pediuDemo = String((request.headers && request.headers.get && request.headers.get("x-sige-demo")) || "") === "1"; } catch (e) { pediuDemo = false; }
+  const ehAdminAtivo = !desligado && doc.Papel === PAPEIS.ADMIN;
+  const demoEfetivo = doc.Demo === true || (ehAdminAtivo && pediuDemo);
+
   return {
     email,
     papel: desligado ? null : (doc.Papel || null),
@@ -81,7 +92,8 @@ async function resolverIdentidade(request) {
     fonteUsuario: true,
     // V 2.76 (Alexandre): login DEMONSTRATIVO — só vê a empresa demo, e os dados dele
     // ficam de fora de todas as visões normais do SIG.
-    demo: doc.Demo === true,
+    // V 2.86: inclui o ADM que entrou no modo demonstrativo (cabeçalho x-sige-demo: 1).
+    demo: demoEfetivo,
   };
 }
 

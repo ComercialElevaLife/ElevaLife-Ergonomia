@@ -26,6 +26,36 @@
 (function (global) {
   "use strict";
 
+  // V 2.86 (Alexandre): MODO DEMONSTRATIVO do Administrador (botão "Demonstrativo" no topo).
+  // Quando ligado, TODA chamada a /api/* ganha o cabeçalho x-sige-demo: 1 — o backend então
+  // trata o ADM como um login demonstrativo (vê SÓ a Empresa Demonstrativa; escrita confinada
+  // a ela). Sem o cabeçalho, o ADM volta ao SIG oficial. O estado fica em sessionStorage, então
+  // persiste ao recarregar a página (o toggle recarrega para refazer o carregamento no escopo
+  // certo) e some ao fechar a aba. Isolamento garantido pela regra da v2.76 (shared/tenant.js).
+  function modoDemoLigado() {
+    try { return sessionStorage.getItem("sige-modo-demo") === "1"; } catch (e) { return false; }
+  }
+  global.BI = global.BI || {};
+  global.BI.modoDemoLigado = modoDemoLigado;
+  // Instala o shim de fetch UMA vez, antes de qualquer chamada à API.
+  if (!global.__sigeFetchDemoInstalado && typeof global.fetch === "function") {
+    const fetchOriginal = global.fetch.bind(global);
+    global.fetch = function (entrada, init) {
+      try {
+        const url = typeof entrada === "string" ? entrada : (entrada && entrada.url) || "";
+        const ehApi = /^\/api\//.test(url) || /\/api\//.test(url);
+        if (ehApi && modoDemoLigado()) {
+          init = Object.assign({}, init);
+          const h = new Headers((init && init.headers) || (typeof entrada !== "string" && entrada && entrada.headers) || {});
+          h.set("x-sige-demo", "1");
+          init.headers = h;
+        }
+      } catch (e) { /* nunca quebra o fetch por causa do modo demo */ }
+      return fetchOriginal(entrada, init);
+    };
+    global.__sigeFetchDemoInstalado = true;
+  }
+
   const COLECOES = [
     "mapaRisco", "planoAcao", "absenteismo", "compativeis",
     "cliente", "unidade", "setor", "cargo", "posto", "atividade",
