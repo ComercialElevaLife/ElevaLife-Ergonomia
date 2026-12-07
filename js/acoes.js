@@ -112,6 +112,12 @@
   // empresas grandes. O índice é reconstruído quando o array do Plano de Ação é trocado (recarga) ou
   // muda de tamanho. As listas retornadas são somente leitura (não mutar).
   let _idxAcoes = null, _idxRef = null, _idxLen = -1;
+  // V 2.90 (Alexandre): invalida o índice. PRECISA ser chamado quando uma ação é EDITADA no lugar
+  // (o db atualiza o registro dentro do mesmo array: a referência e o tamanho não mudam, então o
+  // índice memoizado continuava devolvendo o objeto ANTIGO — a ação parecia "não ter salvo" ao
+  // reabrir o Inventário com "Salvar e continuar editando"). Chamado por app.js a cada atualização
+  // da coleção planoAcao (ver aoAtualizarColecaoDB).
+  function invalidarIndice() { _idxAcoes = null; _idxRef = null; _idxLen = -1; }
   function indiceAcoesPorFator() {
     const lista = (BI.dados && BI.dados.planoAcao) || [];
     if (_idxAcoes && _idxRef === lista && _idxLen === lista.length) return _idxAcoes;
@@ -685,6 +691,6 @@
 
   BI.Acoes = {
     TIPOS_PADRAO, COMPLEXIDADES, SUGESTOES, SEGMENTOS_GERAIS, ELIMINADO, reduzRisco, tipos, rotuloTipo, categoriaDoTipo, niveisAbaixo, acoesDoFator, resumoRisco,
-    estaConcluida, criarEditor, montarTelaConfiguracoes, segmentosDisponiveis, criarSeletorSegmentos, criarSeletorMulti,
+    estaConcluida, criarEditor, montarTelaConfiguracoes, segmentosDisponiveis, criarSeletorSegmentos, criarSeletorMulti, invalidarIndice,
   };
 })(window);

@@ -584,6 +584,12 @@
 
   const HISTORICO = [
     {
+      versao: "2.91", data: "07/12/2026",
+      itens: [
+        "Correção: ao editar as ações de um fator no Inventário de Riscos da AEP e usar “Salvar e continuar editando”, a edição às vezes parecia não salvar (ao reabrir, voltava o texto antigo). A gravação estava correta; o que falhava era a lista de ações reaberta, que vinha de um índice em memória não atualizado após editar uma ação existente. Agora o índice é atualizado a cada gravação e a edição aparece na hora.",
+      ],
+    },
+    {
       versao: "2.90", data: "07/12/2026 · versão de referência",
       itens: [
         "Versão de referência do S.I.G.E — Sistema Integrado de Gestão ElevaLife. A partir daqui, as próximas atualizações entram acima desta entrada. O sistema cobre, de ponta a ponta: AEP (Avaliação Ergonômica Preliminar) com Inventário de Riscos e laudo; AET (Análise Ergonômica do Trabalho) com ferramentas ergonômicas e laudo próprio; Riscos Psicossociais (HSE-IT + ISO 45003) com laudo; Gestão de Riscos, Plano de Ação, Absenteísmo e Restritos; Dashboard e Benchmark; Coordenação (KPIs, avaliação de ergonomistas, 1:1), Ergonomista (agenda e cronogramas), Cases e Contratos & Budget.",

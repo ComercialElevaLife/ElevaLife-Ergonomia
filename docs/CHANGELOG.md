@@ -2,6 +2,10 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.91 — 07/12/2026
+
+**Correção: edição das ações do Inventário (AEP) “não salvava”.** Ao editar uma ação existente de um fator no Inventário de Riscos e clicar em **“Salvar e continuar editando”**, a edição parecia não persistir — ao reabrir, voltava o texto antigo. Diagnóstico: a gravação (backend e cache) estava correta; o problema era o índice de ações por fator em memória (`BI.Acoes`), memoizado por referência+tamanho do array. Editar uma ação existente atualiza o registro **no mesmo lugar** (mesma referência e tamanho), então o índice continuava devolvendo o objeto **antigo**, e a lista reaberta mostrava o texto anterior. Correção: o índice passa a ser invalidado sempre que a coleção `planoAcao` muda (`invalidarIndice`, chamado em `aoAtualizarColecaoDB`). Afeta também a tabela do Inventário e os laudos, que liam do mesmo índice. Nenhum dado foi perdido — as edições anteriores estavam salvas no banco; só não apareciam até recarregar a página.
+
 ## V 2.90 — 07/12/2026
 
 **Gestão do Plano de Ação: ordenar por número da ação.** Novo seletor **"Ordenar"** na barra de filtros da aba. A lista agora sai **sempre em ordem numérica** (número da ação), do menor para o maior por padrão. Opções:

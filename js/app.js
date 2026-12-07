@@ -12054,6 +12054,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   function aoAtualizarColecaoDB(chave) {
     window.BI.dados[chave] = window.BI.DB.estado.colecoes[chave];
     if (chave === "planoAcao") {
+      // V 2.90 (Alexandre): o índice de ações por fator (BI.Acoes) é memoizado por referência+tamanho
+      // do array. Editar uma ação EXISTENTE atualiza o registro no lugar (mesma referência e tamanho),
+      // então o índice continuava com a versão ANTIGA e a edição "sumia" ao reabrir o Inventário. Aqui
+      // invalidamos o índice sempre que a coleção planoAcao muda, para refletir a edição na hora.
+      try { if (window.BI.Acoes && window.BI.Acoes.invalidarIndice) window.BI.Acoes.invalidarIndice(); } catch (e) { /* */ }
       try { atualizarSinoNotificacoes(); } catch (e) { console.error("Sino de notificações (Plano de Ação) falhou:", e); }
     }
     agendarRerender();
@@ -12118,9 +12123,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       if (window.BI.Indicadores) window.BI.Indicadores.instalarBotoesInfo();
       if (window.BI.Ajuda) window.BI.Ajuda.montar();
       const spanVersao = document.getElementById("versao-sistema");
-      // V 2.90 (Alexandre): 2.90 é o lançamento oficial do sistema. O rótulo "· Lançamento oficial"
-      // aparece no rodapé enquanto a versão é a 2.90 (baseline); nas próximas versões fica só o número.
-      if (spanVersao && window.BI.VERSAO) spanVersao.textContent = "V " + window.BI.VERSAO + (String(window.BI.VERSAO) === "2.90" ? " · Lançamento oficial" : "");
+      // V 2.90 (Alexandre): 2.90 é o lançamento oficial. O rótulo "· Lançamento oficial" fica no
+      // rodapé em toda a linha 2.9x (status do sistema lançado); as atualizações seguem numerando.
+      if (spanVersao && window.BI.VERSAO) spanVersao.textContent = "V " + window.BI.VERSAO + (/^2\.9/.test(String(window.BI.VERSAO)) ? " · Lançamento oficial" : "");
       configurarExportacao();
       configurarBarraSuperior();
       configurarPainelFiltros();
