@@ -12,6 +12,13 @@ A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodap
 
 A ordenação é numérica de verdade (A-2 vem antes de A-10, não "10 antes de 2"). Ações sem número ficam no fim. O número de cada ação aparece na coluna "Ação" (ex.: A-07).
 
+**Lançamento oficial + Ajuda completa.** A 2.90 passa a ser o **lançamento oficial** do sistema (status). A página de **Ajuda** foi atualizada de ponta a ponta:
+
+- **Manual (“Como usar”)**: novas seções passo a passo para Dashboard, Benchmark, Notificações, Coordenação, Ergonomista (agenda e cronogramas), Cases, Contratos & Budget, Modo Apresentação/Demonstrativo, níveis de acesso por unidade/setor e a contabilização AET×AEP no mesmo posto. Seções antigas atualizadas (menu, ordenação do Plano de Ação).
+- **Fluxos (BPMN)**: novos fluxos de Avaliação de ergonomistas/KPIs, Case (antes/depois), Agenda/cronograma e Modo Demonstrativo.
+- **Indicadores**: dicionário com os grupos de Benchmark e Coordenação.
+- **Versão**: a aba passa a mostrar a 2.90 como lançamento oficial + destaques da linha 2.x. Todo o histórico anterior (1.0 a 1.46) foi preservado em `docs/historico-versoes-1x.md` e a linha 2.x segue neste changelog. Nenhum dado do sistema é afetado — a Ajuda é conteúdo estático.
+
 ## V 2.89 — 04/12/2026
 
 **Modo demonstrativo isolado de verdade e com Psicossocial preenchido.** Dois vazamentos corrigidos e mais dados no demo:

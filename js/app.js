@@ -12118,7 +12118,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       if (window.BI.Indicadores) window.BI.Indicadores.instalarBotoesInfo();
       if (window.BI.Ajuda) window.BI.Ajuda.montar();
       const spanVersao = document.getElementById("versao-sistema");
-      if (spanVersao && window.BI.VERSAO) spanVersao.textContent = "V " + window.BI.VERSAO;
+      // V 2.90 (Alexandre): 2.90 é o lançamento oficial do sistema. O rótulo "· Lançamento oficial"
+      // aparece no rodapé enquanto a versão é a 2.90 (baseline); nas próximas versões fica só o número.
+      if (spanVersao && window.BI.VERSAO) spanVersao.textContent = "V " + window.BI.VERSAO + (String(window.BI.VERSAO) === "2.90" ? " · Lançamento oficial" : "");
       configurarExportacao();
       configurarBarraSuperior();
       configurarPainelFiltros();

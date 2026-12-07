@@ -27,6 +27,8 @@
     registro: "Gestão do Plano de Ação",
     medocup: "Gestão de Absenteísmo",
     compativeis: "Gestão de Restritos",
+    benchmark: "Benchmark",
+    coordenacao: "Coordenação (equipe)",
   };
 
   const STATUS_ACAO =
@@ -263,6 +265,38 @@
       fonte: "Cadastro Cliente › Restritos (Segmento Corporal).",
       calculo: "Contagem de restrições por Segmento Corporal. Na vista posterior, o lado direito da pessoa corresponde ao lado direito da imagem.",
       filtros: "Filtros globais (Ano/Mês pela data de início da restrição) + filtros da página.",
+      cuidado: "",
+    },
+    {
+      id: "benchmark-regua-geral", aba: "benchmark", grupo: "Benchmark (comparação anônima)", titulo: "Régua geral (posição frente à base)",
+      mostra: "A posição da empresa em relação a todas as outras, numa régua de 0 a 100% (“melhor que X% dos clientes”), com a média e a mediana da base.",
+      fonte: "Agregação anônima dos indicadores de todas as empresas visíveis; nenhum nome ou número cru de outra empresa é exibido.",
+      calculo: "Percentil da empresa na distribuição da base para o conjunto de indicadores, com um N mínimo de empresas para a comparação existir.",
+      filtros: "Filtro de Cliente (define a empresa posicionada). Quando a base é pequena demais, o indicador fica indisponível para preservar o anonimato.",
+      cuidado: "É comparativo e anônimo: serve para posicionar, não para auditar outra empresa.",
+    },
+    {
+      id: "benchmark-grupos", aba: "benchmark", grupo: "Benchmark (comparação anônima)", titulo: "Indicadores por grupo (Cobertura, Riscos, Plano, Absenteísmo, Restritos)",
+      mostra: "Para cada grupo, a mini-régua da empresa frente à base e os números brutos da própria empresa. Riscos aparecem por nível (muito alto, alto, moderado, baixo e trivial).",
+      fonte: "Os mesmos dados dos módulos (AEP/AET/Psicossocial, Plano de Ação, Absenteísmo e Restritos), agregados de forma anônima.",
+      calculo: "Cada grupo tem a sua métrica (ex.: % de cobertura das avaliações, % de postos por nível de risco, % de ações concluídas, taxa de frequência). A posição é o percentil na base.",
+      filtros: "Filtro de Cliente; “Detalhe por unidade” compara uma unidade com a base de unidades.",
+      cuidado: "",
+    },
+    {
+      id: "coord-kpi-recorrentes", aba: "coordenacao", grupo: "Indicadores da equipe", titulo: "KPIs recorrentes",
+      mostra: "Os indicadores recorrentes da operação lançados pelo coordenador no período (previsto x realizado), com as inconsistências a corrigir.",
+      fonte: "Coordenação › Preenchimento KPI recorrentes (lançamento) e Dashboard KPI Recorrentes (resultado). Dados globais, só do Administrador.",
+      calculo: "Comparação do realizado com a meta do período; o previsto de Análises vem da meta mensal dos Cronogramas e o realizado, do que foi lançado no SIGE.",
+      filtros: "Período (mês/ano) da coordenação.",
+      cuidado: "Restrito ao Administrador (coordenação).",
+    },
+    {
+      id: "coord-aval-ergonomistas", aba: "coordenacao", grupo: "Indicadores da equipe", titulo: "Avaliação de ergonomistas (ranking e evolução)",
+      mostra: "O ranking dos ergonomistas e a evolução das notas ao longo dos ciclos (Painel de avaliações).",
+      fonte: "Coordenação › Avaliação de Ergonomistas. Cada ergonomista vê apenas a própria.",
+      calculo: "Consolidação das avaliações registradas pelo coordenador, por ergonomista e por ciclo/ano.",
+      filtros: "Ano/ciclo.",
       cuidado: "",
     },
   ];
