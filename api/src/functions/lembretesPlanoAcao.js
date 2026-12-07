@@ -81,7 +81,8 @@ function diasEntre(msAntigo, msHoje) {
 async function buscarAcoesAbertas(container) {
   const consulta = {
     query: `SELECT * FROM c WHERE IS_DEFINED(c["Dt Programada"]) AND c["Dt Programada"] != ""
-            AND (NOT IS_DEFINED(c["Dt Conclusao"]) OR c["Dt Conclusao"] = null OR c["Dt Conclusao"] = "")`,
+            AND (NOT IS_DEFINED(c["Dt Conclusao"]) OR c["Dt Conclusao"] = null OR c["Dt Conclusao"] = "")
+            AND (NOT IS_DEFINED(c["Status Execucao"]) OR c["Status Execucao"] != "Cancelada")`,
   };
   const { resources } = await container.items.query(consulta).fetchAll();
   return resources;

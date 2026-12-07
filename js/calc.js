@@ -15,7 +15,7 @@
   const NIVEIS_RISCO = ["Baixo", "Medio", "Alto", "Muito Alto"];
   // V 2.35 (Alexandre): "Concluida sem evidencia" = ação concluída mas com a evidência pendente
   // (aguardando aprovação do ADM, ou o ADM deu prazo para anexar). Vira categoria própria nos gráficos.
-  const STATUS_ACAO_ORDEM = ["Nao Iniciado", "Em Andamento", "Atrasada", "Concluida sem evidencia", "Concluida com atraso", "Concluida"];
+  const STATUS_ACAO_ORDEM = ["Nao Iniciado", "Em Andamento", "Atrasada", "Concluida sem evidencia", "Concluida com atraso", "Concluida", "Cancelada"];
 
   // As 12 dimensoes do Mapa de Risco (conforme RD) - usadas para calcular
   // "Risco Global" automaticamente na tela de cadastro (nunca digitado a mao).
@@ -413,6 +413,7 @@
     "Concluida sem evidencia": "#C77700",
     "Concluida com atraso": "var(--acao-atraso)",
     "Concluida": "var(--acao-concluida)",
+    "Cancelada": "#6B7280",
     "Ativa": "var(--acao-andamento)",
     "Em Avaliacao": "var(--acao-nao-iniciado)",
     "Encerrada": "var(--acao-concluida)",
@@ -442,7 +443,7 @@
   // V 1.30 - PADRAO ElevaLife de cores (hex fixo, usado nos laudos, nas planilhas e no modulo
   // Psicossocial; a tela usa as mesmas cores pelas variaveis CSS --risco-* e --acao-*).
   const CORES_RISCO_HEX = { muitoBaixo: "8CCBEB", baixo: "2E8B57", moderado: "F2C230", alto: "C62828", muitoAlto: "6A3D9A" };
-  const CORES_STATUS_HEX = { naoIniciada: "E8833A", andamento: "F2C230", atrasada: "C62828", concluida: "2E8B57", concluidaAtraso: "1E6B44" };
+  const CORES_STATUS_HEX = { naoIniciada: "E8833A", andamento: "F2C230", atrasada: "C62828", concluida: "2E8B57", concluidaAtraso: "1E6B44", cancelada: "6B7280" };
   const CORES_CLARAS_HEX = ["8CCBEB", "F2C230"]; // fundos claros: texto escuro por cima
   function semAcentoMin(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
   // Cor de uma graduacao de risco (qualquer matriz: Trivial, Muito Baixo, Baixo, Leve, Moderado, Medio, Alto, Muito Alto, Altissimo, Critico).
@@ -477,6 +478,7 @@
   // Cor de um status de acao (aceita as chaves internas e os rotulos exibidos).
   function corStatusAcaoHex(st) {
     const n = semAcentoMin(st);
+    if (/cancel/.test(n)) return CORES_STATUS_HEX.cancelada;
     if (/com atraso|c\/ atraso/.test(n)) return CORES_STATUS_HEX.concluidaAtraso;
     if (/conclu/.test(n)) return CORES_STATUS_HEX.concluida;
     if (/atrasad/.test(n)) return CORES_STATUS_HEX.atrasada;
@@ -582,6 +584,8 @@
     return false;
   }
   function statusDaLinhaAcao(linha, hoje) {
+    // V 2.92 (Alexandre): ação CANCELADA tem prioridade sobre qualquer outro status (prazo, conclusão).
+    if (String(linha["Status Execucao"] || "").trim() === "Cancelada") return "Cancelada";
     const base = calcularStatusAcao(linha["Dt Programada"], linha["Dt Conclusao"], hoje);
     // V 1.29: com prazo definido (e nao concluida, nao vencida) a acao esta Em andamento.
     if (base === "Nao Iniciado" && (linha["Status Execucao"] === "Em andamento" || linha["Dt Programada"])) return "Em Andamento";

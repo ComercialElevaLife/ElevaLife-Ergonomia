@@ -2,6 +2,13 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.92 — 07/12/2026
+
+**Plano de Ação: status “Cancelada” + excluir ações manuais.** Dois ajustes nas ações:
+
+- **Status “Cancelada” com justificativa.** Botão **“Cancelar”** na linha (ações não concluídas): o ergonomista informa uma justificativa por escrito (mínimo de 10 caracteres, exigida também no servidor) e a ação passa a **“Cancelada”** (cinza). Ela deixa de contar como pendente/atrasada, para de disparar lembretes (sino, e-mails e o job diário), e a **quantidade de ações canceladas entra nos gráficos de status** (donut “Todas as ações”, por setor, por responsável) e no filtro de Status. **“Reativar”** desfaz. Guarda quem cancelou, quando e a justificativa (`Cancelada Por/Em`, `Justificativa Cancelamento`).
+- **Excluir ações incluídas manualmente.** Botão **“Excluir”** apenas nas ações lançadas à mão (“+ Nova ação (manual)” — sem `Fator Risco Id` e origem não AET/Psicossocial). Ações geradas por uma AEP, AET ou Psicossocial **não** podem ser excluídas aqui (trava no frontend e no backend: `409`); elas saem editando o fator na avaliação, preservando o Inventário.
+
 ## V 2.91 — 07/12/2026
 
 **Correção: edição das ações do Inventário (AEP) “não salvava”.** Ao editar uma ação existente de um fator no Inventário de Riscos e clicar em **“Salvar e continuar editando”**, a edição parecia não persistir — ao reabrir, voltava o texto antigo. Diagnóstico: a gravação (backend e cache) estava correta; o problema era o índice de ações por fator em memória (`BI.Acoes`), memoizado por referência+tamanho do array. Editar uma ação existente atualiza o registro **no mesmo lugar** (mesma referência e tamanho), então o índice continuava devolvendo o objeto **antigo**, e a lista reaberta mostrava o texto anterior. Correção: o índice passa a ser invalidado sempre que a coleção `planoAcao` muda (`invalidarIndice`, chamado em `aoAtualizarColecaoDB`). Afeta também a tabela do Inventário e os laudos, que liam do mesmo índice. Nenhum dado foi perdido — as edições anteriores estavam salvas no banco; só não apareciam até recarregar a página.

@@ -49,6 +49,9 @@
     { valor: "Nao iniciada", label: "Não iniciada" },
     { valor: "Em andamento", label: "Em andamento" },
     { valor: "Concluida", label: "Concluída" },
+    // V 2.92 (Alexandre): preserva "Cancelada" ao abrir a ação no formulário (o cancelamento em si é
+    // feito pelo botão "Cancelar" na lista, que exige a justificativa escrita).
+    { valor: "Cancelada", label: "Cancelada" },
   ];
   const GENEROS_POOL = ["Masculino", "Feminino"];
   // UFs do Brasil (cadastro ampliado de empresa - ver camposCadastroCliente)
@@ -9638,7 +9641,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const norma = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     const hoje = new Date(); const hojeMs = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
     const prazoMs = (p) => { const m = String(p["Dt Programada"] || "").slice(0, 10).split("-").map(Number); if (m.length !== 3 || m.some(Number.isNaN)) return null; return Date.UTC(m[0], m[1] - 1, m[2]); };
-    const planos = filtrarCarteiraNotif(window.BI.dados.planoAcao || []).filter((p) => !p["Dt Conclusao"] && !acaoOrfaCad(p));
+    const planos = filtrarCarteiraNotif(window.BI.dados.planoAcao || []).filter((p) => !p["Dt Conclusao"] && String(p["Status Execucao"] || "").trim() !== "Cancelada" && !acaoOrfaCad(p));
     const naoIniciadas = planos.filter((p) => norma(p["Status Execucao"]) === "nao iniciada");
     const atrasadas = planos.filter((p) => { const d = prazoMs(p); return d != null && d < hojeMs; });
     const perto = planos.filter((p) => { const d = prazoMs(p); return d != null && d >= hojeMs && (d - hojeMs) <= 7 * 86400000; });
@@ -11065,6 +11068,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     vis.forEach((a) => {
       const tr = document.createElement("tr"); tr.dataset.id = a._id;
       const st = stDe(a); const concluida = st === "Concluida" || st === "Concluida com atraso";
+      // V 2.92 (Alexandre): ação cancelada e ação incluída manualmente (pode ser excluída aqui).
+      const cancelada = st === "Cancelada";
+      const ehManual = !a["Fator Risco Id"] && !/psicoss|aet/i.test(String(a.Origem || ""));
       const td1 = h("td"); td1.appendChild(h("span", "plano-origem plano-origem--" + Calc.origemDe(a).toLowerCase(), Calc.origemDe(a))); tr.appendChild(td1);
       const td2 = h("td", "plano-onde");
       td2.appendChild(h("strong", "plano-onde-setor", a.Setor || "-"));
@@ -11119,9 +11125,26 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tdS.appendChild(bA);
         }
       }
-      const bt = h("button", "btn-cad-secundario plano-btn", concluida || somenteLeitura ? "Ver" : "Concluir"); bt.type = "button";
+      const bt = h("button", "btn-cad-secundario plano-btn", (concluida || cancelada || somenteLeitura) ? "Ver" : "Concluir"); bt.type = "button";
       bt.addEventListener("click", () => { abrirFormEditar("planoAcao", a._id); const fc = document.getElementById("form-container-planoAcao"); if (fc && fc.scrollIntoView) fc.scrollIntoView({ behavior: "smooth", block: "start" }); });
       if (!ehUsuarioCliente()) tdS.appendChild(bt);
+      // V 2.92 (Alexandre): cancelamento da ação (com justificativa escrita) e reativação.
+      if (cancelada) {
+        if (a["Justificativa Cancelamento"]) { const jc = h("div", "plano-status-data"); jc.textContent = "✖ " + a["Justificativa Cancelamento"]; jc.title = "Cancelada" + (a["Cancelada Por"] ? " por " + a["Cancelada Por"] : "") + (a["Cancelada Em"] ? " em " + window.BI.Datas.isoParaBR(String(a["Cancelada Em"]).slice(0, 10)) : "") + ": " + a["Justificativa Cancelamento"]; tdS.appendChild(jc); }
+        if (!somenteLeitura) { const bReat = h("button", "btn-cad-secundario plano-btn", "Reativar"); bReat.type = "button"; bReat.title = "Reativar a ação (volta para Não iniciada / Em andamento)."; bReat.addEventListener("click", () => reativarAcao(a)); tdS.appendChild(bReat); }
+      } else if (!concluida && !somenteLeitura) {
+        const bCanc = h("button", "btn-cad-secundario plano-btn", "Cancelar"); bCanc.type = "button";
+        bCanc.title = "Cancelar esta ação (exige justificativa por escrito). Entra como “Cancelada” nos gráficos.";
+        bCanc.addEventListener("click", () => cancelarAcao(a));
+        tdS.appendChild(bCanc);
+      }
+      // V 2.92 (Alexandre): excluir ação APENAS quando foi incluída manualmente (não vem de avaliação).
+      if (ehManual && !somenteLeitura) {
+        const bDel = h("button", "btn-acao-linha excluir btn-acao-excluir plano-btn", "Excluir"); bDel.type = "button";
+        bDel.title = "Excluir esta ação manual do Plano de Ação. Só vale para ações incluídas manualmente.";
+        bDel.addEventListener("click", () => excluirAcaoManual(a));
+        tdS.appendChild(bDel);
+      }
       tr.appendChild(tdS);
       [iP, iR, iE].forEach((el) => el.addEventListener("change", () => {
         let v = el.value.trim();
@@ -11149,6 +11172,45 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     let msg;
     try { await window.BI.DB.salvar("planoAcao", a._id, dados); msg = "Conclusão aprovada."; }
     catch (e) { msg = "Não foi possível aprovar: " + (e && e.message ? e.message : String(e)); }
+    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+  }
+  // V 2.92 (Alexandre): cancelar uma ação — exige justificativa por escrito (mín. 10 caracteres).
+  async function cancelarAcao(a) {
+    if (ehUsuarioCliente() || window.BI.DB.estado.somenteLeitura) return;
+    const just = window.prompt("Cancelar esta ação. Descreva a justificativa do cancelamento (mínimo de 10 caracteres):", "");
+    if (just == null) return;
+    if (String(just).trim().length < 10) { mostrarAvisoPlano("Informe a justificativa do cancelamento (mínimo de 10 caracteres)."); return; }
+    const dados = semInternos(a);
+    dados["Status Execucao"] = "Cancelada";
+    dados["Justificativa Cancelamento"] = String(just).trim();
+    dados["Dt Conclusao"] = null;
+    let msg;
+    try { await window.BI.DB.salvar("planoAcao", a._id, dados); msg = "Ação cancelada."; }
+    catch (e) { msg = "Não foi possível cancelar: " + (e && e.message ? e.message : String(e)); }
+    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+  }
+  // V 2.92: reativar uma ação cancelada — volta para Não iniciada (ou Em andamento, se tiver prazo).
+  async function reativarAcao(a) {
+    if (ehUsuarioCliente() || window.BI.DB.estado.somenteLeitura) return;
+    if (!window.confirm("Reativar esta ação cancelada?")) return;
+    const dados = semInternos(a);
+    dados["Status Execucao"] = a["Dt Programada"] ? "Em andamento" : "Nao iniciada";
+    dados["Justificativa Cancelamento"] = null; dados["Cancelada Em"] = null; dados["Cancelada Por"] = null;
+    let msg;
+    try { await window.BI.DB.salvar("planoAcao", a._id, dados); msg = "Ação reativada."; }
+    catch (e) { msg = "Não foi possível reativar: " + (e && e.message ? e.message : String(e)); }
+    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+  }
+  // V 2.92: excluir uma ação INCLUÍDA MANUALMENTE (o backend recusa ações vindas de avaliação).
+  async function excluirAcaoManual(a) {
+    if (ehUsuarioCliente() || window.BI.DB.estado.somenteLeitura) return;
+    const ehManual = !a["Fator Risco Id"] && !/psicoss|aet/i.test(String(a.Origem || ""));
+    if (!ehManual) { mostrarAvisoPlano("Só é possível excluir ações incluídas manualmente."); return; }
+    const nr = a["Nr Acao"] != null && a["Nr Acao"] !== "" ? "A-" + String(a["Nr Acao"]).padStart(2, "0") + " " : "";
+    if (!window.confirm("Excluir definitivamente a ação manual " + nr + "“" + String(a["Acao Recomendada"] || "").slice(0, 80) + "”? Esta ação não pode ser desfeita.")) return;
+    let msg;
+    try { await window.BI.DB.excluir("planoAcao", a._id); msg = "Ação excluída."; }
+    catch (e) { msg = "Não foi possível excluir: " + (e && e.message ? e.message : String(e)); }
     renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
   }
   async function salvarCampoPlano(a, campo, valor) {

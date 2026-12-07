@@ -81,6 +81,26 @@ function avaliarPlanoAcao({ existente, novo, papel, email, agora }) {
   const doc = Object.assign({}, novo);
   delete doc._dispensa; // so o servidor escreve isto
 
+  // V 2.92 (Alexandre): CANCELAMENTO da ação. O ergonomista pode cancelar uma ação informando uma
+  // justificativa por escrito (mínimo de 10 caracteres). Cancelada não é concluída (sem evidência,
+  // sem Dt Conclusão); o servidor registra quem/quando cancelou e a justificativa.
+  if (String(doc["Status Execucao"] || "").trim() === "Cancelada") {
+    const just = String(doc["Justificativa Cancelamento"] || "").trim();
+    if (just.length < MIN_JUSTIFICATIVA) {
+      return { ok: false, status: 422, codigo: "JUSTIFICATIVA_CANCELAMENTO", erro: `Para cancelar a ação, informe a justificativa (mínimo de ${MIN_JUSTIFICATIVA} caracteres).` };
+    }
+    doc["Justificativa Cancelamento"] = just;
+    doc["Dt Conclusao"] = null;
+    const jaEstavaCancelada = existente && String(existente["Status Execucao"] || "").trim() === "Cancelada";
+    if (!jaEstavaCancelada) { doc["Cancelada Em"] = quando; doc["Cancelada Por"] = email || "sistema"; }
+    else { doc["Cancelada Em"] = existente["Cancelada Em"] || quando; doc["Cancelada Por"] = existente["Cancelada Por"] || (email || "sistema"); }
+    return { ok: true, doc: limparDispensaSeReaberta(doc, existente) };
+  }
+  // Saiu de "Cancelada": limpa os campos do cancelamento (reativação).
+  if (existente && String(existente["Status Execucao"] || "").trim() === "Cancelada") {
+    doc["Justificativa Cancelamento"] = null; doc["Cancelada Em"] = null; doc["Cancelada Por"] = null;
+  }
+
   // 1) Status e data de conclusao andam juntos.
   if (preenchido(doc["Dt Conclusao"])) {
     doc["Status Execucao"] = STATUS.CONCLUIDA;
@@ -164,6 +184,7 @@ function limparDispensaSeReaberta(doc, existente) {
 // e-mail depois do prazo. Sai ao informar (ou trocar) o e-mail, ou quando o prazo e definido para uma
 // acao que ja tinha e-mail. Sem e-mail, o responsavel nao recebe nada.
 function precisaNotificarAtribuicao(existente, doc) {
+  if (doc && String(doc["Status Execucao"] || "").trim() === "Cancelada") return false; // V 2.92: cancelada não notifica
   const email = String((doc && doc["E-mail Responsavel"]) || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
   if (!dataValida(doc["Dt Programada"])) return false;

@@ -196,6 +196,8 @@
         "De onde vêm as ações: o Plano é único e recebe as ações da AEP (Inventário), da AET e do Psicossocial. A coluna Origem mostra a procedência. Aqui não se cria ação nova — a descrição, o segmento e a redução do risco vêm da origem.",
         "Filtrar: no topo, o filtro de origem (Todas, AEP, AET ou Psicossocial). Na lista, os filtros Unidade, Setor / GHE, Status e Buscar, mais o resumo por status (clique num status para filtrar só ele).",
         "Ordenar: o seletor “Ordenar” organiza por número da ação — “Nº ↑ (menor → maior)” (padrão) ou “Nº ↓ (maior → menor)”; a ordem é numérica de verdade (A-2 antes de A-10). “Agrupado (cliente · setor)” mantém a ordenação antiga. Ações sem número vão para o fim.",
+        "Cancelar uma ação: o botão “Cancelar” da linha (só em ações não concluídas) pede a justificativa por escrito (mínimo de 10 caracteres). A ação vira “Cancelada” (cinza), deixa de contar como pendente/atrasada e para de disparar lembretes; a quantidade de ações canceladas entra nos gráficos de status. Para desfazer, use “Reativar”.",
+        "Excluir uma ação: o botão “Excluir” aparece só nas ações INCLUÍDAS MANUALMENTE (“+ Nova ação (manual)”). Ações geradas por uma AEP, AET ou Psicossocial não têm esse botão — são removidas editando o fator na avaliação, para preservar o Inventário.",
         "Definir prazo e responsável: na própria linha, informe o Prazo (previsão de conclusão), o Responsável e o E-mail. O e-mail só é liberado depois do prazo.",
         "Aviso automático: ao informar o e-mail, o responsável recebe o aviso da ação (a linha mostra “enviado em” e o link reenviar) e passa a receber os lembretes do prazo. Nas ações da AET, o e-mail leva as fotos da atividade no corpo. Apagar o e-mail (ou o prazo) interrompe os avisos.",
         "Status automático: sem prazo = Não iniciada; com prazo = Em andamento; prazo vencido e não concluída = Atrasada.",
@@ -583,6 +585,13 @@
   ];
 
   const HISTORICO = [
+    {
+      versao: "2.92", data: "07/12/2026",
+      itens: [
+        "Plano de Ação: novo status “Cancelada”. O botão “Cancelar” (em ações não concluídas) exige uma justificativa por escrito (mínimo de 10 caracteres); a ação deixa de contar como pendente/atrasada, para de disparar lembretes, e a quantidade de ações canceladas passa a aparecer nos gráficos de status. “Reativar” desfaz o cancelamento.",
+        "Plano de Ação: excluir ações incluídas MANUALMENTE. O botão “Excluir” aparece só nas ações lançadas à mão (“+ Nova ação (manual)”); ações geradas por AEP, AET ou Psicossocial continuam protegidas (removidas editando o fator na avaliação).",
+      ],
+    },
     {
       versao: "2.91", data: "07/12/2026",
       itens: [

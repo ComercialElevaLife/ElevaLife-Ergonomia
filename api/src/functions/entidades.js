@@ -761,6 +761,15 @@ async function tratar(request, context) {
         if (colecao === "cliente" && identidade.papel !== "Administrador") {
           return { status: 403, jsonBody: { erro: "Só Administrador pode excluir uma empresa-cliente." } };
         }
+        // V 2.92 (Alexandre): no Plano de Ação, só se exclui uma ação INCLUÍDA MANUALMENTE. Ações
+        // geradas por uma AEP, AET ou Psicossocial (têm Fator Risco Id, ou origem AET/Psicossocial)
+        // são removidas editando o fator na avaliação, não aqui — isso preserva o Inventário.
+        if (colecao === "planoAcao") {
+          const vindaDeAvaliacao = !!existente["Fator Risco Id"] || /psicoss|aet/i.test(String(existente.Origem || ""));
+          if (vindaDeAvaliacao) {
+            return { status: 409, jsonBody: { erro: "Só é possível excluir ações incluídas manualmente. Ações geradas por uma AEP, AET ou Psicossocial são removidas editando o fator na avaliação." } };
+          }
+        }
         // V 2.01: agenda do ergonomista - quem não é Administrador só exclui a própria.
         if (colecao === "agendaErgo" && identidade.papel !== "Administrador"
             && String(existente.EmailErgonomista || "").toLowerCase() !== String(identidade.email || "").toLowerCase()) {
