@@ -2,6 +2,16 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.90 — 07/12/2026
+
+**Gestão do Plano de Ação: ordenar por número da ação.** Novo seletor **"Ordenar"** na barra de filtros da aba. A lista agora sai **sempre em ordem numérica** (número da ação), do menor para o maior por padrão. Opções:
+
+- **Nº ↑ (menor → maior)** — padrão.
+- **Nº ↓ (maior → menor)**.
+- **Agrupado (cliente · setor)** — a ordenação antiga, para quem preferir.
+
+A ordenação é numérica de verdade (A-2 vem antes de A-10, não "10 antes de 2"). Ações sem número ficam no fim. O número de cada ação aparece na coluna "Ação" (ex.: A-07).
+
 ## V 2.89 — 04/12/2026
 
 **Modo demonstrativo isolado de verdade e com Psicossocial preenchido.** Dois vazamentos corrigidos e mais dados no demo:

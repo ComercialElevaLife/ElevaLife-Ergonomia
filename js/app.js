@@ -10924,7 +10924,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // sem e-mail, o responsavel nao recebe mais nada. Concluir (com evidencia e, na AEP/AET, reavaliacao
   // do risco) abre o formulario da acao.
   // ------------------------------------------------------------------
-  const estadoPlanoLista = { cl: "", u: "", g: "", o: "", st: "", q: "" };
+  // V 2.90 (Alexandre): "ord" = ordenação da lista do Plano de Ação. Padrão: por NÚMERO da ação,
+  // crescente (menor→maior). Opções: num_asc, num_desc e "grupo" (agrupado por cliente/setor, o
+  // comportamento antigo). A lista SEMPRE sai ordenada por número, a não ser que troquem para grupo.
+  const estadoPlanoLista = { cl: "", u: "", g: "", o: "", st: "", q: "", ord: "num_asc" };
   // V 2.43 (Alexandre): ação ÓRFÃ = tem vínculo com um fator de risco que não existe mais (o fator/
   // a avaliação foi excluído). Some das listas/indicadores do Plano de Ação. Ações sem "Fator Risco Id"
   // (ex.: psicossocial) nunca são consideradas órfãs.
@@ -10976,9 +10979,20 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const baseCl = todas.filter((a) => !f.cl || a.Cliente === f.cl);
     const unidades = Array.from(new Set(baseCl.map((a) => a.Unidade).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
     const setores = Array.from(new Set(baseCl.filter((a) => !f.u || a.Unidade === f.u).map((a) => a.Setor).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    // V 2.90 (Alexandre): número da ação como chave de ordenação. Ações sem número vão para o fim.
+    const nrDe = (a) => { const n = parseInt(a["Nr Acao"], 10); return Number.isNaN(n) ? null : n; };
+    const cmpAgrupado = (a, b) => (a.Cliente || "").localeCompare(b.Cliente || "", "pt-BR") || (a.Unidade || "").localeCompare(b.Unidade || "", "pt-BR") || (a.Setor || "").localeCompare(b.Setor || "", "pt-BR") || (a["Posto Trabalho"] || "").localeCompare(b["Posto Trabalho"] || "", "pt-BR") || String(a["Dt Programada"] || "9").localeCompare(String(b["Dt Programada"] || "9"));
+    const cmpNumero = (a, b, asc) => {
+      const na = nrDe(a), nb = nrDe(b);
+      if (na == null && nb == null) return cmpAgrupado(a, b); // sem número: cai na ordem agrupada
+      if (na == null) return 1;  // sem número sempre por último
+      if (nb == null) return -1;
+      return asc ? na - nb : nb - na;
+    };
+    const ordenar = (a, b) => f.ord === "grupo" ? cmpAgrupado(a, b) : cmpNumero(a, b, f.ord !== "num_desc");
     const vis = todas.filter((a) => (!f.cl || a.Cliente === f.cl) && (!f.u || a.Unidade === f.u) && (!f.g || a.Setor === f.g) && (!f.st || stDe(a) === f.st)
       && (!f.q || [a["Nr Acao"], a["Acao Recomendada"], a["Fator Risco Nome"], a["Responsavel Acao"], a["E-mail Responsavel"], a["Posto Trabalho"], a.Setor].join(" ").toLowerCase().includes(f.q.toLowerCase())))
-      .sort((a, b) => (a.Cliente || "").localeCompare(b.Cliente || "", "pt-BR") || (a.Unidade || "").localeCompare(b.Unidade || "", "pt-BR") || (a.Setor || "").localeCompare(b.Setor || "", "pt-BR") || (a["Posto Trabalho"] || "").localeCompare(b["Posto Trabalho"] || "", "pt-BR") || String(a["Dt Programada"] || "9").localeCompare(String(b["Dt Programada"] || "9")));
+      .sort(ordenar);
     const somenteLeitura = ehUsuarioCliente() || !!window.BI.DB.estado.somenteLeitura;
     const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
     raiz.innerHTML = "";
@@ -10997,6 +11011,16 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     sel("Unidade", "u", unidades.map((u) => [u, u]), "Todas");
     sel("Setor / GHE", "g", setores.map((x) => [x, x]), "Todos");
     sel("Status", "st", Calc.STATUS_ACAO_ORDEM.map((x) => [x, T(x)]), "Todos");
+    // V 2.90 (Alexandre): ordenar por NÚMERO da ação (crescente/decrescente) ou agrupado. Sem opção
+    // "Todos": a ordenação é sempre uma das três (padrão = número crescente).
+    {
+      const l = h("label", "plano-filtro"); l.appendChild(h("span", null, "Ordenar"));
+      const s = document.createElement("select"); s.dataset.plf = "ord";
+      [["num_asc", "Nº ↑ (menor → maior)"], ["num_desc", "Nº ↓ (maior → menor)"], ["grupo", "Agrupado (cliente · setor)"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); });
+      s.value = f.ord || "num_asc";
+      s.addEventListener("change", () => { f.ord = s.value; renderPlanoLista(true); });
+      l.appendChild(s); barra.appendChild(l);
+    }
     const lb = h("label", "plano-filtro plano-filtro--busca"); lb.appendChild(h("span", null, "Buscar"));
     const busca = document.createElement("input"); busca.type = "search"; busca.placeholder = "nº, ação, fator ou responsável"; busca.value = f.q; busca.dataset.plf = "q";
     let tm = null; busca.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { f.q = busca.value; const p = busca.selectionStart; renderizarTudo(); renderPlanoLista(true); const n = raiz.querySelector('input[data-plf="q"]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 300); });
