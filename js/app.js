@@ -4931,8 +4931,22 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
             continue;
           }
           const { l, x } = t;
-          const nivel = Calc.nivelDaMatriz(nomeMatriz, x.selProbabilidade.value, x.selCriticidade.value);
-          const pontuacao = Calc.pontuacaoDaMatriz(nomeMatriz, x.selProbabilidade.value, x.selCriticidade.value);
+          let nivel = Calc.nivelDaMatriz(nomeMatriz, x.selProbabilidade.value, x.selCriticidade.value);
+          let pontuacao = Calc.pontuacaoDaMatriz(nomeMatriz, x.selProbabilidade.value, x.selCriticidade.value);
+          // V 2.95 (Alexandre): a ergonomista REALMENTE mexeu na severidade/probabilidade? E a matriz
+          // do cliente mudou? (Relato da Vivian: o histórico mostrava "Reavaliação no inventário de
+          // riscos" sem ela ter feito nada — porque ao salvar o inventário o sistema recalculava a
+          // graduação e, em fatores IMPORTADOS de laudo antigo, o valor importado não batia com o que
+          // a matriz calcula, então "corrigia" sozinho e registrava uma reavaliação falsa.)
+          const probCritMudou = !!x.registro && (String(x.registro.Criticidade || "") !== String(x.selCriticidade.value || "") || String(x.registro.Probabilidade || "") !== String(x.selProbabilidade.value || ""));
+          const matrizMudou = !!x.registro && !!x.registro.Matriz && !!nomeMatriz && String(x.registro.Matriz) !== String(nomeMatriz);
+          const reabriuEliminado = !!x.registro && x.registro["Risco Eliminado"] === "Sim";
+          // Nem prob/crit nem matriz mudaram → PRESERVA a graduação que já estava (não recalcula por
+          // cima nem inventa histórico). Só recalcula quando a ergonomista muda prob/crit ou a matriz muda.
+          if (x.registro && x.registro["Graduacao Risco"] && !probCritMudou && !matrizMudou) {
+            nivel = x.registro["Graduacao Risco"];
+            if (x.registro["Pontuacao Risco"] != null) pontuacao = x.registro["Pontuacao Risco"];
+          }
           const dados = Object.assign({
             SLA: null, Observacao: null, "Valido Ate": null, Status: STATUS_FATOR_RISCO_POOL[0],
           }, x.registro || {}, {
@@ -4944,10 +4958,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
             "Pontuacao Risco": pontuacao, "Graduacao Risco": nivel || null, Matriz: nomeMatriz,
           });
           Object.keys(x.campos).forEach((k) => { dados[k] = String(x.campos[k].value || "").trim(); });
-          // V 1.31: historico do risco - mudanca de graduacao no inventario fica registrada (evolucao do risco);
-          // um risco eliminado volta a valer se o ergonomista o reclassificar aqui.
-          if (x.registro && x.registro["Graduacao Risco"] && (x.registro["Graduacao Risco"] !== dados["Graduacao Risco"] || x.registro["Risco Eliminado"] === "Sim")) {
-            dados["Historico Risco"] = (x.registro["Historico Risco"] || []).concat([{ data: BI.Datas.hojeISO(), de: x.registro["Risco Eliminado"] === "Sim" ? "Eliminado" : x.registro["Graduacao Risco"], para: dados["Graduacao Risco"], probabilidade: dados.Probabilidade, severidade: dados.Criticidade, motivo: (x.registro.Matriz && dados.Matriz && x.registro.Matriz !== dados.Matriz && x.registro.Criticidade === dados.Criticidade && x.registro.Probabilidade === dados.Probabilidade) ? "Matriz de risco do cliente alterada para " + dados.Matriz : "Reavaliação no inventário de riscos" }]);
+          // V 1.31 / V 2.95: histórico do risco — só registra quando houve mudança REAL feita pela
+          // ergonomista (prob/crit ou matriz) OU reabertura de um risco eliminado, e a graduação de fato mudou.
+          const graduMudou = !!x.registro && x.registro["Graduacao Risco"] && x.registro["Graduacao Risco"] !== dados["Graduacao Risco"];
+          if (x.registro && x.registro["Graduacao Risco"] && (probCritMudou || matrizMudou || reabriuEliminado) && (graduMudou || reabriuEliminado)) {
+            dados["Historico Risco"] = (x.registro["Historico Risco"] || []).concat([{ data: BI.Datas.hojeISO(), de: reabriuEliminado ? "Eliminado" : x.registro["Graduacao Risco"], para: dados["Graduacao Risco"], probabilidade: dados.Probabilidade, severidade: dados.Criticidade, motivo: (matrizMudou && !probCritMudou) ? "Matriz de risco do cliente alterada para " + dados.Matriz : "Reavaliação no inventário de riscos" }]);
             dados["Risco Eliminado"] = null; dados["Eliminado Em"] = null;
           }
           if (!dados["Graduacao Inicial"]) dados["Graduacao Inicial"] = (x.registro && x.registro["Graduacao Risco"]) || dados["Graduacao Risco"];
@@ -9618,8 +9633,18 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const aetId = f["AET Id"];
     if (aetId || (C && C.origemDe && C.origemDe(f) === "AET")) {
       const aet = (window.BI.dados.aet || []).find((a) => (a._id || a.id) === aetId);
+      // V 2.94: só abre o EDITOR da AET quando o fator ainda está nela (uid presente). Se a AET sumiu
+      // ou o fator não está mais nela (órfão/stale), abre o DETALHE do fator — assim o botão "Abrir"
+      // sempre faz algo útil, em vez de cair numa AET vazia ou não fazer nada.
+      const uid = f["AET Fator"];
+      const uidPresente = aet ? (!uid || (Array.isArray(aet.Atividades) && aet.Atividades.some((at) => Array.isArray(at.fatores) && at.fatores.some((fx) => fx && fx.uid === uid)))) : false;
       return { num: aet && aet["Nr AET"] ? "AET-" + String(aet["Nr AET"]).padStart(3, "0") : "AET",
-        abrir: () => { try { ativarAba("aet"); } catch (e) { /* */ } if (aet && window.BI.AET && window.BI.AET.abrirEditor) { try { window.BI.AET.abrirEditor(aet); } catch (e) { console.error("abrir AET", e); abrirDetalheRisco(f); } } else abrirDetalheRisco(f); } };
+        abrir: () => {
+          if (aet && uidPresente && window.BI.AET && window.BI.AET.abrirEditor) {
+            try { ativarAba("aet"); } catch (e) { /* */ }
+            try { window.BI.AET.abrirEditor(aet); } catch (e) { console.error("abrir AET", e); abrirDetalheRisco(f); }
+          } else { abrirDetalheRisco(f); }
+        } };
     }
     const mk = (x) => ["Cliente", "Unidade", "Setor", "Posto Trabalho", "Cargo"].map((k) => String((x && x[k]) || "").trim().toLowerCase()).join("¦");
     const chave = mk(f);
@@ -9700,7 +9725,36 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const C = window.BI.Calc;
     return !!f && C.riscoAtivo(f)
       && String(f["Existe Fator Risco"] || "").trim().toLowerCase() === "sim"
-      && !!String(f.Fator || f["Fator Risco Nome"] || "").trim();
+      && !!String(f.Fator || f["Fator Risco Nome"] || "").trim()
+      && !fatorAETorfao(f) && !fatorAEPorfao(f); // V 2.94: fatores órfãos/stale não entram nas revisões
+  }
+  // V 2.94: fator AEP ÓRFÃO — não é AET nem Psicossocial e NÃO existe nenhuma avaliação (AEP) para o
+  // posto dele (Cliente+Unidade+Setor+Posto). Acontece quando a AEP foi excluída mas um registro de
+  // fator ficou para trás. Conservador: só exclui quando o posto inteiro não tem AEP alguma.
+  function fatorAEPorfao(f) {
+    const C = window.BI.Calc;
+    if (!f || !C || !C.origemDe) return false;
+    if (C.origemDe(f) === "AET" || C.origemDe(f) === "Psicossocial" || f["AET Id"]) return false;
+    const chave = (x) => ["Cliente", "Unidade", "Setor", "Posto Trabalho"].map((k) => String((x && x[k]) || "").trim().toLowerCase()).join("¦");
+    const k = chave(f);
+    if (!k.replace(/¦/g, "")) return false; // sem posto definido — não afirma
+    return !(window.BI.dados.avaliacaoErgonomica || []).some((a) => chave(a) === k);
+  }
+  // V 2.94 (Alexandre): fator AET ÓRFÃO/STALE — tem "AET Id" que não existe mais, OU existe mas o
+  // fator ("AET Fator" = uid) não está mais em nenhuma atividade daquela AET (ex.: a análise foi
+  // alterada e o fator saiu, mas um registro antigo ficou para trás). Esses não devem aparecer nas
+  // notificações de "revisar" (a ergonomista não consegue corrigi-los na AET — eles não estão nela).
+  // Caso relatado pela Vivian: 11 fatores "sem graduação" que não existiam nas análises revisadas.
+  function fatorAETorfao(f) {
+    const C = window.BI.Calc;
+    if (!f || !C || !C.origemDe || C.origemDe(f) !== "AET") return false;
+    const aetId = f["AET Id"];
+    if (!aetId) return false; // sem vínculo explícito — não dá pra afirmar que é órfão
+    const aet = (window.BI.dados.aet || []).find((a) => (a._id || a.id) === aetId);
+    if (!aet) return true; // a AET não existe mais → órfão
+    const uid = f["AET Fator"];
+    if (!uid) return false; // sem uid do fator — não afirma
+    return !(Array.isArray(aet.Atividades) && aet.Atividades.some((at) => Array.isArray(at.fatores) && at.fatores.some((fx) => fx && fx.uid === uid)));
   }
   // V 2.30 (Alexandre): fatores ATIVOS sem graduação — não entram em "Fatores vigentes" nem nos
   // gráficos; o ergonomista precisa lançar a graduação. (Dados já vêm filtrados por cliente.)

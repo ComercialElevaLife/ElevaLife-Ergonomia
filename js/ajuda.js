@@ -288,6 +288,7 @@
         "Avaliação de Ergonomistas: o coordenador registra a avaliação de desempenho de cada ergonomista; o avaliado vê apenas a própria.",
         "Painel de avaliações: consolida a equipe — ranking dos ergonomistas e evolução ano a ano.",
         "KPIs recorrentes: em “Preenchimento KPI recorrentes”, o coordenador lança os indicadores do período; em “Dashboard KPI Recorrentes”, vê os resultados; “Inconsistências Sólides” aponta divergências a corrigir.",
+        "Riscos do inventário (colunas Altíssimo…Trivial) no preenchimento: de dezembro/2026 em diante, cada mês já abre com os riscos e as linhas PUXADOS do mês anterior (novembro abastece dezembro, dezembro abastece janeiro/2027, e assim por diante). Enquanto você não editar um valor no mês, ele continua seguindo o mês anterior; ao digitar um número diferente, aquele valor passa a ser do mês. Linhas adicionadas ou removidas no mês anterior entram/saem automaticamente (uma linha que você remover à mão não volta).",
         "1:1 e Feedback: registro dos 1:1 por liderado/ano e os vínculos de liderança; “Dashboard 1:1 e Feedback” consolida cadência e temas. O liderado (Consultor) vê só o próprio.",
         "Gerar apresentação: monta um PPTX com os indicadores do período para reuniões.",
       ],
@@ -585,6 +586,26 @@
   ];
 
   const HISTORICO = [
+    {
+      versao: "2.95", data: "08/12/2026",
+      itens: [
+        "Correção — “Evolução do risco”: o histórico passou a registrar evolução SÓ quando houve mudança real. Antes, ao salvar o Inventário de Riscos, o sistema recalculava a graduação pela matriz do cliente e, em fatores importados de laudo antigo (graduação gravada “como chegou”), “corrigia” o valor sozinho e lançava uma “Reavaliação no inventário de riscos” que a ergonomista nunca fez. Agora só recalcula e registra histórico quando a ergonomista muda severidade/probabilidade, quando a matriz do cliente muda, ou quando um risco eliminado é reaberto; caso contrário, a graduação que já estava é preservada e nada é lançado no histórico.",
+        "Importante: a correção vale para registros novos; as entradas antigas já gravadas não são apagadas (limpeza de dados é feita à parte, sob confirmação). Nenhum dado foi perdido.",
+      ],
+    },
+    {
+      versao: "2.94", data: "08/12/2026",
+      itens: [
+        "Notificações: os fatores “sem graduação / sem criticidade / sem segmento — revisar” deixam de listar registros ÓRFÃOS (de uma AEP/AET que foi alterada ou excluída e o fator ficou para trás). Agora só aparecem fatores que realmente existem em uma análise atual — assim a lista não acusa erro onde a análise já está correta.",
+        "Notificações: o botão “Abrir” passou a sempre levar a algo útil — abre a AET (quando o fator ainda está nela), a AEP (Inventário de Riscos) ou o detalhe do fator; antes, em alguns casos (fator órfão), o clique não abria nada.",
+      ],
+    },
+    {
+      versao: "2.93", data: "08/12/2026",
+      itens: [
+        "KPIs recorrentes: as colunas de risco do inventário (Altíssimo…Trivial) passam a abastecer automaticamente o mês seguinte a partir do mês anterior — novembro/2026 abastece dezembro, dezembro abastece janeiro/2027, e assim por diante. A cada abertura, o mês sempre puxa do anterior os NÚMEROS e as LINHAS (adição e remoção). Ao digitar um valor diferente no mês, aquele valor passa a ser do mês; uma linha removida à mão não volta.",
+      ],
+    },
     {
       versao: "2.92", data: "07/12/2026",
       itens: [

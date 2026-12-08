@@ -2,6 +2,30 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.95 — 08/12/2026
+
+**Correção: “Evolução do risco” mostrava “Reavaliação no inventário de riscos” sem a ergonomista ter feito nada.** Caso relatado pelo Alexandre (histórico do risco Moderado→Alto em 24/11/2026 que a ergonomista não fez).
+
+- **Causa.** Ao **salvar o Inventário de Riscos**, o sistema recalculava a graduação pela matriz do cliente (severidade × probabilidade). Em fatores **importados de laudo antigo**, a graduação veio gravada “exatamente como chegou” e nem sempre batia com o que a matriz calcula. Resultado: ao salvar, o sistema “corrigia” sozinho o valor E registrava uma **reavaliação falsa** no histórico — mesmo sem ninguém mexer na severidade/probabilidade.
+- **Correção.** Agora, ao salvar o inventário, **só recalcula a graduação e registra histórico quando houve mudança real**: a ergonomista alterou severidade/probabilidade, ou a matriz do cliente mudou, ou um risco eliminado foi reaberto. Se nada disso mudou, o sistema **preserva a graduação que já estava** (não recalcula por cima) e **não** cria entrada no histórico. Some o “acusa evolução onde não houve”.
+- **Importante — dados existentes.** Esta correção para os registros **novos** dali em diante; as entradas falsas de 24/11 que já estão no histórico **não** foram apagadas (isso é uma limpeza de dados à parte, que faço só com seu ok). Nenhum dado foi perdido.
+
+## V 2.94 — 08/12/2026
+
+**Notificações: fatores “sem graduação” fantasmas + botão “Abrir” que não abria.** Caso relatado pela Vivian (11 fatores “sem graduação” que ela não encontrava nas análises; o “Abrir” não fazia nada).
+
+- **Fatores órfãos/stale saem da revisão.** As notificações “Fatores sem graduação / sem criticidade / sem segmento — revisar” passam a ignorar registros órfãos: fator de AET cujo “AET Id” não existe mais, ou cujo fator (`AET Fator` = uid) não está mais em nenhuma atividade da AET; e fator de AEP cujo posto (Cliente+Unidade+Setor+Posto) não tem nenhuma avaliação. Assim a lista só mostra fatores que realmente existem numa análise atual — some o “acusa erro onde não há”.
+- **Botão “Abrir” robusto.** Agora sempre abre algo útil: a AET (quando o fator ainda está nela), a AEP (Inventário de Riscos) ou o detalhe do fator. Antes, para um fator órfão, o `avaliacaoDoFator().abrir()` caía numa AET vazia ou não fazia nada.
+- Diagnóstico feito pelo código (não consegui ver os dados ao vivo da Vivian). Se algum dos 11 for um fator REAL ainda sem graduação numa AET/AEP válida, ele continua aparecendo e o “Abrir” agora leva direto para corrigir.
+
+## V 2.93 — 08/12/2026
+
+**KPIs recorrentes: riscos do inventário abastecem o mês seguinte automaticamente.** As colunas de risco (Altíssimo, Alto, Moderado, Baixo, Trivial) do “Preenchimento KPI recorrentes” passam a **puxar do mês anterior** a partir de dezembro/2026 (nov → dez → jan/2027 → …), tanto os **números** quanto a **adição/remoção de linhas**:
+
+- Ao abrir um mês (dez/2026+), ele é conciliado com o mês anterior: linhas novas entram, linhas que sumiram (e não foram editadas) saem, e cada valor de risco segue o mês anterior **enquanto não for editado à mão** naquele mês. Se o mês anterior mudar depois, o mês seguinte acompanha — até você digitar um valor próprio.
+- Edição manual “ganha”: ao digitar um número diferente, aquele valor passa a ser do mês (rastreado por `_carry_<risco>`). Uma linha removida à mão (`RemovidasAnterior`) não é trazida de volta.
+- Vale só de dezembro/2026 em diante; os meses históricos (até novembro/2026) não são alterados. Demais KPIs (previstos/realizados, contadores) seguem como antes.
+
 ## V 2.92 — 07/12/2026
 
 **Plano de Ação: status “Cancelada” + excluir ações manuais.** Dois ajustes nas ações:
