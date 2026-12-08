@@ -2,6 +2,23 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.5 — 08/12/2026
+
+**Nova aba “Documentos” (banco de Word/PDF por cliente).** Um lugar para o ergonomista subir arquivos (.doc/.docx/.pdf) para consulta, com permissões por perfil.
+
+- **Todos veem a aba.** O servidor filtra por permissão: **Administrador** vê todos os clientes; **Consultor (ergonomista)** vê só os clientes/unidades a que está vinculado e **só sobe** documentos nos clientes dele; **UsuarioCliente** vê só os documentos do seu cliente (ou unidade) — somente consulta/baixa, não sobe arquivo.
+- **Subir documento (equipe):** escolhe o cliente, a unidade (opcional — vazio = cliente todo), dá um nome e uma descrição opcional e anexa o arquivo (Word ou PDF, até 50 MB). O servidor valida o tipo e a permissão sobre a empresa.
+- **Consultar:** lista por cliente, com busca por cliente, nome/arquivo, descrição e data; botão **“Baixar”** abre o documento. Quem subiu (ou o Administrador) pode **excluir**.
+- Tecnicamente: nova coleção `documento` (por EmpresaId + Unidade), reaproveitando o mesmo armazenamento de arquivos das AEP/AET/cases. Requer o deploy das **Azure Functions** (arquivos de `api/` no pacote).
+
+## V 2.99.4 — 08/12/2026
+
+**Riscos e ações manuais (análises que não são da Eleva).** Agora dá para lançar riscos à mão, escolhendo a origem, e eles entram no Inventário, nos gráficos e no Plano de Ação.
+
+- **“+ Novo risco (manual)” na Gestão de Riscos.** Botão (equipe; cliente não vê) abre o formulário completo do fator de risco: posto (cliente, unidade, setor, posto, cargo), **Origem (AEP / AET / Psicossocial — você escolhe)**, grupo, fator, severidade × probabilidade (gradua pela matriz do cliente), segmento, medidas e **ações** (o mesmo editor de ações do fator). Entra no Inventário de Riscos, no donut de graduação e, quando tem ação, no Plano de Ação.
+- **Editar / Excluir** aparecem na linha do Inventário **apenas para os riscos incluídos à mão** (os de AEP/AET/Psicossocial seguem sendo editados na própria análise). O risco manual é marcado internamente (“Inclusão Manual”) e **não** é tratado como “órfão” nas notificações.
+- **Ações manuais: editar.** Na Gestão de Plano de Ação, as ações incluídas manualmente ganharam botão **“Editar”** (formulário completo), além do “Excluir” que já existia. (Criar manual e concluir já existiam.)
+
 ## V 2.99.3 — 08/12/2026
 
 **Carregamento muito mais rápido em internet lenta (e deixa de "nem carregar").** Relato: ergonomistas com internet mais lenta reclamando da demora e, às vezes, o sistema não carregava.

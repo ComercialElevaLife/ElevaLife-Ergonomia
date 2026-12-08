@@ -20,7 +20,7 @@
 
 "use strict";
 
-const VERSAO = "sige-v218";
+const VERSAO = "sige-v220";
 const CACHE_SITE = `${VERSAO}-site`;
 const CACHE_EXTERNO = `${VERSAO}-externo`;
 
@@ -67,6 +67,7 @@ const ARQUIVOS_BASE = [
   "/js/contratos.js",
   "/js/absenteismo-laudo.js",
   "/js/benchmark.js",
+  "/js/documentos.js",
   "/js/app.js",
   "/vendor/libs/chart.umd.min.js",
   "/vendor/libs/chartjs-plugin-datalabels.min.js",

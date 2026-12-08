@@ -74,6 +74,8 @@
     // GLOBAIS (compartilhados entre todas as empresas), gravados com
     // EmpresaId="GLOBAL" - ver api/src/functions/entidades.js/COLECOES_GLOBAIS.
     "certificadoCalibracao", "modeloLaudo",
+    // V 2.99.5 (Alexandre): aba Documentos - banco de Word/PDF por cliente (consulta).
+    "documento",
     // V 1.2: configuracoes do sistema (so Administrador grava; GLOBAL) - hoje
     // guarda os nomes dos tipos de acao do Plano de Acao (ver js/acoes.js).
     "configuracao",

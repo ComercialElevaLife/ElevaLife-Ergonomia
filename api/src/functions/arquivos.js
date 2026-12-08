@@ -105,11 +105,20 @@ const REGRAS_POR_COLECAO = {
     ],
     tamanhoMaximoBytes: LIMITE_GRANDE,
   },
+  // V 2.99.5 (Alexandre): aba Documentos — banco de Word/PDF por cliente para consulta.
+  documento: {
+    tiposAceitos: [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
+      "application/msword", // .doc
+    ],
+    tamanhoMaximoBytes: 50 * 1024 * 1024,
+  },
 };
 
 // V 1.7: so a equipe ElevaLife grava arquivo destas colecoes (mesma lista de
 // COLECOES_SO_EQUIPE_GRAVA em entidades.js, restrita as que tem upload).
-const UPLOAD_SO_EQUIPE = ["laudo", "cliente", "ergonomista", "certificadoCalibracao"];
+const UPLOAD_SO_EQUIPE = ["laudo", "cliente", "ergonomista", "certificadoCalibracao", "documento"];
 
 // V 1.7: confere os primeiros bytes - o TipoConteudo vem do cliente e nao
 // prova nada. (Excel antigo / .xls fica sem checagem: navegadores rotulam ate

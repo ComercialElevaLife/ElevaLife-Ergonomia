@@ -587,6 +587,19 @@
 
   const HISTORICO = [
     {
+      versao: "2.99.5", data: "08/12/2026",
+      itens: [
+        "Nova aba Documentos: banco de arquivos Word/PDF por cliente, para consulta. Todos veem a aba; o ergonomista vê e sobe só nos clientes dele, e o usuário-cliente vê só os documentos do seu cliente/unidade (sem subir). Subir: cliente, unidade opcional, nome, descrição e o arquivo; depois é só baixar na lista.",
+      ],
+    },
+    {
+      versao: "2.99.4", data: "08/12/2026",
+      itens: [
+        "Riscos manuais: botão “+ Novo risco (manual)” na Gestão de Riscos (equipe) para lançar riscos de análises que não são da Eleva, escolhendo a Origem (AEP/AET/Psicossocial). Entra no Inventário, nos gráficos e no Plano de Ação. Editar/Excluir aparecem só nos riscos incluídos à mão.",
+        "Ações manuais: as ações incluídas manualmente no Plano de Ação ganharam botão “Editar” (formulário completo), além do Excluir que já existia.",
+      ],
+    },
+    {
       versao: "2.99.3", data: "08/12/2026",
       itens: [
         "Carregamento mais rápido em internet lenta: o sistema passa a abrir na hora com a cópia local da última visita e atualizar da API em segundo plano (antes esperava todas as requisições). No primeiro acesso, sem cópia, o comportamento é o de antes.",

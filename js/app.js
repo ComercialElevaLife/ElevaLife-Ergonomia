@@ -1183,6 +1183,13 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const tb = document.getElementById("tabela-inventario"); if (!tb) return;
     const busca = document.getElementById("busca-inventario");
     if (busca && !busca._ligado) { busca._ligado = true; busca.addEventListener("input", () => renderTabelaInventario(inventarioLinhasAtuais)); }
+    // V 2.99.4 (Alexandre): botão "+ Novo risco (manual)" (equipe; cliente não vê).
+    const btnNovo = document.getElementById("btn-novo-risco-manual");
+    if (btnNovo) {
+      const podeCriar = !ehUsuarioCliente() && !(window.BI.DB.estado && window.BI.DB.estado.somenteLeitura);
+      btnNovo.hidden = !podeCriar;
+      if (podeCriar && !btnNovo._ligado) { btnNovo._ligado = true; btnNovo.addEventListener("click", () => abrirNovoRiscoManual()); }
+    }
     const C = window.BI.Calc; const termo = busca ? busca.value.trim().toLowerCase() : "";
     const ordem = (l) => C.ordemNivel(l["Graduacao Risco"]);
     let linhas = inventarioLinhasAtuais.slice().sort((a, b) => ordem(b) - ordem(a) || String(a.Setor || "").localeCompare(String(b.Setor || ""), "pt-BR"));
@@ -1190,6 +1197,19 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const cont = document.getElementById("contagem-inventario"); if (cont) cont.textContent = ` (${linhas.length})`;
     const thead = tb.querySelector("thead"); const tbody = tb.querySelector("tbody"); thead.innerHTML = ""; tbody.innerHTML = "";
     const cols = [["Origem", (l) => C.origemDe(l)], ["Setor › posto › cargo", localFator], ["Fator de risco", (l) => l.Fator || "-"], ["Segmento", (l) => l["Segmento Corporal"] || "-"], ["Risco atual", (l) => pilulaNivelGestao(l["Graduacao Risco"])], ["Evolução", (l) => C.textoEvolucaoRisco(l) || "-"]];
+    // V 2.99.4 (Alexandre): ações de Editar/Excluir SÓ para riscos incluídos à mão (os de AEP/AET/Psico
+    // são editados na própria análise). Só para a equipe (cliente não vê).
+    if (!ehUsuarioCliente() && !(window.BI.DB.estado && window.BI.DB.estado.somenteLeitura)) {
+      cols.push(["Ações", (l) => {
+        if (!l["Inclusao Manual"]) return document.createTextNode("");
+        const wrap = document.createElement("div"); wrap.className = "aet-acoes-linha";
+        const bE = document.createElement("button"); bE.type = "button"; bE.className = "btn-cad-secundario plano-btn"; bE.textContent = "Editar";
+        bE.addEventListener("click", (ev) => { ev.stopPropagation(); abrirEditarRiscoManual(l._id); });
+        const bX = document.createElement("button"); bX.type = "button"; bX.className = "btn-excluir plano-btn"; bX.textContent = "Excluir";
+        bX.addEventListener("click", (ev) => { ev.stopPropagation(); excluirRiscoManual(l); });
+        wrap.appendChild(bE); wrap.appendChild(bX); return wrap;
+      }]);
+    }
     const tr0 = document.createElement("tr"); cols.forEach(([r]) => { const th = document.createElement("th"); th.textContent = r; tr0.appendChild(th); }); thead.appendChild(tr0);
     if (!linhas.length) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = cols.length; td.className = "plano-vazio"; td.textContent = "Nenhum fator de risco para os filtros atuais."; tr.appendChild(td); tbody.appendChild(tr); return; }
     linhas.slice(0, 500).forEach((l) => {
@@ -2580,6 +2600,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const Calc = window.BI.Calc;
     return comSecao(camposChaveAEP(), "🧭 Identificação do Posto").concat(
       comSecao([
+        // V 2.99.4 (Alexandre): risco lançado À MÃO (análise que não é da Eleva). A ORIGEM é escolhida
+        // aqui (AEP, AET ou Psicossocial) para o risco entrar nos gráficos/filtros pela origem certa.
+        { campo: "Origem", rotulo: "Origem da análise", tipo: "select", obrigatorio: true, opcoes: ["AEP", "AET", "Psicossocial"] },
         // Grupo/Fator vem de uma checklist fixa (ISO TS-20646, mesma
         // referencia do sistema de gestao atual da ElevaLife) - nunca mais
         // texto livre. "Fator" e uma cascata: as opcoes dependem do Grupo
@@ -5587,6 +5610,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       gerarIdNovo: true,
       aoPrepararDados: (form, dados) => {
         if (form._editorAcoes && form._editorAcoes.total() > 0) dados["Propor Acao"] = "Sim";
+        // V 2.99.4 (Alexandre): marca risco incluído À MÃO (para poder editar/excluir na Gestão de
+        // Riscos e para NÃO ser tratado como "órfão" nas notificações, já que não tem AEP/AET ligada).
+        const estF = estadoCadastro.fatorRisco;
+        const origF = (estF && estF.editandoId) ? (window.BI.dados.fatorRisco || []).find((r) => r._id === estF.editandoId) : null;
+        if (criandoRiscoManual || (origF && origF["Inclusao Manual"])) dados["Inclusao Manual"] = true;
         // V 2.83 (Alexandre): grava o histórico manual (datas + graduações) e a graduação inicial.
         if (form._editorHistorico) {
           const hr = form._editorHistorico.ler();
@@ -5756,6 +5784,8 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   };
 
   const estadoCadastro = {};
+  // V 2.99.4 (Alexandre): true enquanto o usuário cria um risco pelo botão "+ Novo risco (manual)".
+  let criandoRiscoManual = false;
 
   // Resolve o EmpresaId do Cliente ja escolhido no proprio formulario (campo
   // "Cliente", select em cascata - ver ligarCascataHierarquia) - usado pelo
@@ -7333,6 +7363,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
 
   function abrirFormNovo(chave) {
     if (ehUsuarioCliente()) return;
+    criandoRiscoManual = false; // V 2.99.4: só abrirNovoRiscoManual liga essa flag
     const estado = estadoCadastro[chave];
     estado.editandoId = null;
     estado.formAberto = true;
@@ -7342,6 +7373,32 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     estado.valoresForm = prefill;
     if (window.BI.Tempo) window.BI.Tempo.iniciar("cad:" + chave, { Categoria: "Cadastro", Tipo: chave, Acao: "criar" });
     renderizarFormCadastro(chave);
+  }
+
+  // V 2.99.4 (Alexandre): "+ Novo risco (manual)" — lança um fator de risco à mão (análises que não
+  // são da Eleva) escolhendo a Origem (AEP/AET/Psicossocial). Entra no Inventário, nos gráficos e pode
+  // gerar ações no Plano. Edição/exclusão ficam só para os riscos incluídos à mão.
+  function abrirNovoRiscoManual() {
+    if (ehUsuarioCliente()) return;
+    abrirFormNovo("fatorRisco");
+    criandoRiscoManual = true;
+    const est = estadoCadastro.fatorRisco;
+    est.valoresForm = Object.assign({}, est.valoresForm, { "Existe Fator Risco": "Sim" });
+    renderizarFormCadastro("fatorRisco");
+    try { const fc = document.getElementById("form-container-fatorRisco"); if (fc && fc.scrollIntoView) fc.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { /* */ }
+  }
+  function abrirEditarRiscoManual(id) {
+    if (ehUsuarioCliente()) return;
+    criandoRiscoManual = false;
+    abrirFormEditar("fatorRisco", id);
+    try { const fc = document.getElementById("form-container-fatorRisco"); if (fc && fc.scrollIntoView) fc.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { /* */ }
+  }
+  async function excluirRiscoManual(l) {
+    if (ehUsuarioCliente() || window.BI.DB.estado.somenteLeitura) return;
+    if (!l["Inclusao Manual"]) return;
+    if (!window.confirm(`Excluir o risco manual "${l.Fator || ""}" (${l.Setor || ""} › ${l["Posto Trabalho"] || ""})? Esta ação não pode ser desfeita.`)) return;
+    try { await window.BI.DB.excluir("fatorRisco", l._id); if (window.BI.DB.recarregar) await window.BI.DB.recarregar(["fatorRisco"]); agendarRerender(); }
+    catch (e) { window.alert("Não foi possível excluir: " + (e && e.message ? e.message : e)); }
   }
 
   function abrirFormEditar(chave, id) {
@@ -7368,6 +7425,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   }
 
   function fecharFormCadastro(chave) {
+    if (chave === "fatorRisco") criandoRiscoManual = false; // V 2.99.4
     if (window.BI.Tempo) window.BI.Tempo.descartar("cad:" + chave);
     estadoCadastro[chave].formAberto = false;
     estadoCadastro[chave].editandoId = null;
@@ -8989,6 +9047,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     if (aba === "ergonomista" && window.BI.AgendaErgo) { try { montarSidebarErgonomista(); window.BI.AgendaErgo.render(); } catch (e) { console.error(e); } }
     if (aba === "contratos" && window.BI.Contratos) { try { montarSidebarContratos(); window.BI.Contratos.render(); } catch (e) { console.error(e); } }
     if (aba === "cases" && window.BI.Cases) { try { window.BI.Cases.render(); } catch (e) { console.error(e); } }
+    if (aba === "documentos" && window.BI.Documentos) { try { window.BI.Documentos.render(); } catch (e) { console.error(e); } } // V 2.99.5
     if (aba === "notificacoes") { try { renderNotificacoes(); } catch (e) { console.error(e); } }
     if (aba === "dashboard") { try { montarDashboard(); mostrarDash(dashAtual); } catch (e) { console.error(e); } }
     if (aba === "benchmark" && window.BI.Benchmark) { try { window.BI.Benchmark.render(); } catch (e) { console.error(e); } }
@@ -9764,6 +9823,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   function fatorAEPorfao(f) {
     const C = window.BI.Calc;
     if (!f || !C || !C.origemDe) return false;
+    if (f["Inclusao Manual"]) return false; // V 2.99.4: risco manual é avulso de propósito, não é "órfão"
     if (C.origemDe(f) === "AET" || C.origemDe(f) === "Psicossocial" || f["AET Id"]) return false;
     const chave = (x) => ["Cliente", "Unidade", "Setor", "Posto Trabalho"].map((k) => String((x && x[k]) || "").trim().toLowerCase()).join("¦");
     const k = chave(f);
@@ -9778,6 +9838,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   function fatorAETorfao(f) {
     const C = window.BI.Calc;
     if (!f || !C || !C.origemDe || C.origemDe(f) !== "AET") return false;
+    if (f["Inclusao Manual"]) return false; // V 2.99.4: risco manual AET é avulso, não é "órfão/stale"
     const aetId = f["AET Id"];
     if (!aetId) return false; // sem vínculo explícito — não dá pra afirmar que é órfão
     const aet = (window.BI.dados.aet || []).find((a) => (a._id || a.id) === aetId);
@@ -11250,6 +11311,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       }
       // V 2.92 (Alexandre): excluir ação APENAS quando foi incluída manualmente (não vem de avaliação).
       if (ehManual && !somenteLeitura) {
+        // V 2.99.4 (Alexandre): editar a ação manual pelo formulário completo (texto, posto, tipo,
+        // responsável, prazo, etc.). Ações de AEP/AET/Psicossocial seguem sendo editadas na análise.
+        const bEd = h("button", "btn-cad-secundario plano-btn", "Editar"); bEd.type = "button";
+        bEd.title = "Editar esta ação manual (formulário completo).";
+        bEd.addEventListener("click", () => { abrirFormEditar("planoAcao", a._id); try { const fc = document.getElementById("form-container-planoAcao"); if (fc && fc.scrollIntoView) fc.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { /* */ } });
+        tdS.appendChild(bEd);
         const bDel = h("button", "btn-acao-linha excluir btn-acao-excluir plano-btn", "Excluir"); bDel.type = "button";
         bDel.title = "Excluir esta ação manual do Plano de Ação. Só vale para ações incluídas manualmente.";
         bDel.addEventListener("click", () => excluirAcaoManual(a));

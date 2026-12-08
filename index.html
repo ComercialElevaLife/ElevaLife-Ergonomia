@@ -180,6 +180,12 @@
         <span class="icone"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="11" rx="2"/><circle cx="10" cy="10.5" r="2.6"/><path d="M7 5l1-1.5h4L13 5"/></svg></span>
         <span class="rotulo">Cases</span>
       </button>
+      <!-- V 2.99.5 (Alexandre): aba DOCUMENTOS - banco de Word/PDF por cliente. Todos veem (o servidor
+           filtra por permissão: ergo só os clientes dele; cliente só o seu). -->
+      <button type="button" data-aba="documentos" title="Documentos">
+        <span class="icone"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h6l4 4v10H5z"/><path d="M11 3v4h4"/><path d="M7.5 11h5M7.5 14h5"/></svg></span>
+        <span class="rotulo">Documentos</span>
+      </button>
       <!-- V 2.05: aba Contratos & Budget - acesso restrito a uma lista de usuários
            (começa oculta; app.js mostra só para quem está na allowlist). -->
       <div class="sidebar-nav-grupo" data-grupo-nav="contratos" id="grupo-nav-contratos" hidden>
@@ -364,7 +370,11 @@
       <div class="cartao col-8" id="cartao-inventario-tabela">
         <div class="cartao-titulo">Inventário de Riscos<span class="contagem-tabela" id="contagem-inventario"></span></div>
         <div class="cartao-sub">Todos os fatores de risco vigentes, com a origem, o risco atual e a evolução. Clique numa linha para ver os detalhes.</div>
-        <div class="inventario-controles"><input type="search" id="busca-inventario" placeholder="Buscar fator, setor, posto, cargo..."></div>
+        <div class="inventario-controles">
+          <input type="search" id="busca-inventario" placeholder="Buscar fator, setor, posto, cargo...">
+          <button type="button" class="btn-novo-registro" id="btn-novo-risco-manual" hidden>+ Novo risco (manual)</button>
+        </div>
+        <div id="form-container-fatorRisco"></div>
         <div class="tabela-scroll inventario-scroll"><table class="tabela-dados" id="tabela-inventario"><thead></thead><tbody></tbody></table></div>
       </div>
 
@@ -713,6 +723,9 @@
 
   <section id="aba-ajuda" hidden></section>
 
+  <!-- V 2.99.5 (Alexandre): aba DOCUMENTOS (banco de Word/PDF por cliente). Conteúdo em js/documentos.js. -->
+  <section id="aba-documentos" hidden></section>
+
   <!-- V 1.40: Coordenacao (so Administrador) - contabilidade de tempo de
        trabalho por login (cadastros, AEP e AET). Conteudo montado por
        js/coordenacao.js. -->
@@ -833,6 +846,7 @@
 <script src="js/contratos.js"></script>
 <script src="vendor/libs/pptxgen.bundle.js" onerror="sigeCdnFallback('https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js')"></script>
 <script src="js/cases.js"></script>
+<script src="js/documentos.js"></script>
 <script src="js/apresentacao.js"></script>
 <script src="js/absenteismo-laudo.js"></script>
 <script src="js/benchmark.js"></script>

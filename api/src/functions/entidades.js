@@ -526,7 +526,7 @@ async function tratar(request, context) {
     };
   }
 
-  const container = ["configuracao", "ergonomista", "colaborador", "tempoTrabalho", "acaoAbsenteismo", "psicoLaudo", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaErgo", "agendaConfig", "contratoCoord", "budgetMensal", "contratoConfig", "cronograma", "caseErgo", "caseConfig", "umUmFeedback", "umUmConfig"].includes(colecao) ? await garantirContainer(colecao) : obterContainer(colecao);
+  const container = ["configuracao", "ergonomista", "colaborador", "tempoTrabalho", "acaoAbsenteismo", "psicoLaudo", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia", "agendaErgo", "agendaConfig", "contratoCoord", "budgetMensal", "contratoConfig", "cronograma", "caseErgo", "caseConfig", "umUmFeedback", "umUmConfig", "documento"].includes(colecao) ? await garantirContainer(colecao) : obterContainer(colecao);
   const id = request.params.id;
 
   // V 2.05: Contratos & Budget — acesso SÓ para quem está na allowlist (independe do papel).
