@@ -393,8 +393,16 @@
         nAep++;
         aep = (BI.dados.avaliacaoErgonomica || []).find((a) => chavePosto(a) === chavePosto(x.v)) || aep;
         // fatores
+        // V 2.97 (Alexandre): dedup DENTRO do mesmo run. O casamento com fator existente (ff.ex) é
+        // calculado uma vez em planejar(), ANTES do loop. Se o PDF traz o MESMO fator repetido para o
+        // posto (mesmo grupo+fator+circunstância) e não havia fator prévio, cada ocorrência caía no
+        // "criar novo" e virava DUPLICATA (causa das cópias de 27/11 na Ultragaz). Agora, ao criar um
+        // fator, registramos a chave; a próxima ocorrência igual COMPLETA aquele em vez de duplicar.
+        const criadosRun = new Map();
+        const chaveFatorRun = (vv, grupo, nome, circ) => [chavePosto(vv), norm(grupo), norm(nome), norm(circ || "")].join("¦");
         for (const ff of x.fatores) {
-          const f = ff.f; const ex = (BI.dados.fatorRisco || []).find((r) => r._id === (ff.ex && ff.ex._id));
+          const f = ff.f; let ex = (BI.dados.fatorRisco || []).find((r) => r._id === (ff.ex && ff.ex._id));
+          if (!ex) { const idRun = criadosRun.get(chaveFatorRun(x.v, ff.grupo || ff.f.grupoLaudo, ff.nome, f["Circunstancia Geradora"])); if (idRun) ex = (BI.dados.fatorRisco || []).find((r) => r._id === idRun) || null; }
           const vals = { "Circunstancia Geradora": f["Circunstancia Geradora"], Consequencia: f.Consequencia, "Medida Controle Existente": f["Medida Controle Existente"], "Acao Eliminacao": f["Acao Eliminacao"], "Controles Administrativos": f["Controles Administrativos"], "Propor Acao": /^sim/i.test(f["Propor Acao"] || "") ? "Sim" : /^n/i.test(f["Propor Acao"] || "") ? "Nao" : "" };
           if (ex) {
             const d2 = {}; Object.keys(ex).forEach((k) => { if (k[0] !== "_" && k !== "id") d2[k] = ex[k]; });
@@ -422,7 +430,7 @@
           if (!novo["Propor Acao"]) delete novo["Propor Acao"];
           const idF = await BI.DB.salvar("fatorRisco", null, novo); nFat++;
           const idFator = typeof idF === "string" ? idF : ((BI.dados.fatorRisco || []).find((r) => r["Importado Laudo Anterior"] && chavePosto(r) === chavePosto(x.v) && r.Fator === novo.Fator && r["Circunstancia Geradora"] === novo["Circunstancia Geradora"]) || {})._id;
-          if (idFator) nAc += await levarAcoes(idFator, novo, x.v);
+          if (idFator) { criadosRun.set(chaveFatorRun(x.v, ff.grupo || ff.f.grupoLaudo, ff.nome, f["Circunstancia Geradora"]), idFator); nAc += await levarAcoes(idFator, novo, x.v); }
         }
         registrar(`Seção ${x.p.secao} · ${x.v["Posto Trabalho"]} (${x.v.Cargo}): AEP ${x.aep ? "atualizada" : "criada"}, ${x.p.imagens.length} foto(s) lidas.`);
       }

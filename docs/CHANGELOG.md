@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.97 — 08/12/2026
+
+**Notificações que “não diminuíam” + importação de laudo que duplicava fatores.** Caso relatado pela Sabrina (Ultragaz): várias notificações que não baixavam mesmo depois de ela atualizar tudo.
+
+- **Causa.** Uma importação de laudo em massa (27/11/2026) criou **cópias repetidas** de fatores de risco do mesmo posto (ex.: um fator com 13 cópias idênticas, todas sem graduação). O checklist mostra cada cópia como uma linha; ao graduar a que aparece, as cópias continuavam “sem graduação” e o contador não caía. A raiz: no importador, o casamento com o fator já existente era calculado **antes** do loop de gravação, então, quando o PDF trazia o mesmo fator repetido para o posto, cada ocorrência virava um registro novo.
+- **Importação blindada (dedup no mesmo run).** Agora, ao importar, se o mesmo fator (posto + grupo + fator + circunstância) já foi criado naquela importação, o sistema **completa aquele registro** em vez de criar outro. Não duplica mais.
+- **Contador resiliente a duplicata.** As notificações de ajuste (fatores sem graduação / sem criticidade / sem segmento) passam a ser contadas **por posto + fator (+ segmento)**: cada um aparece **uma vez** e, se **qualquer** cópia já estiver preenchida, o grupo sai da lista. Assim, ao preencher o que a tela mostra, o número cai de verdade.
+- **Limpeza de dados (Ultragaz).** Foram removidos **58 registros duplicados vazios** da Ultragaz (sem graduação, severidade, segmento, histórico ou ação vinculada), mantendo sempre ao menos 1 registro por posto+fator — nenhum fator real, graduação, ação ou histórico foi perdido. Com isso, “sem graduação” caiu de 95 para 37 (os reais). As demais empresas não precisaram de limpeza.
+
 ## V 2.96 — 08/12/2026
 
 **Avaliação de Ergonomistas: opção “Não avaliar neste ciclo” (dispensa).** No editor da avaliação (Coordenação → Avaliação de Ergonomistas), o coordenador pode marcar **“Não avaliar este ergonomista neste ciclo”** e informar um **motivo** (obrigatório, mín. 5 caracteres). Serve para casos como admissão recente, afastamento/férias ou sem atividade no período.

@@ -587,6 +587,13 @@
 
   const HISTORICO = [
     {
+      versao: "2.97", data: "08/12/2026",
+      itens: [
+        "Correção — notificações que “não diminuíam”: uma importação de laudo em massa havia criado cópias repetidas de fatores do mesmo posto (sem graduação), e o contador não baixava mesmo preenchendo. A importação foi blindada para não duplicar (completa o fator já criado no mesmo processo em vez de criar outro) e as notificações de ajuste (sem graduação/criticidade/segmento) passaram a ser contadas por posto+fator(+segmento): cada uma aparece uma vez e, se qualquer cópia já estiver preenchida, sai da lista.",
+        "Limpeza de dados: removidas as cópias duplicadas vazias (sem graduação, severidade, segmento, histórico ou ação) de uma empresa afetada, mantendo sempre ao menos um registro por posto+fator — nenhum dado real foi perdido.",
+      ],
+    },
+    {
       versao: "2.96", data: "08/12/2026",
       itens: [
         "Avaliação de Ergonomistas: nova opção “Não avaliar este ergonomista neste ciclo” (dispensa). No editor, o coordenador marca a opção e informa um motivo obrigatório (admissão recente, afastamento/férias, sem atividade no período etc.). A dispensa não gera nota, satisfaz o ciclo obrigatório (tira o ergonomista das pendências e dos lembretes de avaliação) e aparece na lista como “Não avaliado” e no painel como “Não avaliados (dispensa)”, fora do ranking e das médias.",

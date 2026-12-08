@@ -9756,11 +9756,29 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     if (!uid) return false; // sem uid do fator — não afirma
     return !(Array.isArray(aet.Atividades) && aet.Atividades.some((at) => Array.isArray(at.fatores) && at.fatores.some((fx) => fx && fx.uid === uid)));
   }
+  // V 2.97 (Alexandre): dedup das notificações de AJUSTE por posto+grupo+fator(+segmento). Fatores
+  // DUPLICADOS no banco (mesmo posto/fator repetido — ex.: importação que gerou cópias) deixavam o
+  // contador inflado e "não diminuía" quando o ergonomista preenchia o que a tela mostra (as cópias
+  // continuavam pendentes). Agora cada posto+fator é cobrado UMA vez e, se QUALQUER cópia já estiver
+  // preenchida, o grupo sai da lista. Assim o número cai de verdade ao preencher.
+  function _normNotif(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
+  function _chaveFatorNotif(f, incluiSegmento) {
+    return [_normNotif(f.Cliente), _normNotif(f.Unidade), _normNotif(f.Setor), _normNotif(f["Posto Trabalho"]), _normNotif(f.Cargo), _normNotif(f.Grupo), _normNotif(f.Fator || f["Fator Risco Nome"]), incluiSegmento ? _normNotif(f["Segmento Corporal"]) : ""].join("¦");
+  }
+  function dedupFatorNotif(faltaList, resolvido, incluiSegmento, mapear) {
+    // chaves que já têm ALGUMA cópia resolvida (preenchida) — essas não são cobradas
+    const resolvidas = new Set();
+    filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).forEach((f) => { if (fatorSelecionadoNotif(f) && resolvido(f)) resolvidas.add(_chaveFatorNotif(f, incluiSegmento)); });
+    const vistos = new Set(); const out = [];
+    faltaList.forEach((f) => { const k = _chaveFatorNotif(f, incluiSegmento); if (resolvidas.has(k) || vistos.has(k)) return; vistos.add(k); out.push(mapear(f)); });
+    return out;
+  }
   // V 2.30 (Alexandre): fatores ATIVOS sem graduação — não entram em "Fatores vigentes" nem nos
   // gráficos; o ergonomista precisa lançar a graduação. (Dados já vêm filtrados por cliente.)
   function fatoresSemGraduacaoNotif() {
     const C = window.BI.Calc; if (!C || !C.temGraduacao) return [];
-    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && !C.temGraduacao(f)).map((f) => ({
+    const falta = filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && !C.temGraduacao(f));
+    return dedupFatorNotif(falta, (f) => C.temGraduacao(f), true, (f) => ({
       id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
       local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
       fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe(f),
@@ -9784,7 +9802,8 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   }
   function fatoresSemCriticidadeNotif() {
     const C = window.BI.Calc; if (!C || !C.temGraduacao) return [];
-    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && C.temGraduacao(f) && !f.Criticidade && fatorPrecisaCriticidade(f)).map((f) => ({
+    const falta = filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && C.temGraduacao(f) && !f.Criticidade && fatorPrecisaCriticidade(f));
+    return dedupFatorNotif(falta, (f) => !!String(f.Criticidade || "").trim(), true, (f) => ({
       id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
       local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
       fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe(f),
@@ -9796,7 +9815,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // ergonomista preencher. Psicossocial fica de fora (não tem segmento corporal).
   function fatoresSemSegmentoNotif() {
     const C = window.BI.Calc; if (!C || !C.riscoAtivo) return [];
-    return filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && (!C.origemDe || C.origemDe(f) !== "Psicossocial") && !String(f["Segmento Corporal"] || "").trim()).map((f) => ({
+    const ehPsico = (f) => C.origemDe && C.origemDe(f) === "Psicossocial";
+    const falta = filtrarCarteiraNotif(window.BI.dados.fatorRisco || []).filter((f) => fatorSelecionadoNotif(f) && !ehPsico(f) && !String(f["Segmento Corporal"] || "").trim());
+    return dedupFatorNotif(falta, (f) => !ehPsico(f) && !!String(f["Segmento Corporal"] || "").trim(), false, (f) => ({
       id: f._id || f.id, cliente: f.Cliente || "-", unidade: f.Unidade || "-",
       local: [f.Setor, f["Posto Trabalho"], C.rotuloCargos ? C.rotuloCargos(f) : f.Cargo].filter(Boolean).join(" › "),
       fator: f.Fator || f["Fator Risco Nome"] || "-", origem: C.origemDe ? C.origemDe(f) : "",
