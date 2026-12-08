@@ -48,14 +48,14 @@ async function tratar(request, context) {
     dados.cliente = (dados.cliente || []).filter((c) => !foraSet.has(c.id || c._id));
     COLECOES_BENCH.filter((col) => col !== "cliente").forEach((col) => { dados[col] = (dados[col] || []).filter((r) => !foraSet.has(r.EmpresaId)); });
 
-    // V 2.50 (Alexandre): o RANKING identificado mostra TODAS as empresas para a EQUIPE
-    // (Administrador e Consultor), independentemente da carteira/acesso de cada um. O
-    // UsuarioCliente continua restrito à própria empresa — e no front ele só vê a versão
-    // ANÔNIMA (régua/base), nunca o ranking com nomes.
-    const ehCliente = identidade.papel === "UsuarioCliente";
+    // V 2.99.2 (Alexandre): a identificação (seletores e ranking com NOMES) respeita o escopo de cada
+    // um. O Administrador vê todas as empresas/unidades; o Consultor (ergonomista) vê só o(s) cliente(s)
+    // da carteira dele e a(s) unidade(s) a que está vinculado; o UsuarioCliente, só a própria. A régua/
+    // base ANÔNIMA continua sendo contra a base inteira para todos (empresasVisiveis só filtra a lista
+    // identificada, não a base). Antes, a equipe (inclusive Consultor) via TODAS as empresas por nome.
     const resultado = calcularBenchmark(dados, {
-      empresasVisiveis: ehCliente ? empresasVisiveis(identidade) : null, // equipe = todas; cliente = só a própria
-      podeVerUnidade: (empresaId, unidade) => (ehCliente ? podeVerUnidadeDoc(identidade, "unidade", { EmpresaId: empresaId, Unidade: unidade }) : true),
+      empresasVisiveis: empresasVisiveis(identidade), // Admin = null (todas); Consultor = carteira; Cliente = própria
+      podeVerUnidade: (empresaId, unidade) => podeVerUnidadeDoc(identidade, "unidade", { EmpresaId: empresaId, Unidade: unidade }),
     });
     // Identificação do papel para o front decidir o que mostrar (ranking x só a régua).
     resultado.papel = identidade.papel;

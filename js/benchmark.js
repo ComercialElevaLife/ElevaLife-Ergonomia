@@ -22,7 +22,7 @@
 (function (global) {
   "use strict";
   const BI = global.BI = global.BI || {};
-  const estado = { dados: null, foco: null, focoUnidade: null, focoTotal: false, anonimo: false, carregando: false };
+  const estado = { dados: null, foco: null, focoUnidade: null, focoTotal: false, anonimo: false, carregando: false, baseUni: "geral" };
 
   function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function ehEquipe() { const i = BI.DB && BI.DB.estado && BI.DB.estado.identidade; return !!(i && (i.papel === "Administrador" || i.papel === "Consultor")); }
@@ -126,14 +126,28 @@
   }
 
   // Entidade em foco (empresa inteira ou uma unidade) + a base correspondente.
+  // V 2.99.2: base por cliente disponível para a unidade em foco (quando o cliente tem ≥2 unidades).
+  function baseClienteDe(u) {
+    const d = estado.dados;
+    if (!u || !d.baseUnidadesPorEmpresa) return null;
+    const b = d.baseUnidadesPorEmpresa[u.empresaId];
+    return (b && (b.totalN || 0) >= 2 && (u.nCliente || 0) >= 2) ? b : null;
+  }
   function alvoAtual() {
     const d = estado.dados;
     if (estado.focoUnidade) {
       const u = (d.unidades || []).find((x) => (x.empresaId + "::" + x.unidade) === estado.focoUnidade);
-      if (u) return { ent: u, base: d.baseUnidades, rotulo: u.nome + " · " + (u.unidade || "—"), tipo: "unidade" };
+      if (u) {
+        // V 2.99.2: comparar a unidade com as DEMAIS unidades do MESMO cliente (intra-cliente).
+        if (estado.baseUni === "cliente" && baseClienteDe(u)) {
+          const entCli = Object.assign({}, u, { percentis: u.percentisCliente || {}, scoreGeral: u.scoreGeralCliente });
+          return { ent: entCli, base: d.baseUnidadesPorEmpresa[u.empresaId], rotulo: u.nome + " · " + (u.unidade || "—"), tipo: "unidade", modo: "cliente" };
+        }
+        return { ent: u, base: d.baseUnidades, rotulo: u.nome + " · " + (u.unidade || "—"), tipo: "unidade", modo: "geral" };
+      }
     }
     const e = d.empresas.find((x) => x.empresaId === estado.foco) || d.empresas[0];
-    return { ent: e, base: d.base, rotulo: e ? e.nome : "", tipo: "empresa" };
+    return { ent: e, base: d.base, rotulo: e ? e.nome : "", tipo: "empresa", modo: "geral" };
   }
 
   function desenhar(host) {
@@ -163,7 +177,7 @@
       // V 2.50 (Alexandre): cenário TOTAL da ElevaLife (todas as empresas somadas) — só para a equipe.
       if (temTotal) { const o = el("option", null, "★ Total ElevaLife (todas as empresas)"); o.value = "__total"; if (estado.focoTotal) o.selected = true; sel.appendChild(o); }
       d.empresas.forEach((e) => { const o = el("option", null, e.nome); o.value = e.empresaId; if (!estado.focoTotal && e.empresaId === estado.foco) o.selected = true; sel.appendChild(o); });
-      sel.addEventListener("change", () => { if (sel.value === "__total") { estado.focoTotal = true; } else { estado.focoTotal = false; estado.foco = sel.value; } estado.focoUnidade = null; desenhar(host); });
+      sel.addEventListener("change", () => { if (sel.value === "__total") { estado.focoTotal = true; } else { estado.focoTotal = false; estado.foco = sel.value; } estado.focoUnidade = null; estado.baseUni = "geral"; desenhar(host); });
       lab.appendChild(sel); barra.appendChild(lab);
     }
     const unisDaEmpresa = (d.unidades || []).filter((u) => u.empresaId === foco.empresaId);
@@ -172,8 +186,21 @@
       const selU = el("select", "bench-sel");
       const o0 = el("option", null, "Empresa inteira"); o0.value = ""; if (!estado.focoUnidade) o0.selected = true; selU.appendChild(o0);
       unisDaEmpresa.forEach((u) => { const k = u.empresaId + "::" + u.unidade; const o = el("option", null, "Unidade: " + (u.unidade || "—")); o.value = k; if (estado.focoUnidade === k) o.selected = true; selU.appendChild(o); });
-      selU.addEventListener("change", () => { estado.focoUnidade = selU.value || null; desenhar(host); });
+      selU.addEventListener("change", () => { estado.focoUnidade = selU.value || null; if (!estado.focoUnidade) estado.baseUni = "geral"; desenhar(host); });
       labU.appendChild(selU); barra.appendChild(labU);
+    }
+    // V 2.99.2 (Alexandre): ao focar uma UNIDADE, escolher a base da comparação — a base GERAL de
+    // unidades (todos os clientes, anônima) OU as DEMAIS unidades do MESMO cliente (ex.: Araçá vs as
+    // outras unidades Gerdau). Só aparece quando o cliente tem 2+ unidades.
+    if (!estado.focoTotal && estado.focoUnidade) {
+      const uFoco = (d.unidades || []).find((x) => (x.empresaId + "::" + x.unidade) === estado.focoUnidade);
+      if (baseClienteDe(uFoco)) {
+        const labC = el("label", "bench-sel-lab", "Comparar com: ");
+        const selC = el("select", "bench-sel");
+        [["geral", "Base geral de unidades"], ["cliente", "Outras unidades deste cliente (" + (uFoco.nCliente || 0) + ")"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; if (estado.baseUni === v) o.selected = true; selC.appendChild(o); });
+        selC.addEventListener("change", () => { estado.baseUni = selC.value; desenhar(host); });
+        labC.appendChild(selC); barra.appendChild(labC);
+      }
     }
     if (ehEquipe()) {
       const btn = el("button", "bench-toggle" + (estado.anonimo ? " ativo" : ""), estado.anonimo ? "👁 Ver ranking (identificado)" : "🙈 Ver como cliente (anônimo)");
@@ -220,7 +247,8 @@
     geral.appendChild(el("div", "bench-geral-leg", "← abaixo da base    ·    mediana    ·    acima da base →"));
     // V 2.51 (Alexandre): diz contra quantas unidades/empresas esta posição está sendo comparada.
     const nBase = (alvo.base && alvo.base.totalN) || 0;
-    if (alvo.tipo === "unidade") geral.appendChild(el("div", "bench-geral-nota", "Comparando esta UNIDADE com a base de " + nBase + " unidade(s)."));
+    if (alvo.tipo === "unidade" && alvo.modo === "cliente") geral.appendChild(el("div", "bench-geral-nota", "Comparando esta UNIDADE com as " + nBase + " unidade(s) do mesmo cliente."));
+    else if (alvo.tipo === "unidade") geral.appendChild(el("div", "bench-geral-nota", "Comparando esta UNIDADE com a base geral de " + nBase + " unidade(s) (todos os clientes)."));
     else geral.appendChild(el("div", "bench-geral-nota", "Comparando esta EMPRESA com a base de " + nBase + " empresa(s)."));
     wrap.appendChild(geral);
 
@@ -238,15 +266,20 @@
 
     // Comparativo entre as unidades do próprio cliente (pontuação de cada + clicar para detalhar).
     if (unisDaEmpresa.length) {
+      // V 2.99.2: quando o modo é "cliente", a pontuação exibida é a posição de cada unidade ENTRE as
+      // unidades do mesmo cliente; senão, a posição na base geral.
+      const modoCli = estado.baseUni === "cliente" && d.baseUnidadesPorEmpresa && (d.baseUnidadesPorEmpresa[foco.empresaId] || {}).totalN >= 2;
+      const scoreDe = (u) => modoCli ? u.scoreGeralCliente : u.scoreGeral;
       const secUni = el("div", "bench-sec");
-      secUni.appendChild(el("h3", "bench-sec-tit", "Unidades da sua empresa — posição de cada uma (clique para ver o detalhe)"));
-      unisDaEmpresa.slice().sort((a, b) => (b.scoreGeral || -1) - (a.scoreGeral || -1)).forEach((u) => {
+      secUni.appendChild(el("h3", "bench-sec-tit", "Unidades da sua empresa — posição de cada uma" + (modoCli ? " (entre as unidades deste cliente)" : "") + " (clique para ver o detalhe)"));
+      unisDaEmpresa.slice().sort((a, b) => ((scoreDe(b) == null ? -1 : scoreDe(b))) - ((scoreDe(a) == null ? -1 : scoreDe(a)))).forEach((u) => {
         const k = u.empresaId + "::" + u.unidade;
+        const sc = scoreDe(u);
         const linha = el("div", "bench-uni-linha" + (estado.focoUnidade === k ? " ativa" : ""));
         linha.appendChild(el("span", "bench-uni-nome", u.unidade || "—"));
-        const tk = regua(u.scoreGeral, { mini: true });
+        const tk = regua(sc, { mini: true });
         linha.appendChild(tk);
-        linha.appendChild(el("span", "bench-uni-score", u.scoreGeral != null ? (u.scoreGeral + "%") : "—"));
+        linha.appendChild(el("span", "bench-uni-score", sc != null ? (sc + "%") : "—"));
         linha.addEventListener("click", () => { estado.focoUnidade = k; desenhar(host); window.scrollTo({ top: 0, behavior: "smooth" }); });
         secUni.appendChild(linha);
       });

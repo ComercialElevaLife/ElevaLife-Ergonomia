@@ -17,6 +17,9 @@
 "use strict";
 
 const MIN_N = 4; // N mínimo para divulgar a distribuição de um indicador (anonimato).
+// V 2.99.2 (Alexandre): comparação de uma unidade com as DEMAIS unidades do MESMO cliente. Como são
+// unidades do próprio cliente do usuário (não é base anônima de terceiros), o N mínimo é menor.
+const MIN_N_CLIENTE = 2;
 
 // unidade: "%", "dias" (1 casa), "num" (inteiro bruto), "num2" (2 casas), "/100" (1 casa).
 // noScore: não entra na nota geral (régua geral) — vale para os níveis de risco separados
@@ -200,11 +203,12 @@ function calcularBenchmark(dados, opcoes = {}) {
     valoresEmpresa[ind.chave] = Object.values(metEmpresa).map((m) => m[ind.chave]);
     valoresUnidade[ind.chave] = Object.values(metUnidade).map((m) => m[ind.chave]);
   });
-  const montarBase = (valores, totalN) => {
+  const montarBase = (valores, totalN, minN) => {
+    const lim = (minN == null ? MIN_N : minN);
     const base = {};
     INDICADORES.forEach((ind) => {
       const st = estatisticas(valores[ind.chave]);
-      base[ind.chave] = Object.assign({ melhorEhMenor: ind.melhorEhMenor, suficiente: st.n >= MIN_N }, st);
+      base[ind.chave] = Object.assign({ melhorEhMenor: ind.melhorEhMenor, suficiente: st.n >= lim }, st);
     });
     return { totalN, indicadores: base };
   };
@@ -237,6 +241,30 @@ function calcularBenchmark(dados, opcoes = {}) {
   });
   unidadesOut.sort((a, b) => (b.scoreGeral || -1) - (a.scoreGeral || -1));
 
+  // V 2.99.2 (Alexandre): comparação INTRA-CLIENTE — cada unidade contra as DEMAIS unidades do MESMO
+  // cliente. Usa TODAS as unidades da empresa (metUnidade, antes do escopo do papel), de forma anônima
+  // ("melhor que X% das unidades deste cliente"), sem expor números de outra unidade por nome.
+  const unidadesPorEmpresa = {};
+  Object.keys(metUnidade).forEach((k) => { const eid = k.split("::")[0]; (unidadesPorEmpresa[eid] = unidadesPorEmpresa[eid] || []).push(k); });
+  const valoresUnidadeEmpresa = {}; const baseUnidadesPorEmpresa = {};
+  Object.keys(unidadesPorEmpresa).forEach((eid) => {
+    const keys = unidadesPorEmpresa[eid];
+    const vals = {};
+    INDICADORES.forEach((ind) => { vals[ind.chave] = keys.map((k) => metUnidade[k][ind.chave]); });
+    valoresUnidadeEmpresa[eid] = vals;
+    baseUnidadesPorEmpresa[eid] = montarBase(vals, keys.length, MIN_N_CLIENTE);
+  });
+  unidadesOut.forEach((u) => {
+    const vals = valoresUnidadeEmpresa[u.empresaId];
+    u.nCliente = (unidadesPorEmpresa[u.empresaId] || []).length;
+    if (!vals || u.nCliente < 2) { u.percentisCliente = {}; u.scoreGeralCliente = null; return; }
+    const pc = {};
+    INDICADORES.forEach((ind) => { pc[ind.chave] = percentilMelhor(u.valores[ind.chave], vals[ind.chave], ind.melhorEhMenor); });
+    u.percentisCliente = pc;
+    const ps = INDICADORES.filter((i) => !i.noScore).map((i) => pc[i.chave]).filter((x) => x != null);
+    u.scoreGeralCliente = ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : null;
+  });
+
   // V 2.50 (Alexandre): cenário TOTAL da ElevaLife — os mesmos indicadores calculados sobre
   // TODAS as empresas somadas (já sem a demo e sem as excluídas, que a rota removeu). É o retrato
   // agregado da base; não tem percentil (ele É a base).
@@ -251,6 +279,7 @@ function calcularBenchmark(dados, opcoes = {}) {
     minN: MIN_N,
     base: montarBase(valoresEmpresa, Object.keys(metEmpresa).length),
     baseUnidades: montarBase(valoresUnidade, Object.keys(metUnidade).length),
+    baseUnidadesPorEmpresa, // V 2.99.2: base por cliente (comparar unidade com as demais do mesmo cliente)
     empresas: empresasOut,
     unidades: unidadesOut,
     total,

@@ -2,6 +2,13 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.2 — 08/12/2026
+
+**Benchmark: 2 melhorias.**
+
+- **Escopo por permissão (seletores e ranking).** Antes, a equipe inteira — inclusive o ergonomista (Consultor) — via **todas as empresas e unidades** por nome no benchmark. Agora o benchmark identificado respeita o vínculo de cada um: o **Administrador** vê todas; o **Consultor** vê só o(s) cliente(s) da carteira dele e a(s) unidade(s) a que está vinculado; o **cliente** só a própria. A régua/base **anônima** continua sendo contra a base inteira para todos (só a lista com nomes é filtrada; nenhum número de outro cliente é exposto).
+- **Comparar uma unidade com as DEMAIS do mesmo cliente.** Ao focar uma unidade (quando o cliente tem 2+ unidades), aparece um seletor **“Comparar com:”** com duas opções: **“Base geral de unidades”** (todos os clientes, como antes) ou **“Outras unidades deste cliente (N)”**. Ex.: comparar a unidade **Araçá** com as outras unidades **Gerdau**. A régua, os cards e a lista de unidades passam a mostrar a posição **dentro do próprio cliente**. A comparação intra-cliente é anônima (posição relativa), exige pelo menos 2 unidades e usa as unidades reais daquele cliente.
+
 ## V 2.99.1 — 08/12/2026
 
 **Dois acertos relatados: fatores "fantasmas" em "sem graduação" e cases salvando incompletos.**

@@ -587,6 +587,13 @@
 
   const HISTORICO = [
     {
+      versao: "2.99.2", data: "08/12/2026",
+      itens: [
+        "Benchmark — escopo por permissão: o ergonomista (Consultor) passa a ver no benchmark só o(s) cliente(s) da carteira dele e a(s) unidade(s) a que está vinculado (antes a equipe via todas as empresas por nome). O Administrador continua vendo todas; o cliente, só a própria. A régua/base anônima segue contra a base inteira para todos.",
+        "Benchmark — comparar unidade com as demais do mesmo cliente: ao focar uma unidade (cliente com 2+ unidades), o seletor “Comparar com:” permite escolher entre a base geral de unidades (todos os clientes) ou as outras unidades do mesmo cliente (ex.: Araçá vs as demais unidades Gerdau).",
+      ],
+    },
+    {
       versao: "2.99.1", data: "08/12/2026",
       itens: [
         "Correção — notificação “sem graduação”: fatores de AEP com nome fora do catálogo do checklist (ex.: “Iluminação”, quando o catálogo usa “Condições visuais precárias (iluminação insuficiente)”) não aparecem no Inventário e não dá para corrigi-los pela tela, mas ficavam na lista de revisão. Agora são ignorados nessas notificações (relato da Vivian, Gerdau).",
