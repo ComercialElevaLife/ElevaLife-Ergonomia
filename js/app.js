@@ -9739,7 +9739,24 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     return !!f && C.riscoAtivo(f)
       && String(f["Existe Fator Risco"] || "").trim().toLowerCase() === "sim"
       && !!String(f.Fator || f["Fator Risco Nome"] || "").trim()
-      && !fatorAETorfao(f) && !fatorAEPorfao(f); // V 2.94: fatores órfãos/stale não entram nas revisões
+      && !fatorAETorfao(f) && !fatorAEPorfao(f) // V 2.94: fatores órfãos/stale não entram nas revisões
+      && !fatorForaCatalogoAEP(f); // V 2.99.1: nome de fator fora do catálogo do checklist (não abre lá)
+  }
+  // V 2.99.1 (Alexandre): fator de AEP cujo (Grupo, Fator) NÃO existe no catálogo do checklist. Esses
+  // registros não são desenhados no Inventário de Riscos (o checklist lista 1 linha por fator do
+  // catálogo e casa por NOME exato), então a ergonomista não os vê na AEP e o "Abrir" não acha nada —
+  // mas eles ficavam na notificação "revisar". Caso relatado pela Vivian (Gerdau): 7 fatores
+  // "Iluminação" (o nome correto no catálogo é "Condições visuais precárias (iluminação insuficiente)").
+  // Só vale para AEP (AET e Psicossocial têm catálogos próprios de nomes).
+  function fatorForaCatalogoAEP(f) {
+    const C = window.BI.Calc;
+    if (!f || !C || !C.fatoresDoGrupo || !Array.isArray(C.GRUPOS_FATOR_RISCO)) return false;
+    if (C.origemDe && (C.origemDe(f) === "AET" || C.origemDe(f) === "Psicossocial")) return false;
+    if (f["AET Id"]) return false;
+    const grupo = String(f.Grupo || ""); const fator = String(f.Fator || f["Fator Risco Nome"] || "");
+    if (!grupo || !fator) return false; // sem grupo/fator definidos — não afirma (já cai em outras regras)
+    if (C.GRUPOS_FATOR_RISCO.indexOf(grupo) < 0) return true; // grupo nem existe no catálogo
+    return (C.fatoresDoGrupo(grupo) || []).indexOf(fator) < 0; // fator não está no grupo do catálogo
   }
   // V 2.94: fator AEP ÓRFÃO — não é AET nem Psicossocial e NÃO existe nenhuma avaliação (AEP) para o
   // posto dele (Cliente+Unidade+Setor+Posto). Acontece quando a AEP foi excluída mas um registro de
@@ -11018,7 +11035,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // V 2.90 (Alexandre): "ord" = ordenação da lista do Plano de Ação. Padrão: por NÚMERO da ação,
   // crescente (menor→maior). Opções: num_asc, num_desc e "grupo" (agrupado por cliente/setor, o
   // comportamento antigo). A lista SEMPRE sai ordenada por número, a não ser que troquem para grupo.
-  const estadoPlanoLista = { cl: "", u: "", g: "", o: "", st: "", q: "", ord: "num_asc" };
+  const estadoPlanoLista = { cl: "", u: "", g: "", o: "", st: "", q: "", ord: "num_asc", _limite: 0 };
   // V 2.43 (Alexandre): ação ÓRFÃ = tem vínculo com um fator de risco que não existe mais (o fator/
   // a avaliação foi excluído). Some das listas/indicadores do Plano de Ação. Ações sem "Fator Risco Id"
   // (ex.: psicossocial) nunca são consideradas órfãs.
@@ -11095,7 +11112,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       const s = document.createElement("select"); s.dataset.plf = chave;
       const o0 = document.createElement("option"); o0.value = ""; o0.textContent = todosTxt; s.appendChild(o0);
       opcoes.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); });
-      s.value = f[chave]; s.addEventListener("change", () => { f[chave] = s.value; if (chave === "cl") { f.u = ""; f.g = ""; } if (chave === "u") f.g = ""; renderizarTudo(); renderPlanoLista(true); });
+      s.value = f[chave]; s.addEventListener("change", () => { f[chave] = s.value; if (chave === "cl") { f.u = ""; f.g = ""; } if (chave === "u") f.g = ""; f._limite = 0; renderPlanoLista(true); });
       l.appendChild(s); barra.appendChild(l);
     };
     if (clientes.length > 1) sel("Cliente", "cl", clientes.map((c) => [c, c]), "Todos");
@@ -11114,7 +11131,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     }
     const lb = h("label", "plano-filtro plano-filtro--busca"); lb.appendChild(h("span", null, "Buscar"));
     const busca = document.createElement("input"); busca.type = "search"; busca.placeholder = "nº, ação, fator ou responsável"; busca.value = f.q; busca.dataset.plf = "q";
-    let tm = null; busca.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { f.q = busca.value; const p = busca.selectionStart; renderizarTudo(); renderPlanoLista(true); const n = raiz.querySelector('input[data-plf="q"]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 300); });
+    let tm = null; busca.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { f.q = busca.value; f._limite = 0; const p = busca.selectionStart; renderPlanoLista(true); const n = raiz.querySelector('input[data-plf="q"]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 300); });
     lb.appendChild(busca); barra.appendChild(lb);
     raiz.appendChild(barra);
 
@@ -11139,7 +11156,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       const k = h("button", "plano-kpi" + (f.st === st ? " ativo" : "")); k.type = "button";
       k.style.setProperty("--cor", hx ? "#" + hx : "var(--linha)");
       k.appendChild(h("span", "plano-kpi-rot", T(st))); k.appendChild(h("strong", null, String(n)));
-      k.addEventListener("click", () => { f.st = f.st === st ? "" : st; renderizarTudo(); renderPlanoLista(true); });
+      k.addEventListener("click", () => { f.st = f.st === st ? "" : st; f._limite = 0; renderPlanoLista(true); });
       resumo.appendChild(k);
     });
     raiz.appendChild(resumo);
@@ -11153,7 +11170,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     ["Origem", "Unidade / setor · posto", "Ação", "Prazo", "Responsável", "E-mail", "Status"].forEach((c) => trh.appendChild(h("th", null, c)));
     thead.appendChild(trh); tb.appendChild(thead);
     const tbody = document.createElement("tbody");
-    vis.forEach((a) => {
+    // V 2.99 (Alexandre): desempenho — a lista tinha milhares de ações e desenhava TODAS de uma vez
+    // (com campos de edição), o que travava a aba a cada abertura/edição. Agora desenha um lote e
+    // oferece "Mostrar mais"/"Mostrar todas". Os contadores/resumos continuam sobre o total filtrado.
+    const LOTE_PLANO = 150;
+    const _lim = (f._limite && f._limite > 0) ? f._limite : LOTE_PLANO;
+    vis.slice(0, _lim).forEach((a) => {
       const tr = document.createElement("tr"); tr.dataset.id = a._id;
       const st = stDe(a); const concluida = st === "Concluida" || st === "Concluida com atraso";
       // V 2.92 (Alexandre): ação cancelada e ação incluída manualmente (pode ser excluída aqui).
@@ -11242,6 +11264,17 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       tbody.appendChild(tr);
     });
     tb.appendChild(tbody); wrap.appendChild(tb); raiz.appendChild(wrap);
+    if (vis.length > _lim) {
+      const mais = h("div", "plano-mostrar-mais"); mais.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center;margin:12px 0";
+      mais.appendChild(h("span", "plano-nota", `Mostrando ${_lim} de ${vis.length}. Use os filtros e a busca para encontrar mais rápido.`));
+      const bMais = h("button", "btn-cad-secundario", `Mostrar mais (+${LOTE_PLANO})`); bMais.type = "button";
+      bMais.addEventListener("click", () => { f._limite = _lim + LOTE_PLANO; renderPlanoLista(true); });
+      mais.appendChild(bMais);
+      const bTodas = h("button", "btn-cad-secundario", "Mostrar todas"); bTodas.type = "button";
+      bTodas.addEventListener("click", () => { f._limite = vis.length; renderPlanoLista(true); });
+      mais.appendChild(bTodas);
+      raiz.appendChild(mais);
+    }
   }
   function mostrarAvisoPlano(msg) {
     const raiz = document.getElementById("plano-lista"); if (!raiz) return;
@@ -11260,7 +11293,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     let msg;
     try { await window.BI.DB.salvar("planoAcao", a._id, dados); msg = "Conclusão aprovada."; }
     catch (e) { msg = "Não foi possível aprovar: " + (e && e.message ? e.message : String(e)); }
-    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+    agendarRerender(); renderPlanoLista(true); mostrarAvisoPlano(msg);
   }
   // V 2.92 (Alexandre): cancelar uma ação — exige justificativa por escrito (mín. 10 caracteres).
   async function cancelarAcao(a) {
@@ -11275,7 +11308,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     let msg;
     try { await window.BI.DB.salvar("planoAcao", a._id, dados); msg = "Ação cancelada."; }
     catch (e) { msg = "Não foi possível cancelar: " + (e && e.message ? e.message : String(e)); }
-    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+    agendarRerender(); renderPlanoLista(true); mostrarAvisoPlano(msg);
   }
   // V 2.92: reativar uma ação cancelada — volta para Não iniciada (ou Em andamento, se tiver prazo).
   async function reativarAcao(a) {
@@ -11287,7 +11320,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     let msg;
     try { await window.BI.DB.salvar("planoAcao", a._id, dados); msg = "Ação reativada."; }
     catch (e) { msg = "Não foi possível reativar: " + (e && e.message ? e.message : String(e)); }
-    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+    agendarRerender(); renderPlanoLista(true); mostrarAvisoPlano(msg);
   }
   // V 2.92: excluir uma ação INCLUÍDA MANUALMENTE (o backend recusa ações vindas de avaliação).
   async function excluirAcaoManual(a) {
@@ -11299,7 +11332,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     let msg;
     try { await window.BI.DB.excluir("planoAcao", a._id); msg = "Ação excluída."; }
     catch (e) { msg = "Não foi possível excluir: " + (e && e.message ? e.message : String(e)); }
-    renderizarTudo(); renderPlanoLista(true); mostrarAvisoPlano(msg);
+    agendarRerender(); renderPlanoLista(true); mostrarAvisoPlano(msg);
   }
   async function salvarCampoPlano(a, campo, valor) {
     const dados = semInternos(a);
@@ -11317,7 +11350,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       msg = campo === "_limparResp" ? "Responsável, e-mail e prazo excluídos. A ação voltou para “Não iniciada”." : campo === "_reenviarAcao" ? `E-mail reenviado para ${email}.` : campo === "E-mail Responsavel" && email ? `Salvo · e-mail enviado para ${email}.` : campo === "E-mail Responsavel" ? "Salvo · o responsável deixa de receber e-mails desta ação." : campo === "Dt Programada" && !valor && a["E-mail Responsavel"] ? "Salvo · sem prazo, o e-mail foi retirado." : "Salvo.";
     } catch (e) { msg = "Não foi possível salvar: " + (e && e.message ? e.message : String(e)); }
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    renderizarTudo();
+    agendarRerender();
     renderPlanoLista(true);
     mostrarAvisoPlano(msg);
   }

@@ -2,6 +2,24 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.1 — 08/12/2026
+
+**Dois acertos relatados: fatores "fantasmas" em "sem graduação" e cases salvando incompletos.**
+
+- **Fatores "Iluminação" que aparecem em "revisar" mas não existem na AEP (relato da Vivian — Gerdau/Porto-Vitória).** Causa: esses registros têm o nome de fator **"Iluminação"**, mas o catálogo do checklist usa **"Condições visuais precárias (iluminação insuficiente)"**. O Inventário de Riscos desenha uma linha por fator do catálogo e casa por **nome exato** — então um fator com nome fora do catálogo **nunca aparece na AEP** (e o "Abrir" não acha nada), mas ficava na notificação. Correção: a notificação "sem graduação / criticidade / segmento" passa a **ignorar fatores de AEP cujo (Grupo, Fator) não existe no catálogo** (não dá para corrigi-los pela tela mesmo). No ambiente atual isso tira 30 avisos falsos (28 Gerdau — incluindo os 7 da Vivian, 1 Kimberly, 1 Tenaris). *(Esses registros com nome abreviado — 140 "Iluminação", 23 "Ruído", 6 lixo "Existe Fator de Risco?" — podem ser normalizados/limpos no banco à parte, sob confirmação; a maioria tem graduação e conta nos gráficos pelo posto.)*
+- **Cases salvando incompletos (posto, descrições, risco atual, ação vinculada em branco).** Causa: o formulário de case era **reconstruído do zero a cada `render()`** — inclusive em re-render de **segundo plano** (sincronização ao voltar para a aba, atualização de outra coleção). Isso recriava o formulário a partir do registro salvo e **apagava os campos ainda não salvos**. Correção: o formulário (1) **não é reconstruído enquanto o usuário está digitando nele** e (2) **mantém uma cópia de trabalho persistente** entre re-renders, zerada só quando o usuário salva, cancela ou abre outro case. Agora o que é preenchido não se perde.
+
+## V 2.99 — 08/12/2026
+
+**Desempenho — Plano de Ação e salvamento mais rápidos.** Relatos de lentidão para carregar/salvar com o volume atual de dados (planoAcao ~13 mil ações, fatorRisco ~8,9 mil). Diagnóstico ao vivo (sem alterar nada): a aba de Plano de Ação desenhava **todas as ~13 mil linhas de uma vez** (cada uma com campos de edição) e, a cada salvamento, ainda disparava **duas renderizações completas** (uma síncrona + a agrupada). Correções, sem perder nenhuma informação:
+
+- **Lista do Plano de Ação em lotes.** A lista passa a desenhar **150 ações por vez**, com botões **“Mostrar mais (+150)”** e **“Mostrar todas”**. Os contadores por status, os filtros e a busca continuam sobre o **total filtrado** (nada muda nos números) — só o desenho da tabela é paginado, o que elimina o travamento ao abrir/editar.
+- **Sem renderização dupla ao salvar.** Salvar, cancelar, reativar, excluir ou aprovar uma ação deixou de disparar uma renderização completa síncrona redundante; o re-render pesado agora é **agrupado** (como já era para as atualizações do banco). O valor salvo aparece na hora na lista.
+- **Filtros do Plano instantâneos.** Trocar Cliente/Unidade/Setor/Status ou buscar não dispara mais a renderização global (esses filtros são locais à lista) — responde na hora.
+- O conteúdo, os cálculos e os gráficos continuam idênticos; a mudança é só de desempenho/responsividade.
+
+> Observação sobre o tempo para **entrar** no sistema: a medição mostrou que o maior peso na primeira carga é o **“cold start”** do servidor (as funções do Azure “acordando”) somado ao volume de dados; isso se resolve no lado da infraestrutura (manter o backend aquecido / plano com “Always On”), não no código do site. Posso detalhar essa recomendação à parte.
+
 ## V 2.98 — 08/12/2026
 
 **Geração de laudo (AEP e AET) não trava mais a página.** Relato do Alexandre: ao gerar o laudo, a aba congelava e o navegador perguntava “aguardar ou sair da página”.

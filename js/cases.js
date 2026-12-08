@@ -67,6 +67,14 @@
 
   let filtroStatus = "todos";
   let editId = null;
+  // V 2.99.1 (Alexandre): cópia de TRABALHO do formulário de case, persistente entre re-renders.
+  // Antes, o form era reconstruído do zero a cada render() (inclusive em re-render de SEGUNDO PLANO —
+  // sincronização ao voltar para a aba, atualização de outra coleção), recriando o objeto a partir do
+  // registro salvo e PERDENDO os campos ainda não salvos (posto, descrições, risco atual, vínculo).
+  // Caso relatado: ergonomistas preenchiam tudo e o case salvava incompleto. Agora o form reusa esta
+  // cópia enquanto está aberto, e só zera quando o usuário salva, cancela ou abre outro.
+  let formTrab = null, formTrabId = null;
+  function resetFormTrab() { formTrab = null; formTrabId = null; }
   // V 2.58 (Alexandre): visualização em LINHAS; clicar na linha expande a mídia/ações.
   let expandedId = null;
   const MESES_EXT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -75,6 +83,12 @@
   function render() {
     const grade = document.getElementById("grade-cases");
     if (!grade) return;
+    // V 2.99.1: não reconstruir o formulário enquanto o usuário digita nele (um re-render de segundo
+    // plano apagaria o que ele está preenchendo). Se o foco está num campo do form aberto, adia.
+    if (editId) {
+      const a = document.activeElement;
+      if (a && grade.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    }
     grade.innerHTML = "";
     if (!ehEquipe()) { grade.appendChild(cartao("Cases", h("div", "coord-vazio", "Área restrita à equipe ElevaLife."))); return; }
 
@@ -83,7 +97,7 @@
     const cab = h("div", "cadastro-cabecalho"); cab.appendChild(h("div", "cartao-titulo", "Cases"));
     const acoes = h("div", "kpi-ctrls");
     const bNovo = h("button", "btn-cad-primario", editId === "novo" ? "Fechar" : "+ Novo case"); bNovo.type = "button";
-    bNovo.addEventListener("click", () => { editId = (editId === "novo" ? null : "novo"); render(); });
+    bNovo.addEventListener("click", () => { editId = (editId === "novo" ? null : "novo"); resetFormTrab(); render(); });
     acoes.appendChild(bNovo);
     if (podeAprovar()) { const bAp = h("button", "btn-cad-secundario", "Aprovadores"); bAp.type = "button"; bAp.addEventListener("click", () => abrirAprovadores()); acoes.appendChild(bAp); }
     cab.appendChild(acoes); box.appendChild(cab);
@@ -122,7 +136,7 @@
       tr.appendChild(h("td", null, c.EmailErgonomista || "—"));
       const tdSt = h("td"); tdSt.appendChild(h("span", "case-badge case-" + st.toLowerCase(), st)); tr.appendChild(tdSt);
       tr.appendChild(h("td", "case-exp-ind", aberto ? "▲" : "▼"));
-      tr.addEventListener("click", () => { expandedId = aberto ? null : id; if (!aberto && editId && editId !== id) editId = null; render(); });
+      tr.addEventListener("click", () => { expandedId = aberto ? null : id; if (!aberto && editId && editId !== id) { editId = null; resetFormTrab(); } render(); });
       tbody.appendChild(tr);
       if (aberto) { const trD = h("tr", "case-detalhe-row"); const td = h("td"); td.colSpan = 8; td.appendChild(detalheCase(c)); trD.appendChild(td); tbody.appendChild(trD); }
     });
@@ -181,7 +195,7 @@
     if (podeAprovar() && st !== "Aprovado") { const b = h("button", "btn-cad-primario", "Aprovar"); b.type = "button"; b.addEventListener("click", () => mudarStatus(c, "Aprovado")); rod.appendChild(b); }
     if (podeAprovar() && st !== "Reprovado") { const b = h("button", "btn-cad-secundario", "Reprovar"); b.type = "button"; b.addEventListener("click", () => mudarStatus(c, "Reprovado")); rod.appendChild(b); }
     if (ehAdmin() || norm(c.EmailErgonomista) === norm(emailAtual())) {
-      const be = h("button", "btn-acao-linha btn-acao-editar", "Editar"); be.type = "button"; be.addEventListener("click", () => { editId = id; render(); }); rod.appendChild(be);
+      const be = h("button", "btn-acao-linha btn-acao-editar", "Editar"); be.type = "button"; be.addEventListener("click", () => { editId = id; resetFormTrab(); render(); }); rod.appendChild(be);
       const bx = h("button", "btn-acao-linha", "Excluir"); bx.type = "button"; bx.addEventListener("click", () => excluir(c)); rod.appendChild(bx);
     }
     box.appendChild(rod);
@@ -206,8 +220,16 @@
   // ---- formulário de case
   function formCase(id) {
     const novo = id === "novo";
-    const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", AcaoVinculadaId: "", AcaoVinculadaLabel: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", DescricaoAntes: "", DescricaoDepois: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
-    const l = Object.assign({}, base);
+    // V 2.99.1: reusa a cópia de trabalho se já houver uma aberta para este case (sobrevive a
+    // re-renders de segundo plano). Só cria do zero (a partir do registro salvo) na primeira abertura.
+    let l;
+    if (formTrab && formTrabId === id) {
+      l = formTrab;
+    } else {
+      const base = novo ? { Cliente: "", Unidade: "", PostoTrabalho: "", AcaoVinculadaId: "", AcaoVinculadaLabel: "", DataCase: hojeISO(), RiscoAntigo: "", RiscoAtual: "", ImpactoTipo: IMPACTOS[0], ImpactoDesc: "", MidiaAntesChave: "", MidiaAntesTipo: "", MidiaDepoisChave: "", MidiaDepoisTipo: "", DescricaoAntes: "", DescricaoDepois: "", Status: "Pendente" } : Object.assign({}, docs().find((d) => (d._id || d.id) === id));
+      l = Object.assign({}, base);
+      formTrab = l; formTrabId = id;
+    }
     const box = h("div", "cartao col-12");
     box.appendChild(h("div", "cartao-titulo", novo ? "Novo case" : "Editar case"));
     const grid = h("div", "case-form");
@@ -290,10 +312,10 @@
         if (!novo) { doc.AprovadoPor = l.AprovadoPor || ""; doc.AprovadoEm = l.AprovadoEm || ""; }
         await DB().salvar("caseErgo", novo ? null : id, doc, novo);
         await DB().recarregar(["caseErgo"]);
-        editId = null; if (BI.avisar) BI.avisar("Case salvo."); render();
+        editId = null; resetFormTrab(); if (BI.avisar) BI.avisar("Case salvo."); render();
       } catch (e) { console.error("case salvar", e); msg.textContent = "Erro ao salvar: " + (e && e.message ? e.message : e); msg.style.color = "#C62828"; bSalvar.disabled = false; }
     });
-    const bCanc = h("button", "btn-cad-secundario", "Cancelar"); bCanc.type = "button"; bCanc.addEventListener("click", () => { editId = null; render(); });
+    const bCanc = h("button", "btn-cad-secundario", "Cancelar"); bCanc.type = "button"; bCanc.addEventListener("click", () => { editId = null; resetFormTrab(); render(); });
     rod.appendChild(bSalvar); rod.appendChild(bCanc); rod.appendChild(msg); box.appendChild(rod);
     return box;
   }

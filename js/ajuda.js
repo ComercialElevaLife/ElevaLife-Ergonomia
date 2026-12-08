@@ -587,6 +587,20 @@
 
   const HISTORICO = [
     {
+      versao: "2.99.1", data: "08/12/2026",
+      itens: [
+        "Correção — notificação “sem graduação”: fatores de AEP com nome fora do catálogo do checklist (ex.: “Iluminação”, quando o catálogo usa “Condições visuais precárias (iluminação insuficiente)”) não aparecem no Inventário e não dá para corrigi-los pela tela, mas ficavam na lista de revisão. Agora são ignorados nessas notificações (relato da Vivian, Gerdau).",
+        "Correção — cases salvando incompletos: o formulário de case era reconstruído a cada re-render (inclusive em segundo plano, ao voltar para a aba), apagando os campos ainda não salvos (posto, descrições, risco atual, vínculo). Agora o formulário não se reconstrói enquanto está sendo preenchido e preserva o que foi digitado entre re-renders.",
+      ],
+    },
+    {
+      versao: "2.99", data: "08/12/2026",
+      itens: [
+        "Desempenho — Plano de Ação: a lista tinha milhares de ações e desenhava todas de uma vez (com campos de edição), travando a aba. Agora desenha em lotes de 150, com “Mostrar mais” e “Mostrar todas”; contadores, filtros e busca seguem sobre o total filtrado (os números não mudam).",
+        "Desempenho — salvamento: salvar/cancelar/reativar/excluir/aprovar uma ação não dispara mais uma renderização completa redundante (o re-render pesado é agrupado), e os filtros locais do Plano respondem na hora. Conteúdo, cálculos e gráficos idênticos — só mais rápido.",
+      ],
+    },
+    {
       versao: "2.98", data: "08/12/2026",
       itens: [
         "Desempenho — geração de laudo (AEP e AET) não trava mais a página: o desenho do PDF era totalmente síncrono (duas passadas + empacotamento), então a aba congelava e o navegador perguntava “aguardar ou sair”. Agora a geração cede a thread entre as passadas e a cada poucos postos/blocos; a tela repinta, segue responsiva e mostra o progresso (ex.: “posto 12/45”, “montando PDF”, “montando Word”). O conteúdo do laudo é idêntico — a mudança é só de responsividade.",
