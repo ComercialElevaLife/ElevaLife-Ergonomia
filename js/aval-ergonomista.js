@@ -165,7 +165,10 @@
       const tr = h("tr");
       const r = calcular(a.Itens || {});
       [a.Ergonomista || a.EmailErgonomista || "-", a.Ciclo || "-", dataBR(a["Data Avaliacao"]) || "-"].forEach((x) => tr.appendChild(h("td", null, x)));
-      const tdN = h("td"); const pil = h("span", "plano-pilula", r.notaFinal == null ? "—" : num1(r.notaFinal)); pil.style.background = corNota(r.notaFinal); pil.style.color = "#fff"; tdN.appendChild(pil); tr.appendChild(tdN);
+      const tdN = h("td");
+      if (a.NaoAvaliado) { const pil = h("span", "plano-pilula", "Não avaliado"); pil.style.background = "#8a7a78"; pil.style.color = "#fff"; if (a["Motivo Nao Avaliado"]) pil.title = a["Motivo Nao Avaliado"]; tdN.appendChild(pil); }
+      else { const pil = h("span", "plano-pilula", r.notaFinal == null ? "—" : num1(r.notaFinal)); pil.style.background = corNota(r.notaFinal); pil.style.color = "#fff"; tdN.appendChild(pil); }
+      tr.appendChild(tdN);
       tr.appendChild(h("td", null, a.Avaliador || "-"));
       const tdA = h("td", "aet-acoes-linha");
       const bAbrir = h("button", "btn-cad-secundario", admin ? "Abrir" : "Ver"); bAbrir.type = "button"; bAbrir.addEventListener("click", () => { estado.modo = "editor"; estado.editando = a._id || a.id; abrir(area); }); tdA.appendChild(bAbrir);
@@ -203,6 +206,8 @@
     // modelo de trabalho (cópia)
     const st = existente ? JSON.parse(JSON.stringify(existente)) : { Ciclo: BI.AvalErgo.CICLOS[0], "Data Avaliacao": hojeISO(), Versao: VERSAO_CATALOGO, Itens: {} };
     st.Itens = st.Itens || {};
+    st.NaoAvaliado = !!st.NaoAvaliado; // V 2.96: dispensa de avaliação no ciclo
+    const secoesEixos = []; // seções de eixos, p/ esconder quando "não avaliar"
     const podeEditar = admin;
 
     const box = h("div", "cartao col-12");
@@ -236,6 +241,22 @@
     const campoData = h("label", "aet-campo"); campoData.appendChild(h("span", "aet-rot", "Data da avaliação *"));
     const inpD = h("input"); inpD.type = "date"; inpD.value = st["Data Avaliacao"] || hojeISO(); inpD.disabled = !podeEditar; inpD.addEventListener("input", () => { st["Data Avaliacao"] = inpD.value; }); campoData.appendChild(inpD); grade.appendChild(campoData);
     box.appendChild(grade);
+
+    // ---- V 2.96 (Alexandre): "Não avaliar este ergonomista neste ciclo" (dispensa).
+    // Registra a dispensa com justificativa, satisfaz o ciclo obrigatório (sai das
+    // pendências/lembretes do coordenador) e NÃO gera nota.
+    const blocoDisp = h("div"); blocoDisp.style.cssText = "margin:10px 0 2px;padding:10px 12px;border:1px dashed var(--linha,#e5d8d8);border-radius:10px";
+    const lblChk = h("label"); lblChk.style.cssText = "display:flex;align-items:center;gap:8px;font-weight:600;cursor:" + (podeEditar ? "pointer" : "default");
+    const chkDisp = h("input"); chkDisp.type = "checkbox"; chkDisp.checked = st.NaoAvaliado; chkDisp.disabled = !podeEditar;
+    lblChk.appendChild(chkDisp); lblChk.appendChild(h("span", null, "Não avaliar este ergonomista neste ciclo"));
+    blocoDisp.appendChild(lblChk);
+    blocoDisp.appendChild(h("p", "aet-nota", "Marque quando o ergonomista não será avaliado no ciclo (ex.: admitido há pouco, afastamento/férias, sem atividade no período). O ciclo sai das pendências e dos lembretes do coordenador, sem gerar nota."));
+    const campoJust = h("label", "aet-campo aet-campo--largo"); campoJust.appendChild(h("span", "aet-rot", "Motivo da não avaliação *"));
+    const taJust = h("textarea"); taJust.rows = 2; taJust.value = st["Motivo Nao Avaliado"] || ""; taJust.disabled = !podeEditar; taJust.placeholder = "Explique por que o ergonomista não será avaliado neste ciclo";
+    taJust.style.cssText = "width:100%;padding:6px 8px;border:1px solid var(--linha,#e5d8d8);border-radius:6px;font:inherit";
+    taJust.addEventListener("input", () => { st["Motivo Nao Avaliado"] = taJust.value; });
+    campoJust.appendChild(taJust); blocoDisp.appendChild(campoJust);
+    box.appendChild(blocoDisp);
 
     // ---- painel de nota (atualiza ao preencher)
     const painel = h("div", "aval-erg-resumo"); painel.style.cssText = "margin:12px 0;padding:12px 14px;border:1px solid var(--linha,#e5d8d8);border-radius:10px;background:var(--fundo-suave,#f5efea)";
@@ -289,8 +310,19 @@
         marcarEvid();
         sec.appendChild(linha);
       });
-      box.appendChild(sec);
+      box.appendChild(sec); secoesEixos.push(sec);
     });
+
+    // V 2.96: alterna a visibilidade conforme a dispensa ("não avaliar neste ciclo")
+    function aplicarDispensa() {
+      const on = !!st.NaoAvaliado;
+      campoJust.style.display = on ? "" : "none";
+      painel.style.display = on ? "none" : "";
+      legenda.style.display = on ? "none" : "";
+      secoesEixos.forEach((s) => { s.style.display = on ? "none" : ""; });
+    }
+    chkDisp.addEventListener("change", () => { st.NaoAvaliado = chkDisp.checked; aplicarDispensa(); });
+    aplicarDispensa();
 
     // ---- salvar
     if (podeEditar) {
@@ -299,18 +331,25 @@
       const bSalvar = h("button", "btn-cad-primario", existente ? "Salvar alterações" : "Salvar avaliação"); bSalvar.type = "button";
       bSalvar.addEventListener("click", async () => {
         if (!st.EmailErgonomista) { msg.textContent = "Escolha o ergonomista avaliado."; msg.style.color = "#C62828"; return; }
-        // exige evidência nos itens com nota ≤ 45
-        const faltaEvid = EIXOS.flatMap((e) => e.itens).find(([num]) => { const it = st.Itens[num]; const p = it && pontosDoNivel(it.nivel); return p != null && p <= 45 && !String(it.evidencia || "").trim(); });
-        if (faltaEvid) { msg.textContent = `O item ${faltaEvid[0]} tem nota ≤ 45 e precisa de evidência escrita.`; msg.style.color = "#C62828"; if (refsEvid[faltaEvid[0]]) refsEvid[faltaEvid[0]].focus(); return; }
+        if (st.NaoAvaliado) {
+          // dispensa: exige justificativa, dispensa o checklist/evidências
+          if (String(st["Motivo Nao Avaliado"] || "").trim().length < 5) { msg.textContent = "Informe o motivo da não avaliação (mínimo 5 caracteres)."; msg.style.color = "#C62828"; taJust.focus(); return; }
+        } else {
+          // exige evidência nos itens com nota ≤ 45
+          const faltaEvid = EIXOS.flatMap((e) => e.itens).find(([num]) => { const it = st.Itens[num]; const p = it && pontosDoNivel(it.nivel); return p != null && p <= 45 && !String(it.evidencia || "").trim(); });
+          if (faltaEvid) { msg.textContent = `O item ${faltaEvid[0]} tem nota ≤ 45 e precisa de evidência escrita.`; msg.style.color = "#C62828"; if (refsEvid[faltaEvid[0]]) refsEvid[faltaEvid[0]].focus(); return; }
+        }
         bSalvar.disabled = true; msg.textContent = "Salvando…"; msg.style.color = "";
         try {
-          const r = calcular(st.Itens);
+          const r = st.NaoAvaliado ? null : calcular(st.Itens);
           const ident = BI.DB.estado.identidade;
           const doc = {
             EmpresaId: "GLOBAL", EmailErgonomista: String(st.EmailErgonomista).toLowerCase(), Ergonomista: st.Ergonomista || st.EmailErgonomista,
             Ciclo: st.Ciclo, "Data Avaliacao": st["Data Avaliacao"], Versao: VERSAO_CATALOGO,
-            Avaliador: (ident && (ident.nome || ident.email)) || "", Itens: st.Itens,
-            "Nota Final": r.notaFinal, "Nota Bloco A": r.notaBloco.A.nota, "Nota Bloco B": r.notaBloco.B.nota, Cobertura: r.cobertura,
+            Avaliador: (ident && (ident.nome || ident.email)) || "",
+            NaoAvaliado: !!st.NaoAvaliado, "Motivo Nao Avaliado": st.NaoAvaliado ? String(st["Motivo Nao Avaliado"] || "").trim() : null,
+            Itens: st.NaoAvaliado ? {} : st.Itens,
+            "Nota Final": r ? r.notaFinal : null, "Nota Bloco A": r ? r.notaBloco.A.nota : null, "Nota Bloco B": r ? r.notaBloco.B.nota : null, Cobertura: r ? r.cobertura : null,
           };
           const id = existente ? (existente._id || existente.id) : null;
           await BI.DB.salvar("avaliacaoErgonomista", id, doc, !existente);
@@ -479,9 +518,11 @@
     const mediaA = med(comNota.map((x) => x.r.notaBloco.A.nota).filter((v) => v != null));
     const mediaB = med(comNota.map((x) => x.r.notaBloco.B.nota).filter((v) => v != null));
     // KPIs
+    const dispensados = latest.filter((a) => a.NaoAvaliado); // V 2.96: dispensas no período
     const kg = h("div", "coord-kpis");
     kg.appendChild(kpiTile(String(todas.length), "Avaliações no período"));
-    kg.appendChild(kpiTile(String(latest.length), "Ergonomistas avaliados"));
+    kg.appendChild(kpiTile(String(comNota.length), "Ergonomistas avaliados"));
+    if (dispensados.length) kg.appendChild(kpiTile(String(dispensados.length), "Não avaliados (dispensa)", "#8a7a78"));
     kg.appendChild(kpiTile(mediaGeral == null ? "—" : num1(mediaGeral), "Nota média geral", corNota(mediaGeral)));
     kg.appendChild(kpiTile(mediaA == null ? "—" : num1(mediaA), "Média Bloco A (técnico)", corNota(mediaA)));
     kg.appendChild(kpiTile(mediaB == null ? "—" : num1(mediaB), "Média Bloco B (DNA 2.0)", corNota(mediaB)));

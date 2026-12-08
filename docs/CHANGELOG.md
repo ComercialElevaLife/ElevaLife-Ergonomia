@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.96 — 08/12/2026
+
+**Avaliação de Ergonomistas: opção “Não avaliar neste ciclo” (dispensa).** No editor da avaliação (Coordenação → Avaliação de Ergonomistas), o coordenador pode marcar **“Não avaliar este ergonomista neste ciclo”** e informar um **motivo** (obrigatório, mín. 5 caracteres). Serve para casos como admissão recente, afastamento/férias ou sem atividade no período.
+
+- Ao marcar, o checklist e o cálculo de nota ficam ocultos — a dispensa **não gera nota**.
+- A dispensa **satisfaz o ciclo obrigatório**: aquele ergonomista sai das **pendências** e dos **lembretes** do coordenador (sino e e-mails do job trimestral), porque passa a existir um registro no ciclo.
+- Na lista aparece a tag **“Não avaliado”** (com o motivo no tooltip); no painel ele é contado em **“Não avaliados (dispensa)”** e fica fora do ranking e das médias de nota.
+- Reversível: basta desmarcar e preencher o checklist normalmente. Nenhum dado existente foi alterado.
+
 ## V 2.95 — 08/12/2026
 
 **Correção: “Evolução do risco” mostrava “Reavaliação no inventário de riscos” sem a ergonomista ter feito nada.** Caso relatado pelo Alexandre (histórico do risco Moderado→Alto em 24/11/2026 que a ergonomista não fez).

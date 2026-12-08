@@ -285,7 +285,7 @@
       perfis: "Administrador (coordenação). “Avaliação de Ergonomistas” também é visível ao Consultor (a própria).",
       passos: [
         "Contabilidade de tempo: tempo ativo de edição por login e por empresa (cadastro, AEP, AET) — ajuda a dimensionar a operação.",
-        "Avaliação de Ergonomistas: o coordenador registra a avaliação de desempenho de cada ergonomista; o avaliado vê apenas a própria.",
+        "Avaliação de Ergonomistas: o coordenador registra a avaliação de desempenho de cada ergonomista; o avaliado vê apenas a própria. É obrigatória a cada 3 meses (1º ciclo fecha em dez/2026). Quando o ergonomista não será avaliado no ciclo (admissão recente, afastamento, sem atividade), marque “Não avaliar este ergonomista neste ciclo” e informe o motivo — isso registra a dispensa, não gera nota e tira o ciclo das pendências/lembretes.",
         "Painel de avaliações: consolida a equipe — ranking dos ergonomistas e evolução ano a ano.",
         "KPIs recorrentes: em “Preenchimento KPI recorrentes”, o coordenador lança os indicadores do período; em “Dashboard KPI Recorrentes”, vê os resultados; “Inconsistências Sólides” aponta divergências a corrigir.",
         "Riscos do inventário (colunas Altíssimo…Trivial) no preenchimento: de dezembro/2026 em diante, cada mês já abre com os riscos e as linhas PUXADOS do mês anterior (novembro abastece dezembro, dezembro abastece janeiro/2027, e assim por diante). Enquanto você não editar um valor no mês, ele continua seguindo o mês anterior; ao digitar um número diferente, aquele valor passa a ser do mês. Linhas adicionadas ou removidas no mês anterior entram/saem automaticamente (uma linha que você remover à mão não volta).",
@@ -586,6 +586,12 @@
   ];
 
   const HISTORICO = [
+    {
+      versao: "2.96", data: "08/12/2026",
+      itens: [
+        "Avaliação de Ergonomistas: nova opção “Não avaliar este ergonomista neste ciclo” (dispensa). No editor, o coordenador marca a opção e informa um motivo obrigatório (admissão recente, afastamento/férias, sem atividade no período etc.). A dispensa não gera nota, satisfaz o ciclo obrigatório (tira o ergonomista das pendências e dos lembretes de avaliação) e aparece na lista como “Não avaliado” e no painel como “Não avaliados (dispensa)”, fora do ranking e das médias.",
+      ],
+    },
     {
       versao: "2.95", data: "08/12/2026",
       itens: [
