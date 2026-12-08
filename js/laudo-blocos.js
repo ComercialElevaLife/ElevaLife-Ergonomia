@@ -14,10 +14,15 @@
   const COR={wine:"8B3A42",deep:"5E2A30",mid:"A34E56",soft:"C99AA0",tint:"EBD9DB",ink:"3A2A2E",mut:"8A7A78",ln:"EADDE0",ok:"2E7D5B",teal:"3E7B7E",warn:"C9822B",bad:"B23A48",crit:"7E1F2C",g0:"8CCBEB",g1:"2E8B57",g2:"F2C230",g3:"C62828",g4:"6A3D9A"};
   const PDFL={W:595.28,H:841.89,ML:42,MR:42,TOP:54,BOT:52,get CW(){return this.W-this.ML-this.MR}};
   const hexRGB=h=>{ h=String(h||"3A2A2E").replace("#",""); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; };
-  function renderPDF(blocos,opc){
+  // V 2.98 (Alexandre): geração do PDF do AET não trava mais a aba. O desenho era 100% síncrono
+  // (duas passadas + output), então a página "congelava" e o navegador perguntava "aguardar ou sair".
+  // Agora cedemos a thread entre blocos e entre as passadas — a tela repinta e segue responsiva.
+  async function renderPDF(blocos,opc){
     const jsPDFC=window.jspdf&&window.jspdf.jsPDF; if(!jsPDFC) throw new Error("O gerador de PDF não carregou. Recarregue a página.");
     let mapa={paginas:[],total:0};
-    const desenhar=(final)=>{
+    const ceder=()=>new Promise(r=>setTimeout(r));
+    const aoProgresso=typeof opc.aoProgresso==="function"?opc.aoProgresso:null;
+    const desenhar=async(final)=>{
       const doc=new jsPDFC({unit:"pt",format:"a4",compress:true});
       let temFontes=false; try{ if(window.BI&&BI.registrarFontesPDF){ BI.registrarFontesPDF(doc); temFontes=true; } }catch{}
       const FN=temFontes?"Montserrat":"helvetica", FT=temFontes?"MontserratAlternates":"helvetica";
@@ -108,7 +113,7 @@
       // V 2.52: modelo Unimed usa capa própria (logo do cliente, título cinza, bloco cadastral).
       if(opc.capa){ if(opc.unimed) BI.LaudoPadrao.capaUnimed(doc,opc.capa); else BI.LaudoPadrao.capa(doc,opc.capa); novaPag(); }
       // ---- corpo ----
-      blocos.forEach(b=>{ if(b.t==="fotos") fotos(b); else if(b.t==="p") paragrafo(b); else if(b.t==="h") titulo(b); else if(b.t==="tb") tabela(b); else if(b.t==="img") imagem(b); else if(b.t==="toc") sumario(); else if(b.t==="pb"){ if(y>TOP) novaPag(); } else if(b.t==="esp") { y+=b.h||8; } else if(b.t==="fech") fechamento(b); });
+      for(let _i=0;_i<blocos.length;_i++){ const b=blocos[_i]; if(b.t==="fotos") fotos(b); else if(b.t==="p") paragrafo(b); else if(b.t==="h") titulo(b); else if(b.t==="tb") tabela(b); else if(b.t==="img") imagem(b); else if(b.t==="toc") sumario(); else if(b.t==="pb"){ if(y>TOP) novaPag(); } else if(b.t==="esp") { y+=b.h||8; } else if(b.t==="fech") fechamento(b); if(_i%8===7){ if(final&&aoProgresso) aoProgresso(_i+1,blocos.length); await ceder(); } }
       // ---- cabeçalho e rodapé ----
       const total=doc.getNumberOfPages();
       // V 2.52: modelo Unimed usa cabeçalho próprio (logo do cliente à esquerda + SOU/Unimed à direita).
@@ -116,8 +121,10 @@
         else BI.LaudoPadrao.cabecalhoRodape(doc,{logoCor:opc.logo,titulo:opc.cabecalho,codigo:opc.codigo,revisao:opc.revisao,rodape:opc.rodape,desde:opc.capa?2:1}); }
       return {doc,tocPos,total};
     };
-    const p1=desenhar(false); mapa={paginas:p1.tocPos,total:p1.total};
-    const p2=desenhar(true);
+    const p1=await desenhar(false); mapa={paginas:p1.tocPos,total:p1.total};
+    await ceder();
+    const p2=await desenhar(true);
+    await ceder();
     const saida=p2.doc.output("blob"); try{ saida.totalPaginas=p2.total; }catch(e){}
     return saida;
   }

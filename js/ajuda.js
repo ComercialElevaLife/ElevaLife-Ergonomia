@@ -587,6 +587,12 @@
 
   const HISTORICO = [
     {
+      versao: "2.98", data: "08/12/2026",
+      itens: [
+        "Desempenho — geração de laudo (AEP e AET) não trava mais a página: o desenho do PDF era totalmente síncrono (duas passadas + empacotamento), então a aba congelava e o navegador perguntava “aguardar ou sair”. Agora a geração cede a thread entre as passadas e a cada poucos postos/blocos; a tela repinta, segue responsiva e mostra o progresso (ex.: “posto 12/45”, “montando PDF”, “montando Word”). O conteúdo do laudo é idêntico — a mudança é só de responsividade.",
+      ],
+    },
+    {
       versao: "2.97", data: "08/12/2026",
       itens: [
         "Correção — notificações que “não diminuíam”: uma importação de laudo em massa havia criado cópias repetidas de fatores do mesmo posto (sem graduação), e o contador não baixava mesmo preenchendo. A importação foi blindada para não duplicar (completa o fator já criado no mesmo processo em vez de criar outro) e as notificações de ajuste (sem graduação/criticidade/segmento) passaram a ser contadas por posto+fator(+segmento): cada uma aparece uma vez e, se qualquer cópia já estiver preenchida, sai da lista.",

@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.98 — 08/12/2026
+
+**Geração de laudo (AEP e AET) não trava mais a página.** Relato do Alexandre: ao gerar o laudo, a aba congelava e o navegador perguntava “aguardar ou sair da página”.
+
+- **Causa.** O desenho do PDF era 100% síncrono — duas passadas (medição + final) e o empacotamento final — sem devolver o controle ao navegador. Em laudos grandes (muitos postos/fotos), a thread principal ficava ocupada por muito tempo e o navegador acusava a aba como “não respondendo”.
+- **Correção.** A geração passou a **ceder a thread** entre as passadas, antes do empacotamento e a cada poucos postos/blocos. Assim o navegador **repinta e segue responsivo** durante a geração — sem o aviso de “aguardar ou sair”.
+- **Progresso ao vivo.** Enquanto gera, a mensagem mostra o andamento (ex.: “posto 12/45”, “montando PDF”, “montando Word”), deixando claro que está trabalhando, não travado.
+- **O conteúdo do laudo é idêntico** — a mudança é só de desempenho/responsividade; nada no PDF ou no Word muda. Vale para AEP e AET.
+
 ## V 2.97 — 08/12/2026
 
 **Notificações que “não diminuíam” + importação de laudo que duplicava fatores.** Caso relatado pela Sabrina (Ultragaz): várias notificações que não baixavam mesmo depois de ela atualizar tudo.

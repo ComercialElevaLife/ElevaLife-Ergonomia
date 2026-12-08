@@ -3593,8 +3593,21 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       btn.disabled = true;
       let geradoEAnexado = false;
       mostrarAviso("Gerando laudo...");
+      // V 2.98 (Alexandre): progresso ao vivo (a geração cede a thread, então a mensagem atualiza e a
+      // página não "congela"). Mostra "posto X/Y" durante o PDF e as fases de montagem/Word.
+      opcoes.aoProgresso = (fase, feito, total) => {
+        try {
+          const txt = fase === "medindo" ? "Gerando laudo… preparando"
+            : fase === "montando" ? "Gerando laudo… montando PDF"
+            : fase === "posto" ? `Gerando laudo… posto ${feito}/${total}`
+            : "Gerando laudo…";
+          mostrarAviso(txt);
+        } catch (e) { /* */ }
+      };
       try {
         const bufferPDF = await gerarLaudoPDF(opcoes);
+        mostrarAviso("Gerando laudo… montando Word");
+        await new Promise((r) => setTimeout(r));
         form._acoesLaudo = { ids: (opcoes.saida && opcoes.saida.acoes) || [], revisao: (form._campos["Revisao"] && form._campos["Revisao"].value) || "00" };
         // V 1.9: todo laudo sai em PDF e em Word (.docx editavel), do mesmo
         // conteudo (Editor de Texto). Se o Word falhar, nada e registrado.

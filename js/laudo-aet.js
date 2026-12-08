@@ -428,8 +428,13 @@
       bO.addEventListener("click", async () => {
         if (!estadoAba.executor && !estadoAba.rt) { estadoAba.msg = "Escolha o ergonomista executor ou o responsável técnico."; estadoAba.erro = true; renderAba(el); return; }
         estadoAba.gerando = true; estadoAba.erro = false; estadoAba.msg = "Gerando o laudo… (fotos e certificados podem levar alguns segundos)"; renderAba(el);
+        // V 2.98 (Alexandre): progresso ao vivo sem re-renderizar a aba inteira a cada passo (a geração
+        // cede a thread, então a mensagem atualiza e a página não "congela"). Atualiza só o nó de mensagem.
+        bO.disabled = true;
+        const noMsg = el.querySelector(".aet-msg");
+        const aoProgresso = (feito, total) => { try { if (noMsg) { noMsg.hidden = false; noMsg.textContent = total ? `Gerando o laudo… montando PDF (${Math.min(feito, total)}/${total})` : "Gerando o laudo…"; } } catch (e) { /* */ } };
         try {
-          const r = await gerar({ cliente: estadoAba.cliente, aets: selecionadas, recorte: Object.assign({}, estadoAba.recorte), executor: (BI.dados.ergonomista || []).find((e) => e._id === estadoAba.executor), responsavel: (BI.dados.ergonomista || []).find((e) => e._id === estadoAba.rt), instrumentos: certs.filter((c) => estadoAba.certs.has(c._id)) });
+          const r = await gerar({ cliente: estadoAba.cliente, aets: selecionadas, recorte: Object.assign({}, estadoAba.recorte), executor: (BI.dados.ergonomista || []).find((e) => e._id === estadoAba.executor), responsavel: (BI.dados.ergonomista || []).find((e) => e._id === estadoAba.rt), instrumentos: certs.filter((c) => estadoAba.certs.has(c._id)), aoProgresso });
           estadoAba.msg = r.registrado ? `Laudo ${r.codigo} (Rev. ${r.revisao}) gerado e registrado no histórico abaixo.${r.aviso ? " " + r.aviso : ""}` : `Laudo ${r.codigo} gerado. ${r.aviso || ""}`; estadoAba.erro = false;
         } catch (e) { console.error("laudo AET", e); estadoAba.msg = "Não foi possível gerar o laudo: " + (e && e.message ? e.message : e); estadoAba.erro = true; }
         estadoAba.gerando = false; renderAba(el);
@@ -557,7 +562,7 @@
     if (tema0) { PALp.vinho = [28, 117, 188]; PALp.vinhoE = [20, 87, 150]; PALp.vinhoM = [46, 134, 193]; CORp.wine = "1C75BC"; CORp.deep = "14579E"; CORp.tint = "E3EEF8"; CORp.mid = "2E86C1"; }
     let blob, blobWord = null;
     try {
-    blob = BI.LaudoBlocos.renderPDF(blocos, { toc: TOC, logo: logoCor, rodape, cabecalho, codigo, revisao, capa, unimed: uni, logoSou: uni ? (BI.LOGO_UNIMED || null) : null, logoCliente: logoCli });
+    blob = await BI.LaudoBlocos.renderPDF(blocos, { toc: TOC, logo: logoCor, rodape, cabecalho, codigo, revisao, capa, unimed: uni, logoSou: uni ? (BI.LOGO_UNIMED || null) : null, logoCliente: logoCli, aoProgresso: o.aoProgresso });
     const nPag = String(blob.totalPaginas || "");
     const trocarPag = (x) => (typeof x === "string" ? x.replace(/\{totalPaginas\}/g, nPag) : Array.isArray(x) ? x.map(trocarPag) : x && typeof x === "object" && !(x instanceof Blob) && !(x instanceof ArrayBuffer) && !ArrayBuffer.isView(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, trocarPag(v)])) : x);
       try { const ab = await BI.LaudoDocx.deBlocos(trocarPag(blocos), { capa, cabecalho, codigo, revisao, rodape, titulo: "Análise Ergonômica do Trabalho – " + cliente, palavras: "NR-17, AET, ergonomia" }); blobWord = ab instanceof Blob ? ab : new Blob([ab], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }); } catch (e) { console.error("Word AET", e); }

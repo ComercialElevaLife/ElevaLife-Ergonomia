@@ -339,8 +339,15 @@
     if (!jsPDFCtor) throw new Error("A biblioteca de geração de PDF não carregou (script externo bloqueado ou indisponível).");
     const { statusAcaoInfo, dadosAcao, Calc, Acoes, dados, T, modelo, nomeMatriz, escala, docCliente, cnpjLaudo, unidadesCliente, cadastralDe, hoje, avaliacoes, fatoresDoPosto, eliminadosDoPosto, doPosto, todosComEliminados, riscoDoPosto, TXT_RISCO_POSTO, resumoConclusao, pontuacoesDoNivel, NOTA_MATRIZ, contagemStatus, grau, pontos, rotCanon, acoesDe, responsavel, executor, assinantes, cacheImg, logoCliente, logoEleva, logoElevaCor, todosFatores, todasAcoes, concluidas, certificados, contaNivel, NIVEIS4, niveisMz, ordemNivel, contaNivelMz, maiorGrau, resumoNiveis, setoresAv, unidadesAv, periodo, emissao, codigo, revisao, vars, texto, linhasDe, celulas, mapaDe, titDe } = await preparar(opcoes);
 
+    // V 2.98 (Alexandre): geração não trava mais a página. O desenho do PDF é pesado e era 100%
+    // síncrono (duas passadas), então a aba "congelava" e o navegador perguntava "aguardar ou sair".
+    // Agora cedemos a thread entre as passadas, antes do output e a cada 2 postos — o navegador
+    // repinta, mantém a tela responsiva e atualiza o progresso. Não muda o conteúdo do laudo.
+    const ceder = () => new Promise((r) => setTimeout(r));
+    const aoProgresso = typeof opcoes.aoProgresso === "function" ? opcoes.aoProgresso : null;
+
     // ========================================================================
-    function construir(doc, mapa, final) {
+    async function construir(doc, mapa, final) {
       const W = doc.internal.pageSize.getWidth();
       const H = doc.internal.pageSize.getHeight();
       const L = W - M * 2;
@@ -793,7 +800,8 @@
       paragrafos("Avaliacoes Intro");
       let nFigura = 0;
       let unidadeCorrente = null; let unidadeIdx = 0;
-      avaliacoes.forEach((av, i) => {
+      for (let i = 0; i < avaliacoes.length; i++) {
+        const av = avaliacoes[i];
         const chavePosto = "s9p" + i;
         const fatores = fatoresDoPosto(av);
         if (i > 0) novaPagina(); else garantir(120);
@@ -920,7 +928,8 @@
           h3(titDe("p-eliminados", "Riscos eliminados neste posto"));
           tabela(["Fator de risco", "Segmento", "Eliminado em"], elim.map((f) => [f.Fator || "-", f["Segmento Corporal"] || "-", dataBR(f["Eliminado Em"])]), [44, 28, 28], { tam: 7.2 });
         }
-      });
+        if (i % 2 === 1 || i === avaliacoes.length - 1) { if (final && aoProgresso) aoProgresso("posto", i + 1, avaliacoes.length); await ceder(); }
+      }
 
       function statusAcao(a) { const m = statusAcaoInfo(a); return { t: m.rotulo, pilula: m.cor }; }
       function linhaAcao(a, grauFator, comSetor) {
@@ -1043,13 +1052,17 @@
 
     // passada 1 (mede) -> passada 2 (final com paginas certas)
     const mapa = { pags: {} };
+    if (aoProgresso) aoProgresso("medindo", 0, avaliacoes.length);
     const seco = new jsPDFCtor({ unit: "pt", format: "a4", orientation: "portrait" });
     if (BI.registrarFontesPDF) BI.registrarFontesPDF(seco);
-    construir(seco, mapa, false);
+    await construir(seco, mapa, false);
+    await ceder();
     const doc = new jsPDFCtor({ unit: "pt", format: "a4", orientation: "portrait" });
     if (BI.registrarFontesPDF) BI.registrarFontesPDF(doc);
     doc.setProperties({ title: `Avaliação Ergonômica Preliminar – ${opcoes.nomeCliente}`, author: "ElevaLife – S.I.G.E", subject: `Documento ${codigo}`, keywords: "AEP, NR-17, NR-01, ergonomia" });
-    construir(doc, mapa, true);
+    await construir(doc, mapa, true);
+    if (aoProgresso) aoProgresso("montando", avaliacoes.length, avaliacoes.length);
+    await ceder();
     return doc.output("arraybuffer");
   }
 
