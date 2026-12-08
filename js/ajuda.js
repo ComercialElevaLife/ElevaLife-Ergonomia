@@ -587,6 +587,13 @@
 
   const HISTORICO = [
     {
+      versao: "2.99.3", data: "08/12/2026",
+      itens: [
+        "Carregamento mais rápido em internet lenta: o sistema passa a abrir na hora com a cópia local da última visita e atualizar da API em segundo plano (antes esperava todas as requisições). No primeiro acesso, sem cópia, o comportamento é o de antes.",
+        "Deixa de “nem carregar” com rede ruim: cada requisição ganhou timeout de 45s — uma requisição pendurada não trava mais o carregamento; cai para a cópia local daquela parte. Sem mudança de conteúdo, só desempenho.",
+      ],
+    },
+    {
       versao: "2.99.2", data: "08/12/2026",
       itens: [
         "Benchmark — escopo por permissão: o ergonomista (Consultor) passa a ver no benchmark só o(s) cliente(s) da carteira dele e a(s) unidade(s) a que está vinculado (antes a equipe via todas as empresas por nome). O Administrador continua vendo todas; o cliente, só a própria. A régua/base anônima segue contra a base inteira para todos.",

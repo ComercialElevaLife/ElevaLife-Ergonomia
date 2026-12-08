@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.3 — 08/12/2026
+
+**Carregamento muito mais rápido em internet lenta (e deixa de "nem carregar").** Relato: ergonomistas com internet mais lenta reclamando da demora e, às vezes, o sistema não carregava.
+
+- **Abertura rápida (abre com a cópia local e atualiza depois).** O sistema já guardava uma cópia local dos dados (para funcionar offline), mas só a usava quando a internet caía. Agora, havendo cópia da última visita, o sistema **abre na hora com ela** e **atualiza da API em segundo plano** — em vez de ficar no "carregando…" esperando todas as ~38 requisições. No primeiro acesso (sem cópia) o comportamento é o de antes.
+- **Timeout por requisição.** Antes, uma requisição **pendurada** (internet de campo que oscila) podia travar o carregamento pra sempre — daí o "nem carrega". Agora, passados 45s, a requisição é abortada e cai para a cópia local daquela coleção, então o sistema abre mesmo com a rede ruim.
+- Sem mudança de conteúdo nem de dados — é só desempenho/robustez de carregamento. O indicador de "sem internet" continua só aparecendo quando realmente não há rede.
+
 ## V 2.99.2 — 08/12/2026
 
 **Benchmark: 2 melhorias.**

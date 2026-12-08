@@ -354,7 +354,15 @@
 
   async function recarregarColecaoApi(chave) {
     try {
-      const resp = await fetch("/api/" + encodeURIComponent(chave), { credentials: "same-origin" });
+      // V 2.99.3 (Alexandre): timeout por requisição. Em internet de campo lenta/instável, uma
+      // requisição podia ficar PENDURADA pra sempre e o app "nem carregava". Agora, passados 45s,
+      // a requisição é abortada e cai como falha de rede (usa a cópia local da coleção, se houver).
+      const ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) { /* */ } }, 45000) : null;
+      let resp;
+      try {
+        resp = await fetch("/api/" + encodeURIComponent(chave), { credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined });
+      } finally { if (tid) clearTimeout(tid); }
       if (!resp.ok) {
         console.error("BI Ergonomia - erro ao carregar " + chave + " da API:", resp.status);
         // Erro HTTP (ex.: 500 numa colecao) NAO e falta de internet: so falha
@@ -514,6 +522,29 @@
       await global.BI.Offline.limpar("cache");
       await global.BI.Offline.apagar("meta", "identidade");
     } catch (e) { /* tudo bem */ }
+  }
+
+  // V 2.99.3 (Alexandre): ABERTURA RÁPIDA (stale-while-revalidate). Carrega as coleções da CÓPIA
+  // local (IndexedDB) guardada da última visita deste usuário e já mostra o sistema, SEM esperar a
+  // rede. Depois o app atualiza da API em segundo plano. Em conexão lenta, o sistema aparece na hora
+  // em vez de ficar no "carregando..." esperando as ~38 requisições. Devolve true se havia cópia.
+  async function primeDaCopia() {
+    if (!offlineDisponivel() || !estado.identidade || !estado.identidade.email) return false;
+    try {
+      const email = estado.identidade.email;
+      let achou = false, maisAntiga = null;
+      for (const chave of COLECOES) {
+        const c = await global.BI.Offline.ler("cache", email + "|" + chave);
+        if (c && Array.isArray(c.docs)) {
+          estado.colecoes[chave] = sobreporPendentes(chave, c.docs.map((doc) => Object.assign({ _id: doc.id }, doc)));
+          achou = true;
+          maisAntiga = maisAntiga === null ? c.ts : Math.min(maisAntiga, c.ts);
+          if (callbackAtualizacao) callbackAtualizacao(chave);
+        }
+      }
+      if (achou) estado.cacheEm = maisAntiga;
+      return achou;
+    } catch (e) { return false; }
   }
 
   // Carrega todas as colecoes da API. Sinal que caiu NO MEIO do carregamento
@@ -928,7 +959,15 @@
       estado.identidade = deteccao.identidade;
       estado.mensagemAcesso = null;
       guardarIdentidadeLocal(deteccao.identidade);
-      await carregarTudoOuCopia();
+      // V 2.99.3 (Alexandre): abertura rápida. Havendo cópia local, abre JÁ com ela e atualiza da API
+      // em SEGUNDO PLANO (não bloqueia o boot) — crucial em internet lenta. Sem cópia (1º acesso),
+      // mantém o comportamento de esperar o carregamento da API.
+      const primou = await primeDaCopia();
+      if (primou) {
+        carregarTudoOuCopia().then(() => { estado.cacheEm = null; }).catch(() => {});
+      } else {
+        await carregarTudoOuCopia();
+      }
       iniciarMonitorOffline();
       if (filaCache.length) agendarSincronizacao(1500);
       return true;
