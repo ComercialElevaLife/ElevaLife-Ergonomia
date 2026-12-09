@@ -193,24 +193,34 @@
       rotulos: { "Muito Baixa": "Muito Baixa", Baixa: "Baixa", Media: "Moderada", Alta: "Alta", "Muito Alta": "Muito Alta" },
       modelo: [[0, 1, 1, 2, 2], [1, 1, 2, 2, 3], [1, 2, 2, 3, 4], [2, 2, 3, 4, 4], [2, 3, 4, 4, 4]],
     },
-    // V 1.32: matriz da Gerdau (3.1.3 Matriz de Riscos, enviada pelo Alexandre em 08/10/2026). A grade de
-    // graduacao e a mesma da 5x5 ElevaLife; mudam os nomes. Probabilidade (indice pelo % do tempo amostral):
-    // Muito Baixa, Baixa, Media, Alta, Muito Alta. Severidade (lesao/afastamento): Brando, Moderado, Serio,
-    // Critico, Muito Critico. Graduacoes: Irrelevante, Toleravel, Moderado, Alto, Intoleravel.
-    // Os valores gravados continuam os da escala ("Muito Baixa"..."Muito Alta"); os nomes da severidade
-    // sao so exibicao (rotulosSeveridade).
+    // V 1.32 / V 2.99.6: matriz da Gerdau (3.1.3 Matriz de Riscos, atualizada pelo Alexandre em 09/12/2026).
+    // Agora com 4 graduacoes (Toleravel, Moderado, Alto, Intoleravel) e cores proprias (verde, amarelo,
+    // laranja, vermelho), seguindo as tabelas de probabilidade (% do tempo amostral), severidade e a matriz
+    // de pontuacao 1..25 enviadas. A pontuacao de cada celula e o RANK 1..25 da matriz Gerdau (campo
+    // "pontuacoes"), nao o produto prob x grav. As faixas de cor: Toleravel 1-6, Moderado 7-15, Alto 16-19,
+    // Intoleravel 20-25. "coresNivel" (hex por indice do nivel) deixa a cor ser propria desta matriz, sem
+    // afetar as cores das outras (resolucao por matriz em corRiscoHex). Severidade exibida: Brando/Moderado/
+    // Serio/Critico/Muito Critico (rotulosSeveridade); a GRADE da matriz rotula o topo como "Catastrofico"
+    // (rotulosSeveridadeMatriz). "gridNumero" faz a grade mostrar so a pontuacao (sem o nome) como na imagem.
     "Matriz 5x5 Gerdau": {
       escala: ["Muito Baixa", "Baixa", "Media", "Alta", "Muito Alta"],
-      niveis: ["Irrelevante", "Tolerável", "Moderado", "Alto", "Intolerável"],
+      niveis: ["Tolerável", "Moderado", "Alto", "Intolerável"],
       rotulos: { "Muito Baixa": "Muito Baixa", Baixa: "Baixa", Media: "Média", Alta: "Alta", "Muito Alta": "Muito Alta" },
       rotulosSeveridade: { "Muito Baixa": "Brando", Baixa: "Moderado", Media: "Sério", Alta: "Crítico", "Muito Alta": "Muito Crítico" },
-      modelo: [[0, 1, 1, 2, 2], [1, 1, 2, 2, 3], [1, 2, 2, 3, 4], [2, 2, 3, 4, 4], [2, 3, 4, 4, 4]],
+      rotulosSeveridadeMatriz: { "Muito Baixa": "Brando", Baixa: "Moderado", Media: "Sério", Alta: "Crítico", "Muito Alta": "Catastrófico" },
+      coresNivel: ["2E8B57", "F2C230", "E8833A", "C62828"],
+      gridNumero: true,
+      // grade[probabilidade][gravidade] = indice do nivel (0 Toleravel .. 3 Intoleravel)
+      modelo: [[0, 0, 0, 1, 1], [0, 0, 1, 1, 2], [0, 1, 1, 2, 3], [1, 1, 2, 3, 3], [1, 2, 3, 3, 3]],
+      // pontuacoes[probabilidade][gravidade] = rank 1..25 da matriz Gerdau
+      pontuacoes: [[1, 3, 6, 10, 15], [2, 5, 9, 14, 19], [4, 8, 13, 18, 22], [7, 12, 17, 21, 24], [11, 16, 20, 23, 25]],
     },
   };
   Object.keys(MATRIZES_RISCO).forEach((nome) => {
     const m = MATRIZES_RISCO[nome];
     m.grade = construirGradeSimetrica(m.escala.length);
     if (m.modelo) m.grade.forEach((linha, p) => linha.forEach((c, g) => { c.nivelIdx = m.modelo[p][g]; }));
+    if (m.pontuacoes) m.grade.forEach((linha, p) => linha.forEach((c, g) => { c.pontuacao = m.pontuacoes[p][g]; }));
   });
   const NOMES_MATRIZ_RISCO = Object.keys(MATRIZES_RISCO);
 
@@ -223,6 +233,16 @@
     const r = (eixo === "severidade" && m.rotulosSeveridade) || m.rotulos;
     return (r && r[valor]) || (valor === "Media" ? "Média" : valor);
   }
+  // V 2.99.6: rotulo da severidade usado SO na grade da matriz (ex.: Gerdau exibe "Catastrófico" no topo
+  // da grade, mas mantem "Muito Crítico" na tabela de definicao de severidade). Cai no rotulo de severidade
+  // normal quando a matriz nao tem rotulo proprio de grade.
+  function rotuloSeveridadeMatriz(nomeMatriz, valor) {
+    const m = matrizPorNome(nomeMatriz);
+    const r = m.rotulosSeveridadeMatriz || m.rotulosSeveridade || m.rotulos;
+    return (r && r[valor]) || (valor === "Media" ? "Média" : valor);
+  }
+  // V 2.99.6: a matriz mostra so a pontuacao (sem o nome do nivel) em cada celula da grade? (ex.: Gerdau)
+  function matrizGridNumero(nomeMatriz) { return !!matrizPorNome(nomeMatriz).gridNumero; }
   function celulaDaMatriz(nomeMatriz, probabilidade, gravidade) {
     const m = matrizPorNome(nomeMatriz);
     const p = m.escala.indexOf(probabilidade);
@@ -447,7 +467,14 @@
   const CORES_CLARAS_HEX = ["8CCBEB", "F2C230"]; // fundos claros: texto escuro por cima
   function semAcentoMin(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
   // Cor de uma graduacao de risco (qualquer matriz: Trivial, Muito Baixo, Baixo, Leve, Moderado, Medio, Alto, Muito Alto, Altissimo, Critico).
-  function corRiscoHex(nivel) {
+  function corRiscoHex(nivel, nomeMatriz) {
+    // V 2.99.6: cor PROPRIA da matriz (quando definida em "coresNivel"), resolvida pelo indice do nivel
+    // nessa matriz. Permite que "Alto"/"Intolerável" da Gerdau tenham laranja/vermelho sem mudar a cor de
+    // "Alto" das demais matrizes. Sem nomeMatriz (ou matriz sem coresNivel), cai na resolucao por nome.
+    if (nomeMatriz) {
+      const mm = MATRIZES_RISCO[nomeMatriz];
+      if (mm && mm.coresNivel) { const i = mm.niveis.indexOf(nivel); if (i >= 0 && mm.coresNivel[i]) return mm.coresNivel[i]; }
+    }
     const n = semAcentoMin(nivel);
     if (!n || n === "-") return null;
     if (/muito baix|trivial|desprez|irrelev/.test(n)) return CORES_RISCO_HEX.muitoBaixo;
@@ -1383,7 +1410,7 @@
     MATRIZ_PADRAO,
     NOMES_CLASSIFICACAO_AET,
     classificarTextoAET,
-    escalaDaMatriz, rotuloEscala, valorDaEscalaPorRotulo, limparUrlLaudo, niveisDaMatriz, ordemNivel,
+    escalaDaMatriz, rotuloEscala, rotuloSeveridadeMatriz, matrizGridNumero, valorDaEscalaPorRotulo, limparUrlLaudo, niveisDaMatriz, ordemNivel,
     TODOS_NIVEIS: Array.from(new Set(NIVEIS_RISCO.concat(...Object.values(MATRIZES_RISCO).map((m) => m.niveis)))),
     nivelDaMatriz,
     pontuacaoDaMatriz,

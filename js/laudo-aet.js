@@ -101,7 +101,7 @@
     const faixaTitulo = (titulo) => { if (uni) table([[faixa(titulo, 1)]], [9354], { header: false, keep: true }); else H(titulo, 1); };
     // V 2.52 (Alexandre): o modelo Unimed passou a usar a metodologia ElevaLife (matriz),
     // então as cores de risco são sempre as da matriz (Trivial/Baixo/Moderado/Alto/Altíssimo).
-    const corRisco = (n) => C.corRiscoHex(n);
+    const corRisco = (n) => C.corRiscoHex(n, mz);
     const pill = (n) => { const hx = n ? corRisco(n) : null; return cell(n || "-", { fill: hx || undefined, bold: true, align: "c", color: hx ? C.textoSobreHex(hx) : COR.ink }); };
     const corNivel = (n) => corRisco(n) || "EADDE0";
     // V 1.66 (Alexandre): não imprimir no laudo textos de placeholder ("Aguardando",
@@ -159,9 +159,11 @@
       P("**Probabilidade** (categoria de exposição efetiva na jornada):", { keep: true });
       const expo = BI.AET.exposicaoDe(mz);
       table([hdr(["Probabilidade", "Categoria de exposição"])].concat(esc.map((v, i) => [cell(`${C.rotuloEscala(mz, v)} (${i + 1})`, { bold: true }), cell(expo[i] || "")])), [2600, 6754], { keep: true });
-      P(`**Matriz de risco (${mz})** – severidade × probabilidade; em cada célula, a pontuação e a cor da graduação:`, { keep: true });
-      const linhasM = [[cell("Probabilidade \\ Severidade", { fill: COR.wine, bold: true, color: "FFFFFF", size: 7.5 })].concat(esc.map((v) => cell(C.rotuloEscala(mz, v, "severidade"), { fill: COR.wine, bold: true, color: "FFFFFF", align: "c", size: 7.5 })))];
-      esc.slice().reverse().forEach((p) => linhasM.push([cell(C.rotuloEscala(mz, p), { bold: true, fill: COR.tint, color: COR.deep, size: 7.5 })].concat(esc.map((s) => { const nv = C.nivelDaMatriz(mz, p, s); const hx = corNivel(nv); return cell(`${C.pontuacaoDaMatriz(mz, p, s)} · ${nv}`, { fill: hx, bold: true, align: "c", color: C.textoSobreHex(hx), size: 7.5 }); }))));
+      const soNum = C.matrizGridNumero && C.matrizGridNumero(mz);
+      P(`**Matriz de risco (${mz})** – severidade × probabilidade; em cada célula, ${soNum ? "a pontuação (prioridade de 1 a 25) e a cor da graduação" : "a pontuação e a cor da graduação"}:`, { keep: true });
+      const rotSev = (v) => (C.rotuloSeveridadeMatriz ? C.rotuloSeveridadeMatriz(mz, v) : C.rotuloEscala(mz, v, "severidade"));
+      const linhasM = [[cell("Probabilidade \\ Severidade", { fill: COR.wine, bold: true, color: "FFFFFF", size: 7.5 })].concat(esc.map((v) => cell(rotSev(v), { fill: COR.wine, bold: true, color: "FFFFFF", align: "c", size: 7.5 })))];
+      esc.slice().reverse().forEach((p) => linhasM.push([cell(C.rotuloEscala(mz, p), { bold: true, fill: COR.tint, color: COR.deep, size: 7.5 })].concat(esc.map((s) => { const nv = C.nivelDaMatriz(mz, p, s); const hx = corNivel(nv); return cell(soNum ? `${C.pontuacaoDaMatriz(mz, p, s)}` : `${C.pontuacaoDaMatriz(mz, p, s)} · ${nv}`, { fill: hx, bold: true, align: "c", color: C.textoSobreHex(hx), size: 7.5 }); }))));
       table(linhasM, [1900].concat(esc.map(() => Math.floor(7454 / n))), { keep: true, header: false });
       const niveisLeg = C.niveisDaMatriz(mz).slice().sort((a, b) => C.ordemNivel(b) - C.ordemNivel(a));
       P("**Graduações de risco e seus impactos:**", { keepNext: true, keepNextH: 60, sa: 3, sb: 4 });
@@ -170,10 +172,19 @@
     // 6 recomendacoes e conduta
     H("Recomendações e sugestões", 0, { pb: true }); paras("AET Recomendacoes");
     if (!uni) {
+      const gradeNum = C.matrizGridNumero && C.matrizGridNumero(mz);
       H("Conduta administrativa para a gestão dos riscos ergonômicos", 1);
       const cond = {}; texto("AET Conduta").split("\n").forEach((l) => { const [k, ...r] = l.split("|"); if (k && r.length) cond[C.ordemNivel(k.trim())] = r.join("|").trim(); });
       const niveis = C.niveisDaMatriz(mz).slice().sort((a, b) => C.ordemNivel(a) - C.ordemNivel(b));
-      table([hdr(["Graduação", "Conduta administrativa"])].concat(niveis.map((nv) => [pill(nv), cell(cond[C.ordemNivel(nv)] || "")])), [2200, 7154], { keep: true });
+      if (gradeNum) {
+        // V 2.99.6: Gerdau — item 6.1 no formato "Nível de risco (faixa de pontuação) × ações de controle".
+        // A faixa de cada graduação é o menor–maior rank das células daquele nível na matriz.
+        const faixaDe = (nv) => { const ps = []; esc.forEach((p) => esc.forEach((s) => { if (C.nivelDaMatriz(mz, p, s) === nv) ps.push(C.pontuacaoDaMatriz(mz, p, s)); })); if (!ps.length) return nv; const mn = Math.min.apply(null, ps), mx = Math.max.apply(null, ps); return `${nv} (${mn === mx ? mn : mn + " a " + mx})`; };
+        const pillFaixa = (nv) => { const hx = corNivel(nv); return cell(faixaDe(nv), { fill: hx, bold: true, align: "c", color: C.textoSobreHex(hx) }); };
+        table([hdr(["Nível de risco", "Ações de controle"])].concat(niveis.map((nv) => [pillFaixa(nv), cell(cond[C.ordemNivel(nv)] || "")])), [2200, 7154], { keep: true });
+      } else {
+        table([hdr(["Graduação", "Conduta administrativa"])].concat(niveis.map((nv) => [pill(nv), cell(cond[C.ordemNivel(nv)] || "")])), [2200, 7154], { keep: true });
+      }
     }
 
     // 7 analises por posto
@@ -232,8 +243,11 @@
           // e "Consequências" (fa.consequencia). Antes a consequência saía sob o rótulo "Fonte geradora".
           table([hdr(["Fator de risco", "Fonte geradora", "Consequências", "Segmento", "Metodologia de estudo", "Severidade", "Probabilidade", "Grau de risco"])].concat(linhasF.map(({ fa, row }) => {
             const nome = (row && row.Fator) || (fa.fator === "__outro" ? fa.outro : fa.fator);
-            const sev = row && row.Criticidade ? `${C.rotuloEscala(mz, row.Criticidade, "severidade")} (${esc.indexOf(row.Criticidade) + 1})` : row && row["Graduacao Risco"] ? "Pela ferramenta" : "—";
-            const prob = row && row.Probabilidade ? `${C.rotuloEscala(mz, row.Probabilidade)} (${esc.indexOf(row.Probabilidade) + 1})` : row && row["Graduacao Risco"] ? "Pela ferramenta" : "—";
+            // V 2.99.6: no modelo Gerdau, a severidade e a probabilidade saem só com o nome (sem o "(n)"),
+            // conforme solicitado (a numeração de nível fica apenas na tabela de definição de 8.1).
+            const semNum = C.matrizGridNumero && C.matrizGridNumero(mz);
+            const sev = row && row.Criticidade ? (semNum ? C.rotuloEscala(mz, row.Criticidade, "severidade") : `${C.rotuloEscala(mz, row.Criticidade, "severidade")} (${esc.indexOf(row.Criticidade) + 1})`) : row && row["Graduacao Risco"] ? "Pela ferramenta" : "—";
+            const prob = row && row.Probabilidade ? (semNum ? C.rotuloEscala(mz, row.Probabilidade) : `${C.rotuloEscala(mz, row.Probabilidade)} (${esc.indexOf(row.Probabilidade) + 1})`) : row && row["Graduacao Risco"] ? "Pela ferramenta" : "—";
             const gr = row ? (row["Risco Eliminado"] === "Sim" ? "Eliminado" : row["Graduacao Risco"]) : "";
             return [cell(nome, { bold: true, size: 7.8 }), cell(fa.fonte || "-", { size: 7.8 }), cell(fa.consequencia || "-", { size: 7.8 }), cell((Array.isArray(fa.segmento) ? fa.segmento.join(", ") : fa.segmento) || "-", { size: 7.8 }), cell((row && row["Metodologia AET"]) || "-", { size: 7.8 }), cell(sev, { size: 7.8, align: "c" }), cell(prob, { size: 7.8, align: "c" }), pill(gr)];
           })), [1400, 1300, 1300, 900, 1150, 1050, 1050, 1204], { va: "t" });

@@ -136,10 +136,61 @@
       const pm = mesAnterior(a, m); a = pm.ano; m = pm.mes;
       const d = acharOp(a, m);
       if (d && d.Linhas && d.Linhas.length) {
-        return herdarUnidades(d.Linhas.map((l) => { const o = { Cliente: l.Cliente, Unidade: l.Unidade, Gestor: l.Gestor }; CAMPOS_RISCO.forEach((k) => (o[k] = n0(l[k]))); return o; }), ano, mes);
+        // V 2.93 (Alexandre): marca os riscos como HERDADOS (_carry_<risco>) e a linha como herdada
+        // (_carriedRow). Assim o mês segue puxando os riscos do mês anterior ENQUANTO não forem
+        // editados à mão, e as linhas herdadas (não editadas) somem se sumirem do mês anterior.
+        return herdarUnidades(d.Linhas.map((l) => { const o = { Cliente: l.Cliente, Unidade: l.Unidade, Gestor: l.Gestor, _carriedRow: true }; CAMPOS_RISCO.forEach((k) => { o[k] = n0(l[k]); o["_carry_" + k] = n0(l[k]); }); return o; }), ano, mes);
       }
     }
     return [];
+  }
+
+  // V 2.93 (Alexandre): CONCILIAÇÃO DOS RISCOS COM O MÊS ANTERIOR. As colunas de risco do inventário
+  // (Altíssimo…Trivial) de dezembro/2026 em diante SEMPRE puxam do mês anterior: os NÚMEROS e as
+  // LINHAS (adição e remoção). Regras:
+  //   • linha nova no mês anterior → entra neste mês (herdada);
+  //   • linha herdada que SUMIU do mês anterior e NÃO foi editada aqui → sai;
+  //   • linha removida à mão aqui (RemovidasAnterior) → não volta;
+  //   • valor de risco igual ao último herdado (_carry) → segue o mês anterior; valor editado à mão → fica.
+  // Começa em dez/2026 (mês 11, 0-indexado); meses anteriores (histórico) não são tocados.
+  function reconcRiscoAtivo(ano, mes) { return ano > 2026 || (ano === 2026 && mes >= 11); }
+  function docMesAnteriorComDados(ano, mes) {
+    let a = ano, m = mes;
+    for (let i = 0; i < 24; i++) { const pm = mesAnterior(a, m); a = pm.ano; m = pm.mes; const d = acharOp(a, m); if (d && Array.isArray(d.Linhas) && d.Linhas.length) return d; }
+    return null;
+  }
+  const chaveLinha = (l) => normNome(l && l.Cliente) + "||" + normNome(l && l.Unidade);
+  function reconciliarRiscosMesAnterior(linhas, ano, mes, removidas) {
+    if (!reconcRiscoAtivo(ano, mes)) return;
+    const docAnt = docMesAnteriorComDados(ano, mes);
+    if (!docAnt) return;
+    const removidasSet = new Set((removidas || []).map(String));
+    const antMap = {}; docAnt.Linhas.forEach((l) => { if (normNome(l.Cliente)) antMap[chaveLinha(l)] = l; });
+    const atualMap = {}; linhas.forEach((l) => { if (normNome(l.Cliente)) atualMap[chaveLinha(l)] = l; });
+    // 1) linhas do mês anterior → sincroniza valores (se não editados) e adiciona as que faltam.
+    Object.keys(antMap).forEach((k) => {
+      if (removidasSet.has(k)) return; // removida à mão neste mês: não volta
+      const la = antMap[k]; let l = atualMap[k];
+      if (!l) {
+        l = { Cliente: la.Cliente, Unidade: la.Unidade, Gestor: la.Gestor, _carriedRow: true };
+        CAMPOS_RISCO.forEach((c) => { l[c] = n0(la[c]); l["_carry_" + c] = n0(la[c]); });
+        linhas.push(l); atualMap[k] = l;
+      } else {
+        if (!String(l.Gestor || "").trim() && String(la.Gestor || "").trim()) l.Gestor = la.Gestor;
+        CAMPOS_RISCO.forEach((c) => {
+          // ainda igual ao último herdado (não editado à mão neste mês) → segue o mês anterior
+          if (n0(l[c]) === n0(l["_carry_" + c])) { l[c] = n0(la[c]); l["_carry_" + c] = n0(la[c]); }
+        });
+      }
+    });
+    // 2) linha HERDADA que sumiu do mês anterior e não foi editada à mão → remove.
+    for (let i = linhas.length - 1; i >= 0; i--) {
+      const l = linhas[i]; const k = chaveLinha(l);
+      if (l._carriedRow && !antMap[k]) {
+        const editada = CAMPOS_RISCO.some((c) => n0(l[c]) !== n0(l["_carry_" + c]));
+        if (!editada) linhas.splice(i, 1);
+      }
+    }
   }
 
   // ================================================================= Abastecimento automático (Etapa 2)
@@ -281,6 +332,11 @@
       st = kpiRascunho; // cópia de trabalho viva (preserva edições não salvas entre re-renders)
     } else {
       st = { ano: anoOp, mes: mesOp, linhas: linhasDoMes(anoOp, mesOp) };
+      // V 2.93 (Alexandre): lista de linhas removidas à mão neste mês (para a conciliação não as trazer de volta).
+      const docAtual = acharOp(anoOp, mesOp);
+      st.removidasAnterior = (docAtual && Array.isArray(docAtual.RemovidasAnterior)) ? docAtual.RemovidasAnterior.slice() : [];
+      // Riscos e linhas sempre puxam do mês anterior (dez/2026 em diante) — números e adição/remoção de linha.
+      reconciliarRiscosMesAnterior(st.linhas, st.ano, st.mes, st.removidasAnterior);
       aplicarAutoNasLinhas(st.linhas, st.ano, st.mes);
       deduplicarLinhas(st.linhas); // V 2.67: junta linhas repetidas do mesmo cliente+unidade
       kpiRascunho = st;
@@ -320,7 +376,20 @@
     function marcarSujo() { sujo = true; setStatus("pendente"); }
     function montarDoc() {
       const limpas = st.linhas.filter((l) => String(l.Cliente || "").trim());
-      return { EmpresaId: "GLOBAL", Ano: st.ano, Mes: st.mes, Linhas: limpas.map((l) => { const o = { Cliente: String(l.Cliente).trim(), Unidade: String(l.Unidade || "").trim(), Gestor: String(l.Gestor || "").trim() }; CAMPOS_NUM.forEach((c) => (o[c] = n0(l[c]))); o.acoesElevaReal = elevaReal(l); o.outrasObs = String(l.outrasObs || "").trim(); AUTO_METRICAS.forEach((m) => { o["_auto_" + m.campo] = n0(l["_auto_" + m.campo]); }); return o; }) };
+      return {
+        EmpresaId: "GLOBAL", Ano: st.ano, Mes: st.mes,
+        // V 2.93: guarda as linhas removidas à mão para a conciliação com o mês anterior não as trazer de volta.
+        RemovidasAnterior: Array.isArray(st.removidasAnterior) ? st.removidasAnterior.slice() : [],
+        Linhas: limpas.map((l) => {
+          const o = { Cliente: String(l.Cliente).trim(), Unidade: String(l.Unidade || "").trim(), Gestor: String(l.Gestor || "").trim() };
+          CAMPOS_NUM.forEach((c) => (o[c] = n0(l[c]))); o.acoesElevaReal = elevaReal(l); o.outrasObs = String(l.outrasObs || "").trim();
+          AUTO_METRICAS.forEach((m) => { o["_auto_" + m.campo] = n0(l["_auto_" + m.campo]); });
+          // V 2.93: preserva o rastro da herança dos riscos do mês anterior (carry) e se a linha é herdada.
+          if (l._carriedRow) o._carriedRow = true;
+          CAMPOS_RISCO.forEach((c) => { if (l["_carry_" + c] != null) o["_carry_" + c] = n0(l["_carry_" + c]); });
+          return o;
+        }),
+      };
     }
     function upsertCache(id, doc) { BI.dados = BI.dados || {}; const arr = BI.dados.kpiOperacional = BI.dados.kpiOperacional || []; const rec = Object.assign({}, doc, { _id: id, id: id }); const i = arr.findIndex((d) => (d._id || d.id) === id); if (i >= 0) arr[i] = rec; else arr.push(rec); }
     async function salvarAgora() {
@@ -440,7 +509,7 @@
       const tdER = h("td"); const spR = h("span"); spR.style.fontWeight = "600"; tdER.appendChild(spR); tr.appendChild(tdER);
       const tdEPct = h("td"); const spPct = h("span", "kpi-pct"); tdEPct.appendChild(spPct); tr.appendChild(tdEPct);
       refs.__eleva = { real: spR, pct: spPct };
-      const tdA = h("td"); const bx = h("button", "btn-excluir", "×"); bx.type = "button"; bx.title = "Remover cliente"; bx.addEventListener("click", () => { const i = st.linhas.indexOf(l); if (i >= 0) { st.linhas.splice(i, 1); marcarSujo(); redesenhar(); } }); tdA.appendChild(bx); tr.appendChild(tdA);
+      const tdA = h("td"); const bx = h("button", "btn-excluir", "×"); bx.type = "button"; bx.title = "Remover cliente"; bx.addEventListener("click", () => { const i = st.linhas.indexOf(l); if (i >= 0) { const k = chaveLinha(l); if (k.replace("||", "")) { st.removidasAnterior = st.removidasAnterior || []; if (st.removidasAnterior.indexOf(k) === -1) st.removidasAnterior.push(k); } st.linhas.splice(i, 1); marcarSujo(); redesenhar(); } }); tdA.appendChild(bx); tr.appendChild(tdA);
       refsLin.push({ l, refs });
       return tr;
     }

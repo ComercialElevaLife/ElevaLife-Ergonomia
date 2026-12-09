@@ -31,7 +31,7 @@
   const Calc = () => BI.Calc || {};
   const rgb = (h) => (Calc().hexParaRGB ? Calc().hexParaRGB(h) : [138, 122, 120]);
   // Cor padrao de uma graduacao de risco (RGB). Sem graduacao: cinza.
-  function corNivel(nivel) { const h = Calc().corRiscoHex ? Calc().corRiscoHex(nivel) : null; return h ? rgb(h) : PAL.cinza; }
+  function corNivel(nivel, nomeMatriz) { const h = Calc().corRiscoHex ? Calc().corRiscoHex(nivel, nomeMatriz) : null; return h ? rgb(h) : PAL.cinza; }
   // Cor padrao de um status de acao (RGB).
   function corStatus(st) { const h = Calc().corStatusAcaoHex ? Calc().corStatusAcaoHex(st) : null; return h ? rgb(h) : PAL.cinza; }
   // Texto sobre um fundo colorido (escuro sobre azul-claro e amarelo, branco nos demais).

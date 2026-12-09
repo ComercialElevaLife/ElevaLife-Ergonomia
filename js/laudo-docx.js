@@ -312,7 +312,7 @@
       {
         const n = escala.length; const rows = [];
         rows.push([{ t: "", fundo: "FFFFFF" }, { t: "SEVERIDADE", b: true, cor: "FFFFFF", fundo: C.vinho, jc: "center", span: n, tam: 8 }]);
-        rows.push([{ t: "PROBABILIDADE", b: true, cor: "FFFFFF", fundo: C.vinho, tam: 7.5 }].concat(escala.map((g) => ({ t: Calc.rotuloEscala(nomeMatriz, g, "severidade"), b: true, cor: "FFFFFF", fundo: C.vinhoM, jc: "center", tam: 8 }))));
+        rows.push([{ t: "PROBABILIDADE", b: true, cor: "FFFFFF", fundo: C.vinho, tam: 7.5 }].concat(escala.map((g) => ({ t: Calc.rotuloSeveridadeMatriz ? Calc.rotuloSeveridadeMatriz(nomeMatriz, g) : Calc.rotuloEscala(nomeMatriz, g, "severidade"), b: true, cor: "FFFFFF", fundo: C.vinhoM, jc: "center", tam: 8 }))));
         for (let r = 0; r < n; r++) {
           const prob = escala[n - 1 - r];
           rows.push([{ t: Calc.rotuloEscala(nomeMatriz, prob), b: true, fundo: C.creme, jc: "right", tam: 8 }].concat(escala.map((g) => ({ t: String(Calc.pontuacaoDaMatriz(nomeMatriz, prob, g)), b: true, jc: "center", pilula: hex(corNivel(Calc.nivelDaMatriz(nomeMatriz, prob, g))), tam: 10 }))));
@@ -387,14 +387,14 @@
         const gi = Calc.GRUPOS_FATOR_RISCO.indexOf(fr.Grupo); const fi = gi >= 0 ? Calc.fatoresDoGrupo(fr.Grupo).indexOf(fr.Fator) : -1;
         const codigoF = gi >= 0 ? `${gi + 1}.${fi >= 0 ? String.fromCharCode(97 + fi) : "?"}` : "";
         const g = grau(fr); const p = pontos(fr);
-        B.push(tbl([80, 20], [[{ t: `${codigoF} ${fr.Fator || ""}`.trim(), b: true, cor: C.vinhoE, fundo: C.creme, tam: 9.5 }, { t: `${g}${p != null ? " · " + p : ""}`, pilula: hex(corNivel(g)), tam: 8 }]], { margemV: 70 }));
+        B.push(tbl([80, 20], [[{ t: `${codigoF} ${fr.Fator || ""}`.trim(), b: true, cor: C.vinhoE, fundo: C.creme, tam: 9.5 }, { t: `${g}${p != null && !(Calc.matrizGridNumero && Calc.matrizGridNumero(nomeMatriz)) ? " · " + p : ""}`, pilula: hex(corNivel(g)), tam: 8 }]], { margemV: 70 }));
         B.push(tbl([1, 1, 1], [[
           ["Fonte geradora", fr["Circunstancia Geradora"]], ["Consequência", fr.Consequencia], ["Medida de controle existente", fr["Medida Controle Existente"] || "Nenhuma medida de controle existente."],
         ].map(([t, v]) => ({ paras: par(run(t.toUpperCase(), { b: true, cor: C.cinza, tam: 6.5 }), { depois: 20 }) + par(run(String(v || "-"), { tam: 8.5, cor: C.texto }), { depois: 0 }), fundo: "FFFFFF", v: "top" }))], { semBorda: true }));
         // V 1.31: risco do fator, probabilidade, severidade e segmento acometido (+ evolucao)
         const lbl = (t) => ({ t, b: true, cor: C.cinza, tam: 7, fundo: "FFFFFF" });
         B.push(tbl([1, 1, 1, 1], [[lbl("RISCO DO FATOR"), lbl("PROBABILIDADE"), lbl("SEVERIDADE"), lbl("SEGMENTO ACOMETIDO")], [{ t: g, pilula: hex(corNivel(g)), tam: 8 }, { t: Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-", b: true, tam: 9, fundo: "FFFFFF" }, { t: Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-", b: true, tam: 9, fundo: "FFFFFF" }, { t: fr["Segmento Corporal"] || "Não identificado", b: true, tam: 9, fundo: "FFFFFF" }]], { semBorda: true, bordaBranca: true, margemV: 30 }));
-        B.push(par(run(`Probabilidade ${Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-"}  ×  Severidade ${Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-"}  =  Pontuação ${p != null ? p : "-"} · graduação pela matriz do cliente`, { tam: 8, cor: C.cinza }), { depois: 60 }));
+        B.push(par(run(`Probabilidade ${Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-"}  ×  Severidade ${Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-"}  ${Calc.matrizGridNumero && Calc.matrizGridNumero(nomeMatriz) ? "— graduação pela matriz do cliente" : `=  Pontuação ${p != null ? p : "-"} · graduação pela matriz do cliente`}`, { tam: 8, cor: C.cinza }), { depois: 60 }));
         // V 2.85 (Alexandre): histórico/evolução do risco é controle interno (gráficos), não sai no laudo.
         const acoesF = acoesDe(fr);
         if (acoesF.length) {

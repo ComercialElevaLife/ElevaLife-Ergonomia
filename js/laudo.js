@@ -329,7 +329,10 @@
       };
     };
     return {
-      statusAcaoInfo, dadosAcao, corNivel, dataBR, hojeISO, PAL, ROTULO_ESCALA, URL_VERIFICACAO,
+      // V 2.99.6: corNivel já vinculado à matriz do cliente, para o export DOCX (que consome este corNivel)
+      // sair com as cores próprias da matriz — ex.: Gerdau (Tolerável verde, Moderado amarelo, Alto laranja,
+      // Intolerável vermelho) — sem afetar os demais clientes.
+      statusAcaoInfo, dadosAcao, corNivel: (n) => LP.corNivel(n, nomeMatriz), dataBR, hojeISO, PAL, ROTULO_ESCALA, URL_VERIFICACAO,
       Calc, Acoes, dados, T, modelo, nomeMatriz, escala, docCliente, cnpjLaudo, unidadesCliente, cadastralDe, hoje, avaliacoes, fatoresDoPosto, eliminadosDoPosto, doPosto, todosComEliminados, riscoDoPosto, TXT_RISCO_POSTO, resumoConclusao, pontuacoesDoNivel, NOTA_MATRIZ, contagemStatus, grau, pontos, rotCanon, acoesDe, responsavel, executor, assinantes, cacheImg, logoCliente, logoEleva, logoElevaCor, todosFatores, todasAcoes, concluidas, certificados, contaNivel, NIVEIS4, niveisMz, ordemNivel, contaNivelMz, maiorGrau, resumoNiveis, setoresAv, unidadesAv, periodo, emissao, codigo, revisao, vars, texto, linhasDe, celulas, mapaDe, titDe,
     };
   }
@@ -338,6 +341,10 @@
     const jsPDFCtor = global.jspdf && global.jspdf.jsPDF;
     if (!jsPDFCtor) throw new Error("A biblioteca de geração de PDF não carregou (script externo bloqueado ou indisponível).");
     const { statusAcaoInfo, dadosAcao, Calc, Acoes, dados, T, modelo, nomeMatriz, escala, docCliente, cnpjLaudo, unidadesCliente, cadastralDe, hoje, avaliacoes, fatoresDoPosto, eliminadosDoPosto, doPosto, todosComEliminados, riscoDoPosto, TXT_RISCO_POSTO, resumoConclusao, pontuacoesDoNivel, NOTA_MATRIZ, contagemStatus, grau, pontos, rotCanon, acoesDe, responsavel, executor, assinantes, cacheImg, logoCliente, logoEleva, logoElevaCor, todosFatores, todasAcoes, concluidas, certificados, contaNivel, NIVEIS4, niveisMz, ordemNivel, contaNivelMz, maiorGrau, resumoNiveis, setoresAv, unidadesAv, periodo, emissao, codigo, revisao, vars, texto, linhasDe, celulas, mapaDe, titDe } = await preparar(opcoes);
+    // V 2.99.6: cor da graduação resolvida PELA MATRIZ do cliente (sombreia o corNivel global só dentro
+    // do gerar), para que matrizes com cores próprias — ex.: Gerdau (Tolerável verde, Moderado amarelo,
+    // Alto laranja, Intolerável vermelho) — saiam com as cores certas sem afetar os demais clientes.
+    const corNivel = (n) => LP.corNivel(n, nomeMatriz);
 
     // V 2.98 (Alexandre): geração não trava mais a página. O desenho do PDF é pesado e era 100%
     // síncrono (duas passadas), então a aba "congelava" e o navegador perguntava "aguardar ou sair".
@@ -584,7 +591,7 @@
         const y0 = y;
         fonte("bold", 7.5); preencher(PAL.vinho); doc.rect(x0 + lab + eixo, y0, cw * n, ch * 0.8, "F");
         doc.setTextColor(255, 255, 255); doc.text("SEVERIDADE", x0 + lab + eixo + (cw * n) / 2, y0 + 11, { align: "center" });
-        escala.forEach((g, i) => { preencher(PAL.vinhoM); doc.rect(x0 + lab + eixo + i * cw, y0 + ch * 0.8, cw, ch * 0.8, "F"); doc.setTextColor(255, 255, 255); fonte("bold", 7); doc.text(Calc.rotuloEscala(nomeMatriz, g, "severidade"), x0 + lab + eixo + i * cw + cw / 2, y0 + ch * 0.8 + 10.5, { align: "center" }); });
+        escala.forEach((g, i) => { preencher(PAL.vinhoM); doc.rect(x0 + lab + eixo + i * cw, y0 + ch * 0.8, cw, ch * 0.8, "F"); doc.setTextColor(255, 255, 255); fonte("bold", 7); doc.text(Calc.rotuloSeveridadeMatriz ? Calc.rotuloSeveridadeMatriz(nomeMatriz, g) : Calc.rotuloEscala(nomeMatriz, g, "severidade"), x0 + lab + eixo + i * cw + cw / 2, y0 + ch * 0.8 + 10.5, { align: "center" }); });
         const yl = y0 + ch * 1.6;
         preencher(PAL.vinho); doc.rect(x0, yl, lab, ch * n, "F");
         doc.setTextColor(255, 255, 255); fonte("bold", 7); doc.text("PROBABILIDADE", x0 + 9.5, yl + (ch * n) / 2 + 28, { angle: 90 });
@@ -895,7 +902,8 @@
             });
             y += 26;
             fonte("normal", 7.2); cor(PAL.cinza);
-            doc.text(`Probabilidade ${Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-"}  ×  Severidade ${Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-"}  =  Pontuação ${p != null ? p : "-"} · graduação pela matriz do cliente`, M, y + 4); y += 12;
+            const semNumAEP = Calc.matrizGridNumero && Calc.matrizGridNumero(nomeMatriz);
+            doc.text(`Probabilidade ${Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) || "-"}  ×  Severidade ${Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") || "-"}  ${semNumAEP ? "— graduação pela matriz do cliente" : `=  Pontuação ${p != null ? p : "-"} · graduação pela matriz do cliente`}`, M, y + 4); y += 12;
             // V 2.85 (Alexandre): o HISTÓRICO/EVOLUÇÃO do risco é controle interno (gráficos) e NÃO sai no laudo.
           }
           const acoesF = acoesDe(fr);
