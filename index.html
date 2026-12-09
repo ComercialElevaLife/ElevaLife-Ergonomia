@@ -327,7 +327,18 @@
         <div class="legenda" id="legenda-risco-global"></div>
       </div>
 
-      <div class="cartao col-8">
+      <!-- V 2.99.10 (Alexandre): o "Inventário de Riscos - Graduação" (por fator) subiu para ficar ao lado
+           do "Riscos ergonômicos (por avaliação)". O "Risco dos Postos por Setor / GHE" passou a ocupar uma
+           linha inteira (col-12) logo abaixo. -->
+      <div class="cartao col-4">
+        <div class="cartao-titulo">Inventário de Riscos - Graduação</div>
+        <div class="cartao-sub">Fatores de risco vigentes, por nível (AEP, AET e Psicossocial)</div>
+        <p class="cartao-explica">Aqui estão os fatores de risco encontrados nas avaliações (AEP, AET e Psicossocial), pela graduação atual. O número no centro é o total de fatores; riscos eliminados não entram.</p>
+        <div class="altura-chart"><canvas id="chart-fatorrisco-graduacao"></canvas></div>
+        <div class="legenda" id="legenda-fatorrisco-graduacao"></div>
+      </div>
+
+      <div class="cartao col-12">
         <div class="cartao-titulo">Risco dos Postos por Setor / GHE</div>
         <div class="cartao-sub">Contagem de postos por nível de risco (maior graduação dos fatores da AEP, AET e Psicossocial)</div>
         <div class="altura-chart alta"><canvas id="chart-risco-por-setor"></canvas></div>
@@ -359,15 +370,7 @@
 
       <div class="col-12 titulo-secao-grade titulo-secao-grade--aep">Inventário de Riscos · AEP, AET e Psicossocial</div>
 
-      <div class="cartao col-4">
-        <div class="cartao-titulo">Inventário de Riscos - Graduação</div>
-        <div class="cartao-sub">Fatores de risco vigentes, por nível (AEP, AET e Psicossocial)</div>
-        <p class="cartao-explica">Aqui estão os fatores de risco encontrados nas avaliações (AEP, AET e Psicossocial), pela graduação atual. O número no centro é o total de fatores; riscos eliminados não entram.</p>
-        <div class="altura-chart"><canvas id="chart-fatorrisco-graduacao"></canvas></div>
-        <div class="legenda" id="legenda-fatorrisco-graduacao"></div>
-      </div>
-
-      <div class="cartao col-8" id="cartao-inventario-tabela">
+      <div class="cartao col-12" id="cartao-inventario-tabela">
         <div class="cartao-titulo">Inventário de Riscos<span class="contagem-tabela" id="contagem-inventario"></span></div>
         <div class="cartao-sub">Todos os fatores de risco vigentes, com a origem, o risco atual e a evolução. Clique numa linha para ver os detalhes.</div>
         <div class="inventario-controles">

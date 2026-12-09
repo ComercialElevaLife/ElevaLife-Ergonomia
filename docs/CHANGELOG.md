@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.10 — 09/12/2026
+
+**Dashboard (Gestão de Riscos) — reordenação dos gráficos.** O gráfico **"Inventário de Riscos - Graduação" (por fator)** subiu e agora fica **ao lado do "Riscos ergonômicos (por avaliação)"**, na mesma linha. O **"Risco dos Postos por Setor / GHE"** passou a ocupar **uma linha inteira** logo abaixo. A tabela do Inventário passou a linha cheia. Os demais gráficos seguem como estavam. Arquivo: `index.html`. (Os gráficos por avaliação e por fator já respondiam a Geral/AEP/AET e à sobreposição da AET — só mudou a posição.)
+
+## V 2.99.9 — 09/12/2026
+
+**Correção de travamento no carregamento + erro ao subir documento.**
+
+- **Sistema travando / "Página sem resposta" ao entrar (todos os clientes).** No boot, o cockpit renderizava os gráficos de TODOS os painéis de serviço, inclusive os escondidos (~2-3s de main thread travado no PC do admin; muito mais em notebook de campo → a página ficava sem resposta). Agora os gráficos de painéis escondidos não são desenhados no boot — eles são criados sob demanda quando aquele painel aparece (`desenharPendentes()` ao trocar de dashboard). Reduz drasticamente o tempo de render inicial. Arquivo: `js/app.js`.
+- **Erro ao subir documento na aba Documentos (API).** O upload dava "Erro ao enviar: Erro interno" e a aba não listava. Faltavam dois registros da coleção `documento`: no mapa de containers de blob (`api/src/shared/blob.js` → container `documentos-arquivos`), que causava o 500 no upload; e no whitelist `COLECOES` (`api/src/functions/entidades.js`), que causava 404 ao salvar/listar. Corrigidos os dois. **Requer o deploy das Azure Functions** (pasta `api/`).
+- **Severidade das AEP Gerdau −1:** reaplicado em produção (confirmado com o ergonomista); 1.632 fatores, AET intacta, "Muito Baixa" no piso.
+
 ## V 2.99.8 — 09/12/2026
 
 **Dashboard no modelo Gerdau (escala própria quando só-Gerdau + de-para no ADM).** Quando a dashboard está num único cliente de matriz própria (filtro de 1 cliente = Gerdau, ou login ergo/cliente que só vê Gerdau), os gráficos de risco passam a mostrar a **escala real Gerdau** (Tolerável/Moderado/Alto/Intolerável) com as cores próprias (verde/amarelo/laranja/vermelho). Quando mistura clientes (ADM "geral Eleva"), segue a escala geral de 4 níveis com o **de-para** Tolerável→Baixo, Moderado→Médio, Alto→Alto, Intolerável→Muito Alto (já existia e foi confirmado).

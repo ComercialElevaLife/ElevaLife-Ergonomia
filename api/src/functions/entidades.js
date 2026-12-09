@@ -112,6 +112,9 @@ const COLECOES = [
   // realizados). GLOBAL; só o Administrador (coordenador) grava; o liderado (Consultor) lê só o
   // dele. "umUmConfig" = doc "vinculos" (GLOBAL) com o mapa liderado→coordenador.
   "umUmFeedback", "umUmConfig",
+  // V 2.99.9 (Alexandre): aba Documentos — banco de Word/PDF por cliente (por EmpresaId + Unidade).
+  // Faltava no whitelist COLECOES: sem isto, salvar/listar documento dava 404 "Coleção desconhecida".
+  "documento",
 ];
 
 // Colecoes sem dono (nenhuma amarrada a uma empresa-cliente especifica) -

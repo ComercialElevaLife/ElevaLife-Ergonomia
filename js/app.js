@@ -34,6 +34,18 @@
   }
 
   const registroGraficos = {};
+  // V 2.99.9 (Alexandre): gráficos cujo canvas estava escondido no render (painel do cockpit não ativo).
+  // Ficam aqui como {id: config} e são desenhados por desenharPendentes() quando o painel aparece.
+  const graficosPendentes = {};
+  function desenharPendentes() {
+    Object.keys(graficosPendentes).forEach((id) => {
+      const canvas = document.getElementById(id);
+      if (!canvas || !canvas.getContext || canvas.offsetParent === null) return;
+      const config = graficosPendentes[id]; delete graficosPendentes[id];
+      if (registroGraficos[id]) { try { registroGraficos[id].destroy(); } catch (e) {} }
+      try { registroGraficos[id] = new Chart(canvas.getContext("2d"), config); } catch (e) { console.error("SIGE: falha ao desenhar gráfico pendente " + id, e); }
+    });
+  }
 
   // ------------------------------------------------------------------
   // Listas fixas / enums (mesmo pool usado na geracao dos dados ficticios,
@@ -300,11 +312,19 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       }
       return;
     }
-    if (registroGraficos[id]) registroGraficos[id].destroy();
     const canvas = document.getElementById(id);
     // V 1.34: sem o <canvas> (index.html de outra versao em cache, ou grafico retirado) o grafico e ignorado,
     // em vez de derrubar o carregamento do S.I.G.E.
-    if (!canvas || !canvas.getContext) { delete registroGraficos[id]; console.warn("SIGE: grafico sem canvas no index.html:", id); return; }
+    if (!canvas || !canvas.getContext) { if (registroGraficos[id]) { try { registroGraficos[id].destroy(); } catch (e) {} } delete registroGraficos[id]; console.warn("SIGE: grafico sem canvas no index.html:", id); return; }
+    // V 2.99.9 (Alexandre - travamento no boot): o cockpit tem ~5 painéis de serviço com dezenas de
+    // gráficos, mas só UM painel fica visível por vez. Renderizar os gráficos dos painéis ESCONDIDOS no
+    // boot bloqueava o main thread por ~2-3s (e muito mais em notebook fraco → "Página sem resposta").
+    // Agora pulamos o gráfico cujo canvas está escondido (offsetParent nulo = ancestral display:none);
+    // ele é criado quando o painel aparece, porque mostrarDash() e os re-renders chamam renderizarTudo
+    // com o painel já visível. Guardamos o config pendente para desenhar na hora em que aparecer.
+    if (canvas.offsetParent === null) { graficosPendentes[id] = config; return; }
+    delete graficosPendentes[id];
+    if (registroGraficos[id]) { try { registroGraficos[id].destroy(); } catch (e) {} }
     registroGraficos[id] = new Chart(canvas.getContext("2d"), config);
   }
 
@@ -10554,7 +10574,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     // V 1.98 (Alexandre): no quadro seguinte, redimensiona os gráficos já com o painel
     // exibido e o layout assentado — evita gráfico "em branco" (ex.: Risco por Setor/GHE)
     // quando o canvas foi medido antes de o painel ganhar tamanho.
-    try { requestAnimationFrame(() => { Object.keys(registroGraficos).forEach((id) => { try { const g = registroGraficos[id]; if (g && g.canvas && g.canvas.offsetParent) g.resize(); } catch (e) {} }); }); } catch (e) {}
+    try { requestAnimationFrame(() => { desenharPendentes(); Object.keys(registroGraficos).forEach((id) => { try { const g = registroGraficos[id]; if (g && g.canvas && g.canvas.offsetParent) g.resize(); } catch (e) {} }); }); } catch (e) {}
     try { const sec = document.getElementById("aba-dashboard"); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" }); } catch (e) {}
   }
 

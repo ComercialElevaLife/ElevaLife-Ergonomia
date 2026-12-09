@@ -34,6 +34,9 @@ const CONTAINER_POR_COLECAO = {
   // V 2.54 (Alexandre): mídia antes/depois dos cases (foto ou vídeo). Container criado sob
   // demanda no primeiro upload (ver arquivos.js).
   caseErgo: "cases-midias",
+  // V 2.99.9 (Alexandre): banco de documentos (Word/PDF) da aba Documentos. Container criado sob
+  // demanda no primeiro upload. Sem este mapeamento, o upload dava 500 "Erro interno".
+  documento: "documentos-arquivos",
 };
 
 let clienteBlob = null;
