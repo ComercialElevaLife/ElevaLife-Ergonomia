@@ -2,6 +2,25 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.8 — 09/12/2026
+
+**Dashboard no modelo Gerdau (escala própria quando só-Gerdau + de-para no ADM).** Quando a dashboard está num único cliente de matriz própria (filtro de 1 cliente = Gerdau, ou login ergo/cliente que só vê Gerdau), os gráficos de risco passam a mostrar a **escala real Gerdau** (Tolerável/Moderado/Alto/Intolerável) com as cores próprias (verde/amarelo/laranja/vermelho). Quando mistura clientes (ADM "geral Eleva"), segue a escala geral de 4 níveis com o **de-para** Tolerável→Baixo, Moderado→Médio, Alto→Alto, Intolerável→Muito Alto (já existia e foi confirmado).
+
+- **Donuts** "Fatores por graduação" e "Risco por avaliação" (na Visão Geral e na Gestão de Riscos): nomes + cores Gerdau quando só-Gerdau; de-para quando misto.
+- **Barras empilhadas** "Risco por setor" e "Evolução de riscos" + a composição do mês: como o de-para é 1:1 por ordem, só renomeiam/recolorem por posição quando só-Gerdau (a agregação canônica não muda).
+- Funções novas no núcleo: `matrizEscalaPropria`, `matrizUnicaLinhas`, `distribuicaoPorNivelMatriz`; `riscoDasAvaliacoes`/`nivelDaAvaliacao` passaram a aceitar a matriz. Tudo com **fallback seguro**: sem matriz única (misto/ADM/demais clientes), o comportamento é exatamente o de antes.
+- Arquivos: `js/calc.js`, `js/app.js`.
+
+## V 2.99.7 — 09/12/2026
+
+**Cores da graduação na tela, por matriz do fator (modelo Gerdau).** As pílulas/badges de grau nas telas passam a usar a cor própria da matriz do fator: no Gerdau, **Alto = laranja** e **Intolerável = vermelho** (antes saíam vermelho/roxo da paleta ElevaLife). Demais clientes inalterados (fallback por nome).
+
+- Gestão de Riscos (lista, detalhe do risco, histórico, composição do mês), formulários de risco (reavaliação e checklist), pré-visualização da matriz e a pílula de risco no Plano de Ação.
+- A cor é resolvida pela matriz gravada em cada fator (`corRiscoHex(grau, matriz)`), com fallback seguro quando o fator não tem matriz.
+- *Ainda na próxima etapa:* os **gráficos/donuts do dashboard** (que agregam vários clientes) e o **de-para do login ADM** (dashboard "geral Eleva") — esses usam a paleta por nome/CSS e precisam do contexto de matriz + um laranja no CSS.
+- **Recálculo dos riscos Gerdau já cadastrados:** concluído em produção (2.008 fatores atualizados pela nova matriz; graduação e pontuação 1–25; sem resquício de "Irrelevante/Trivial/Baixo").
+- Arquivo: `js/app.js` (+ `js/laudo-padrao.js`, `js/calc.js` já na 2.99.6).
+
 ## V 2.99.6 — 09/12/2026
 
 **Matriz de risco Gerdau atualizada (só no modelo Gerdau).** Nova matriz de pontuação, 4 graduações e cores próprias, conforme as tabelas enviadas pelo cliente. Nada muda para os demais clientes.
