@@ -834,44 +834,54 @@
     (analises || []).forEach((a) => { if ((a._org || origemDe(a)) === "AET") s.add(postoDe(a)); });
     return s;
   }
-  function riscoDasAvaliacoes(analises, fatores) {
+  // V 2.99.8: com "nomeMatriz" de escala própria (ex.: Gerdau), distribui pelos níveis REAIS da matriz
+  // (Tolerável/Moderado/Alto/Intolerável) em vez do canônico geral; o "maior risco do posto" compara pela
+  // ordem da própria escala. Sem matriz (ou matriz geral), mantém o comportamento canônico de sempre.
+  function riscoDasAvaliacoes(analises, fatores, nomeMatriz) {
+    const usaMatriz = !!(nomeMatriz && matrizEscalaPropria(nomeMatriz));
+    const escalaN = usaMatriz ? niveisDaMatriz(nomeMatriz) : NIVEIS_RISCO;
+    const ordDe = (g) => usaMatriz ? escalaN.indexOf(g) : NIVEIS_RISCO.indexOf(nivelCanonico(g));
+    const chaveN = (g) => usaMatriz ? g : nivelCanonico(g);
     const chave = (l, org) => [l.Cliente, l.Unidade, l.Setor, l["Posto Trabalho"] || "", l.Cargo || "", org].join("||");
     const comAET = postosComAETde(analises);
     const supersedida = (a) => (a._org || origemDe(a)) === "AEP" && comAET.has(postoDe(a));
     const riscoPorChave = {};
     (fatores || []).forEach((f) => {
       if (!riscoAtivo(f)) return;
-      const canon = nivelCanonico(f["Graduacao Risco"]);
-      if (NIVEIS_RISCO.indexOf(canon) < 0) return;
+      if (ordDe(f["Graduacao Risco"]) < 0) return;
       const k = chave(f, origemDe(f));
-      if (!(k in riscoPorChave) || NIVEIS_RISCO.indexOf(canon) > NIVEIS_RISCO.indexOf(nivelCanonico(riscoPorChave[k]))) riscoPorChave[k] = f["Graduacao Risco"];
+      if (!(k in riscoPorChave) || ordDe(f["Graduacao Risco"]) > ordDe(riscoPorChave[k])) riscoPorChave[k] = f["Graduacao Risco"];
     });
-    const porNivel = {}; NIVEIS_RISCO.forEach((n) => (porNivel[n] = 0));
+    const porNivel = {}; escalaN.forEach((n) => (porNivel[n] = 0));
     const semFator = []; let com = 0;
     (analises || []).forEach((a) => {
       if (supersedida(a)) return; // AEP superada pela AET do mesmo posto: não conta nem vira "sem fator"
       const org = a._org || origemDe(a);
       const n = riscoPorChave[chave(a, org)];
-      const canon = n ? nivelCanonico(n) : null;
-      if (canon && canon in porNivel) { porNivel[canon] += 1; com += 1; } else semFator.push(a);
+      const key = n ? chaveN(n) : null;
+      if (key && key in porNivel) { porNivel[key] += 1; com += 1; } else semFator.push(a);
     });
-    const niveis = NIVEIS_RISCO.map((n) => ({ nivel: n, qtd: porNivel[n], pct: com ? (porNivel[n] / com) * 100 : 0 }));
+    const niveis = escalaN.map((n) => ({ nivel: n, qtd: porNivel[n], pct: com ? (porNivel[n] / com) * 100 : 0 }));
     return { niveis, total: com, semFator };
   }
   // Nível (canônico) de uma avaliação específica — usado no drill-down do gráfico por avaliação.
   // V 2.81: se 'analises' for passado, a AEP superada pela AET do mesmo posto devolve null (fica
   // fora do drill-down), para o drill bater com a contagem.
-  function nivelDaAvaliacao(a, fatores, analises) {
+  function nivelDaAvaliacao(a, fatores, analises, nomeMatriz) {
+    const usaMatriz = !!(nomeMatriz && matrizEscalaPropria(nomeMatriz));
+    const escalaN = usaMatriz ? niveisDaMatriz(nomeMatriz) : NIVEIS_RISCO;
+    const ordDe = (g) => usaMatriz ? escalaN.indexOf(g) : NIVEIS_RISCO.indexOf(nivelCanonico(g));
+    const valDe = (g) => usaMatriz ? g : nivelCanonico(g);
     const org = a._org || origemDe(a);
     if (org === "AEP" && Array.isArray(analises) && postosComAETde(analises).has(postoDe(a))) return null;
     const alvo = [a.Cliente, a.Unidade, a.Setor, a["Posto Trabalho"] || "", a.Cargo || "", org].join("||");
-    let melhor = null;
+    let melhor = null, melhorOrd = -1;
     (fatores || []).forEach((f) => {
       if (!riscoAtivo(f)) return;
-      const canon = nivelCanonico(f["Graduacao Risco"]);
-      if (NIVEIS_RISCO.indexOf(canon) < 0) return;
+      const o = ordDe(f["Graduacao Risco"]);
+      if (o < 0) return;
       const k = [f.Cliente, f.Unidade, f.Setor, f["Posto Trabalho"] || "", f.Cargo || "", origemDe(f)].join("||");
-      if (k === alvo && (melhor == null || NIVEIS_RISCO.indexOf(canon) > NIVEIS_RISCO.indexOf(melhor))) melhor = canon;
+      if (k === alvo && o > melhorOrd) { melhorOrd = o; melhor = valDe(f["Graduacao Risco"]); }
     });
     return melhor;
   }
@@ -1099,6 +1109,34 @@
       qtd: porNivel[n],
       pct: total ? (porNivel[n] / total) * 100 : 0,
     }));
+  }
+
+  // V 2.99.8: a matriz tem escala PRÓPRIA (nomes + cores) para a dashboard? (ex.: Gerdau — Tolerável,
+  // Moderado, Alto, Intolerável). Só essas usam distribuição/cores próprias quando a tela está num único
+  // cliente dessa matriz; as demais seguem a escala geral (4 NIVEIS_RISCO) e o de-para canônico.
+  function matrizEscalaPropria(nomeMatriz) { const m = MATRIZES_RISCO[nomeMatriz]; return !!(m && m.coresNivel); }
+  // Matriz única (com escala própria) de um conjunto de linhas de risco. Resolve a matriz de cada linha
+  // (campo Matriz, ou a matriz cadastrada do cliente). Retorna o nome só se TODAS forem a MESMA matriz de
+  // escala própria; retorna null se misturar matrizes, se for a escala geral, ou se não der para decidir.
+  function matrizUnicaLinhas(linhas, clientes) {
+    const matsPorCli = {}; (clientes || []).forEach((c) => { matsPorCli[c.Cliente] = c["Matriz Risco"]; });
+    let achada = null;
+    for (const l of (linhas || [])) {
+      const mz = l.Matriz || matsPorCli[l.Cliente];
+      if (!mz) continue;
+      if (achada == null) achada = mz;
+      else if (achada !== mz) return null;
+    }
+    return (achada && matrizEscalaPropria(achada)) ? achada : null;
+  }
+  // Distribuição pelos níveis PRÓPRIOS da matriz (ordem baixo→alto da própria matriz), SEM o canônico —
+  // para a dashboard mostrar a escala real (ex.: Gerdau) quando está num único cliente dessa matriz.
+  function distribuicaoPorNivelMatriz(linhas, campo, nomeMatriz) {
+    const niveis = niveisDaMatriz(nomeMatriz);
+    const total = (linhas || []).length;
+    const porNivel = {}; niveis.forEach((n) => (porNivel[n] = 0));
+    (linhas || []).forEach((l) => { const v = l[campo]; if (v in porNivel) porNivel[v] += 1; });
+    return niveis.map((n) => ({ nivel: n, qtd: porNivel[n], pct: total ? (porNivel[n] / total) * 100 : 0 }));
   }
 
   // Contagem por um campo de status livre (ja gravado na linha, ao contrario
@@ -1446,7 +1484,7 @@
     semFatoresSupersedidos,
     SEM_RISCO,
     topSetores,
-    distribuicaoPorNivelRisco,
+    distribuicaoPorNivelRisco, distribuicaoPorNivelMatriz, matrizEscalaPropria, matrizUnicaLinhas,
     distribuicaoPorStatus,
     statusVencimento,
     distribuicaoVencimento,

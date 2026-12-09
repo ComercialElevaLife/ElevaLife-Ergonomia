@@ -1028,10 +1028,12 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     },
   };
 
-  function renderDonutNiveis(canvasId, legendaId, niveis, rotuloCentro, unidade, aoClicar) {
+  function renderDonutNiveis(canvasId, legendaId, niveis, rotuloCentro, unidade, aoClicar, matriz) {
     const C = window.BI.Calc;
     // V 1.72: fatia "Sem risco" (postos avaliados/cadastrados sem fator) em cinza.
-    const corDoNivel = (n) => (n.semRisco || n.nivel === C.SEM_RISCO) ? "#B8ADA9" : C.corStatus(n.nivel);
+    // V 2.99.8: com "matriz" (ex.: Gerdau, quando a tela está num único cliente dessa matriz), a cor vem
+    // da matriz (Alto laranja, Intolerável vermelho); sem matriz, segue a paleta geral (corStatus).
+    const corDoNivel = (n) => { if (n.semRisco || n.nivel === C.SEM_RISCO) return "#B8ADA9"; const hx = matriz && C.corRiscoHex ? C.corRiscoHex(n.nivel, matriz) : null; return hx ? "#" + hx : C.corStatus(n.nivel); };
     const itens = niveis.filter((n) => n.qtd > 0);
     const labels = itens.map((n) => C.rotuloNivel(n.nivel)); const valores = itens.map((n) => n.qtd); const cores = itens.map((n) => corDoNivel(n));
     const total = valores.reduce((a, b) => a + b, 0);
@@ -1069,18 +1071,24 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     painel.classList.add("aberto"); painel.setAttribute("aria-hidden", "false");
     if (elOverlayDrillDown) elOverlayDrillDown.hidden = false; corpo.scrollTop = 0;
   }
-  function pilulaNivelGestao(g) {
+  function pilulaNivelGestao(g, matriz) {
     const C = window.BI.Calc; const sp = document.createElement("span"); sp.className = "plano-pilula"; sp.textContent = g === "Eliminado" ? "Eliminado" : C.rotuloNivel(g);
-    const hx = g && g !== "Eliminado" ? C.corRiscoHex(g) : "3E7B7E"; if (hx) { sp.style.background = "#" + hx; sp.style.color = "#" + C.textoSobreHex(hx); } return sp;
+    // V 2.99.6: cor pela matriz do próprio fator (ex.: Gerdau — Alto laranja, Intolerável vermelho);
+    // sem matriz, cai na resolução por nome (demais clientes inalterados).
+    const hx = g && g !== "Eliminado" ? C.corRiscoHex(g, matriz) : "3E7B7E"; if (hx) { sp.style.background = "#" + hx; sp.style.color = "#" + C.textoSobreHex(hx); } return sp;
   }
   const localFator = (l) => [l.Setor, l["Posto Trabalho"], window.BI.Calc.rotuloCargos(l)].filter(Boolean).join(" › ");
-  function abrirComposicaoMes(s) {
+  function abrirComposicaoMes(s, matriz) {
     const C = window.BI.Calc;
     const [aa, mm] = s.mes.split("-").map(Number); const dia = `${s.mes}-${String(new Date(aa, mm, 0).getDate()).padStart(2, "0")}`;
     const base = [["Origem", (l) => C.origemDe(l)], ["Setor › posto › cargo", localFator], ["Fator de risco", (l) => l.Fator || "-"]];
-    const secoes = C.NIVEIS_RISCO.slice().reverse().map((n) => ({ titulo: "Risco " + C.rotuloNivel(n), cor: C.corStatus(n), linhas: s.linhas[n] || [], colunas: base.concat([["Graduação no mês", (l) => pilulaNivelGestao(C.graduacaoNaData(l, dia))]]) }));
-    secoes.push({ titulo: "Reduzidos (de → para)", cor: "#2F6F9F", linhas: s.linhas.Reduzidos || [], colunas: base.concat([["De", (l) => pilulaNivelGestao(C.graduacaoInicial(l))], ["Para", (l) => pilulaNivelGestao(C.graduacaoNaData(l, dia))]]) });
-    secoes.push({ titulo: "Eliminados (acumulado)", cor: "#3E7B7E", linhas: s.linhas.Eliminado || [], colunas: base.concat([["Era", (l) => pilulaNivelGestao(C.graduacaoInicial(l))], ["Eliminado em", (l) => formatarDataBR(l["Eliminado Em"]) || "-"]]) });
+    const dispN = escalaDisplay(matriz);
+    const idxN = (n) => C.NIVEIS_RISCO.indexOf(n);
+    const rotN = (n) => { const i = idxN(n); return dispN && i >= 0 ? dispN[i] : C.rotuloNivel(n); };
+    const corSecao = (n) => { if (dispN) { const i = idxN(n); const hx = i >= 0 ? C.corRiscoHex(dispN[i], matriz) : null; if (hx) return "#" + hx; } return C.corStatus(n); };
+    const secoes = C.NIVEIS_RISCO.slice().reverse().map((n) => ({ titulo: "Risco " + rotN(n), cor: corSecao(n), linhas: s.linhas[n] || [], colunas: base.concat([["Graduação no mês", (l) => pilulaNivelGestao(C.graduacaoNaData(l, dia), l.Matriz)]]) }));
+    secoes.push({ titulo: "Reduzidos (de → para)", cor: "#2F6F9F", linhas: s.linhas.Reduzidos || [], colunas: base.concat([["De", (l) => pilulaNivelGestao(C.graduacaoInicial(l), l.Matriz)], ["Para", (l) => pilulaNivelGestao(C.graduacaoNaData(l, dia), l.Matriz)]]) });
+    secoes.push({ titulo: "Eliminados (acumulado)", cor: "#3E7B7E", linhas: s.linhas.Eliminado || [], colunas: base.concat([["Era", (l) => pilulaNivelGestao(C.graduacaoInicial(l), l.Matriz)], ["Eliminado em", (l) => formatarDataBR(l["Eliminado Em"]) || "-"]]) });
     const total = C.NIVEIS_RISCO.reduce((a, n) => a + (s.porNivel[n] || 0), 0);
     abrirDrillDownSecoes(`Evolução dos riscos - ${C.formatarMesLabel(s.mes)}`, `${total} fator(es) vigente(s) no fim do mês · ${s.reduzidos} reduzido(s) · ${s.eliminados} eliminado(s)`, secoes);
   }
@@ -1113,11 +1121,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         ["Posto de trabalho", atual["Posto Trabalho"]], ["Cargo", atual.Cargo],
         ["Fator de risco", atual.Fator, true], ["Consequência / fonte geradora", atual.Consequencia, true], ["Segmento acometido", atual["Segmento Corporal"]],
         ["Metodologia", atual["Metodologia AET"]], ["Criticidade (severidade)", atual.Criticidade], ["Probabilidade", atual.Probabilidade], ["Pontuação", atual["Pontuacao Risco"]],
-        ["Risco atual", pilulaNivelGestao(atual["Risco Eliminado"] === "Sim" ? "Eliminado" : atual["Graduacao Risco"])],
+        ["Risco atual", pilulaNivelGestao(atual["Risco Eliminado"] === "Sim" ? "Eliminado" : atual["Graduacao Risco"], atual.Matriz)],
         ["Medidas de controle existentes", atual["Medidas Controle"] || atual["Medida Controle Existente"], true],
       ]);
       const sHist = secao("Histórico do risco");
-      grade(sHist, [["Graduação inicial", pilulaNivelGestao(Calc.graduacaoInicial(atual))], ["Evolução", Calc.textoEvolucaoRisco(atual) || "sem reavaliações", true]]);
+      grade(sHist, [["Graduação inicial", pilulaNivelGestao(Calc.graduacaoInicial(atual), atual.Matriz)], ["Evolução", Calc.textoEvolucaoRisco(atual) || "sem reavaliações", true]]);
       const hist = Array.isArray(atual["Historico Risco"]) ? atual["Historico Risco"] : [];
       if (hist.length) {
         const tl = el("div"); tl.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-top:4px";
@@ -1196,7 +1204,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     if (termo) linhas = linhas.filter((l) => [C.origemDe(l), l.Cliente, l.Unidade, l.Setor, l["Posto Trabalho"], l.Cargo, l.Atividade, l.Fator, l["Segmento Corporal"], l["Graduacao Risco"]].join(" ").toLowerCase().includes(termo));
     const cont = document.getElementById("contagem-inventario"); if (cont) cont.textContent = ` (${linhas.length})`;
     const thead = tb.querySelector("thead"); const tbody = tb.querySelector("tbody"); thead.innerHTML = ""; tbody.innerHTML = "";
-    const cols = [["Origem", (l) => C.origemDe(l)], ["Setor › posto › cargo", localFator], ["Fator de risco", (l) => l.Fator || "-"], ["Segmento", (l) => l["Segmento Corporal"] || "-"], ["Risco atual", (l) => pilulaNivelGestao(l["Graduacao Risco"])], ["Evolução", (l) => C.textoEvolucaoRisco(l) || "-"]];
+    const cols = [["Origem", (l) => C.origemDe(l)], ["Setor › posto › cargo", localFator], ["Fator de risco", (l) => l.Fator || "-"], ["Segmento", (l) => l["Segmento Corporal"] || "-"], ["Risco atual", (l) => pilulaNivelGestao(l["Graduacao Risco"], l.Matriz)], ["Evolução", (l) => C.textoEvolucaoRisco(l) || "-"]];
     // V 2.99.4 (Alexandre): ações de Editar/Excluir SÓ para riscos incluídos à mão (os de AEP/AET/Psico
     // são editados na própria análise). Só para a equipe (cliente não vê).
     if (!ehUsuarioCliente() && !(window.BI.DB.estado && window.BI.DB.estado.somenteLeitura)) {
@@ -1393,19 +1401,35 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     renderizarLegenda("legenda-status-por-setor", window.BI.Calc.STATUS_ACAO_ORDEM.map((s) => ({ label: s, cor: window.BI.Calc.corStatus(s) })));
   }
 
-  function renderRiscoPorSetor(linhas, mapaRiscoF) {
+  // V 2.99.8: escala de EXIBIÇÃO para os gráficos empilhados. Como o de-para é 1:1 por ordem
+  // (Baixo↔Tolerável, Médio↔Moderado, Alto↔Alto, Muito Alto↔Intolerável), num único cliente de matriz
+  // própria (ex.: Gerdau) só renomeamos+recolorimos por POSIÇÃO — a agregação canônica continua igual.
+  // Retorna os nomes próprios alinhados a NIVEIS_RISCO, ou null (usa a escala geral).
+  function escalaDisplay(matriz) {
+    const C = window.BI.Calc;
+    if (matriz && C.matrizEscalaPropria && C.matrizEscalaPropria(matriz)) {
+      const nm = C.niveisDaMatriz(matriz);
+      if (nm.length === C.NIVEIS_RISCO.length) return nm;
+    }
+    return null;
+  }
+  function renderRiscoPorSetor(linhas, mapaRiscoF, matriz) {
+    const C = window.BI.Calc;
+    const dispN = escalaDisplay(matriz);
+    const rotuloN = (i) => dispN ? dispN[i] : C.rotuloNivel(C.NIVEIS_RISCO[i]);
+    const corN = (i) => { if (dispN) { const hx = C.corRiscoHex(dispN[i], matriz); if (hx) return "#" + hx; } return C.corStatus(C.NIVEIS_RISCO[i]); };
     // V 2.26 (Alexandre): mostra só os TOP 10 setores (por total de postos) — setores com
     // muitos postos primeiro; o resto não polui o gráfico. Antes vinham todos os setores.
-    const totalSetor = (l) => window.BI.Calc.NIVEIS_RISCO.reduce((s, n) => s + (Number(l[n]) || 0), 0);
+    const totalSetor = (l) => C.NIVEIS_RISCO.reduce((s, n) => s + (Number(l[n]) || 0), 0);
     linhas = (linhas || []).slice().sort((a, b) => totalSetor(b) - totalSetor(a)).slice(0, 10);
     const labels = linhas.map((l) => l.setor);
-    const datasets = window.BI.Calc.NIVEIS_RISCO.map((nivel) => ({
-      label: window.BI.Calc.rotuloNivel(nivel),
+    const datasets = C.NIVEIS_RISCO.map((nivel, i) => ({
+      label: rotuloN(i),
       // V 1.82 (Alexandre): 0 vira null (sem barra fantasma) e minBarLength garante que
       // segmentos pequenos (ex.: poucos "Alto"/"Muito Alto" diante de muitos "Baixo", ou
       // um setor com muito mais postos que os demais) fiquem VISÍVEIS, não viram um sliver.
       data: linhas.map((l) => l[nivel] || null),
-      backgroundColor: window.BI.Calc.corStatus(nivel),
+      backgroundColor: corN(i),
       borderColor: corSurfaceCard(), borderWidth: 1,
       maxBarThickness: 22, borderRadius: 3, borderSkipped: false, minBarLength: 6,
       stack: "st",
@@ -1414,26 +1438,29 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       type: "bar", data: { labels, datasets },
       options: comCliqueDrillDown(opcoesBarraHorizontalEmpilhada(), (el) => {
         const setor = labels[el.index];
-        const nivel = window.BI.Calc.NIVEIS_RISCO[el.datasetIndex];
+        const nivel = C.NIVEIS_RISCO[el.datasetIndex];
         return {
-          titulo: `${setor} - Risco ${window.BI.Calc.rotuloNivel(nivel)}`, subtitulo: "Postos de trabalho", chave: "riscoPosto",
+          titulo: `${setor} - Risco ${rotuloN(el.datasetIndex)}`, subtitulo: "Postos de trabalho", chave: "riscoPosto",
           linhas: mapaRiscoF.filter((l) => l.Setor === setor && l["Risco Global"] === nivel),
         };
       }),
     });
-    renderizarLegenda("legenda-risco-por-setor", window.BI.Calc.NIVEIS_RISCO.map((n) => ({ label: window.BI.Calc.rotuloNivel(n), cor: window.BI.Calc.corStatus(n) })));
+    renderizarLegenda("legenda-risco-por-setor", C.NIVEIS_RISCO.map((n, i) => ({ label: rotuloN(i), cor: corN(i) })));
   }
 
   // V 1.31: evolucao mes a mes dos riscos (quantos em cada nivel, quantos reduzidos e eliminados).
-  function renderEvolucaoRiscos(serie) {
+  function renderEvolucaoRiscos(serie, matriz) {
     const C = window.BI.Calc;
+    const dispN = escalaDisplay(matriz);
+    const rotuloN = (i) => dispN ? dispN[i] : C.rotuloNivel(C.NIVEIS_RISCO[i]);
+    const corN = (i) => { if (dispN) { const hx = C.corRiscoHex(dispN[i], matriz); if (hx) return "#" + hx; } return C.corStatus(C.NIVEIS_RISCO[i]); };
     const labels = serie.map((s) => C.formatarMesLabel(s.mes));
     const corElim = "#3E7B7E"; const corRed = "#2F6F9F";
-    const datasets = C.NIVEIS_RISCO.map((nivel) => ({
+    const datasets = C.NIVEIS_RISCO.map((nivel, i) => ({
       // V 1.82 (Alexandre): 0 vira null (sem barra fantasma) e minBarLength deixa VISÍVEIS os
       // segmentos pequenos (ex.: Alto/Muito Alto com poucos casos diante de muitos Baixo/Moderado).
-      type: "bar", label: C.rotuloNivel(nivel), data: serie.map((s) => s.porNivel[nivel] || null),
-      backgroundColor: C.corStatus(nivel), borderColor: corSurfaceCard(), borderWidth: 1, maxBarThickness: 34, borderRadius: 3, borderSkipped: false, minBarLength: 5, stack: "st", order: 2,
+      type: "bar", label: rotuloN(i), data: serie.map((s) => s.porNivel[nivel] || null),
+      backgroundColor: corN(i), borderColor: corSurfaceCard(), borderWidth: 1, maxBarThickness: 34, borderRadius: 3, borderSkipped: false, minBarLength: 5, stack: "st", order: 2,
     })).concat([
       { type: "line", label: "Eliminados (acumulado)", data: serie.map((s) => s.eliminados), borderColor: corElim, backgroundColor: corElim, borderWidth: 2.5, tension: 0.25, pointRadius: 3, order: 1 },
       { type: "line", label: "Reduzidos (abaixo do nível inicial)", data: serie.map((s) => s.reduzidos), borderColor: corRed, backgroundColor: corRed, borderDash: [6, 4], borderWidth: 2, tension: 0.25, pointRadius: 3, order: 1 },
@@ -1459,7 +1486,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       options: comCliqueDrillDown({
         layout: { padding: { top: 16 } },
         scales: { x: { stacked: true, grid: { display: false }, border: { display: false } }, y: { stacked: true, beginAtZero: true, suggestedMax: Math.ceil(maxTotal * 1.12), grid: { color: corGrid() }, border: { display: false }, ticks: { precision: 0 } } },
-      }, (el) => ({ abrir: () => abrirComposicaoMes(serie[el.index]) })),
+      }, (el) => ({ abrir: () => abrirComposicaoMes(serie[el.index], matriz) })),
     });
     renderizarLegenda("legenda-evolucao-riscos", C.NIVEIS_RISCO.map((n) => ({ label: C.rotuloNivel(n), cor: C.corStatus(n) })).concat([{ label: "Eliminados (acumulado)", cor: corElim, tipo: "linha" }, { label: "Reduzidos", cor: corRed, tipo: "linha" }]));
   }
@@ -3009,7 +3036,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     // PROPRIA e diferente da do dashboard; agora e a mesma em qualquer lugar
     // que o usuario ve uma Graduacao de Risco.
     // V 1.30: cores padrao ElevaLife (as mesmas do laudo e da tela).
-    function corDoNivel(nivel) { return window.BI.LaudoPadrao ? window.BI.LaudoPadrao.corNivel(nivel) : [138, 122, 120]; }
+    function corDoNivel(nivel, matriz) { return window.BI.LaudoPadrao ? window.BI.LaudoPadrao.corNivel(nivel, matriz) : [138, 122, 120]; }
     function rotuloSimNao(v) { return v === "Nao" ? "Não" : v === "Sim" ? "Sim" : v || "-"; }
 
     // Baixa (uma unica vez, antes das 2 passadas de construirDocumento) o
@@ -3297,7 +3324,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           escala.forEach((gravidade) => {
             const nivel = Calc.nivelDaMatriz(nomeMatriz, probabilidade, gravidade);
             const pontos = Calc.pontuacaoDaMatriz(nomeMatriz, probabilidade, gravidade);
-            linha.push({ texto: `${pontos} - ${nivel}`, cor: corDoNivel(nivel) });
+            linha.push({ texto: `${pontos} - ${nivel}`, cor: corDoNivel(nivel, nomeMatriz) });
           });
           return linha;
         });
@@ -3415,7 +3442,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           campoValor("Severidade", fr.Criticidade ? Calc.rotuloEscala(nomeMatriz, fr.Criticidade, "severidade") : "");
           campoValor("Probabilidade", fr.Probabilidade ? Calc.rotuloEscala(nomeMatriz, fr.Probabilidade) : "");
           campoValor("Pontuação de Risco", pontos != null ? String(pontos) : "-");
-          if (graduacao) badge(graduacao, corDoNivel(graduacao));
+          if (graduacao) badge(graduacao, corDoNivel(graduacao, fr.Matriz || nomeMatriz));
           // V 1.2: acoes do fator (Plano de Acao) e risco residual calculado.
           const acoesDoFator = window.BI.Acoes ? window.BI.Acoes.acoesDoFator(fr._id) : [];
           if (acoesDoFator.length) {
@@ -4332,7 +4359,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       elPontuacao.dataset.valorReal = pontuacao != null ? pontuacao : "";
       elGraduacao.textContent = nivel || "-";
       elGraduacao.dataset.valorReal = nivel || "";
-      elGraduacao.style.color = nivel ? (Calc.corStatus(nivel) || "") : "";
+      { const hxN = nivel ? Calc.corRiscoHex(nivel, nomeMatriz) : ""; elGraduacao.style.color = hxN ? "#" + hxN : (nivel ? (Calc.corStatus(nivel) || "") : ""); }
       elGraduacao.style.fontWeight = "700";
       if (form._editorAcoes) form._editorAcoes.atualizarNivel(); // V 1.2: acoes acompanham o nivel do fator
     }
@@ -4515,7 +4542,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       const pintar = () => {
         sP.disabled = sS.disabled = cElim.checked;
         const n = cElim.checked ? "" : (sP.value && sS.value ? Calc.nivelDaMatriz(nomeMatriz, sP.value, sS.value) : "");
-        const hx = n ? Calc.corRiscoHex(n) : null;
+        const hx = n ? Calc.corRiscoHex(n, nomeMatriz) : null;
         badge.textContent = cElim.checked ? "Eliminado" : (n || "-");
         badge.style.background = hx ? "#" + hx : ""; badge.style.color = hx ? "#" + Calc.textoSobreHex(hx) : "";
       };
@@ -4853,7 +4880,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           const divGrad = campoDetalhe("Graduação (calculada)", caixa);
           const badge = document.createElement("span"); badge.className = "checklist-badge-graduacao"; divGrad.appendChild(badge);
           inst.nivel = () => (inst.selCriticidade.value && inst.selProbabilidade.value ? Calc.nivelDaMatriz(nomeMatriz, inst.selProbabilidade.value, inst.selCriticidade.value) : "");
-          const pintar = () => { const n = inst.nivel(); const hx = n ? Calc.corRiscoHex(n) : null; badge.textContent = n || "-"; badge.style.background = hx ? "#" + hx : ""; badge.style.color = hx ? "#" + Calc.textoSobreHex(hx) : ""; badge.classList.toggle("com-cor", !!hx); if (inst.editor) inst.editor.atualizarNivel(); };
+          const pintar = () => { const n = inst.nivel(); const hx = n ? Calc.corRiscoHex(n, nomeMatriz) : null; badge.textContent = n || "-"; badge.style.background = hx ? "#" + hx : ""; badge.style.color = hx ? "#" + Calc.textoSobreHex(hx) : ""; badge.classList.toggle("com-cor", !!hx); if (inst.editor) inst.editor.atualizarNivel(); };
           inst.selCriticidade.addEventListener("change", pintar);
           inst.selProbabilidade.addEventListener("change", pintar);
 
@@ -7796,7 +7823,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
           tr.appendChild(el("td", null, f.Grupo || ""));
           tr.appendChild(el("td", null, f.Fator || ""));
           const td = el("td", null, f["Graduacao Risco"] || "-");
-          const cor = f["Graduacao Risco"] ? Calc.corStatus(f["Graduacao Risco"]) : ""; if (cor) { td.style.color = cor; td.style.fontWeight = "700"; }
+          const hxG = f["Graduacao Risco"] ? Calc.corRiscoHex(f["Graduacao Risco"], f.Matriz) : ""; const cor = hxG ? "#" + hxG : (f["Graduacao Risco"] ? Calc.corStatus(f["Graduacao Risco"]) : ""); if (cor) { td.style.color = cor; td.style.fontWeight = "700"; }
           tr.appendChild(td);
           tr.appendChild(el("td", null, String(window.BI.Acoes ? window.BI.Acoes.acoesDoFator(f._id).length : 0)));
           tb.appendChild(tr);
@@ -10654,25 +10681,26 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       // graduação dos fatores do seu posto (casando pela origem). Avaliações SEM fator ficam de fora
       // (viram pendência/notificação). O total = avaliações com risco.
       const analisesVG = avaliacaoArr.map((a) => Object.assign({ _org: "AEP" }, a)).concat(aetArr.map((a) => Object.assign({ _org: "AET" }, a)));
-      const raVG = Calc.riscoDasAvaliacoes(analisesVG, fatoresArr);
-      const critVG = raVG.niveis.reduce((s, n) => s + ((n.nivel === "Alto" || n.nivel === "Muito Alto") ? n.qtd : 0), 0);
+      const mzVG = Calc.matrizUnicaLinhas ? Calc.matrizUnicaLinhas(fatoresArr, window.BI.dados.cliente) : null;
+      const raVG = Calc.riscoDasAvaliacoes(analisesVG, fatoresArr, mzVG);
+      const critVG = raVG.niveis.reduce((s, n) => s + ((Calc.ordemNivel(n.nivel) >= 3) ? n.qtd : 0), 0);
       cardServico({
         titulo: "Riscos ergonômicos (por avaliação)", abrir: "ergo",
         kpis: [{ num: raVG.total, rot: "Avaliações com risco" }, { num: critVG, rot: "Alto / Muito Alto", alerta: critVG > 0 }, { num: raVG.semFator.length, rot: "Sem fator (pendente)", alerta: raVG.semFator.length > 0 }],
         canvasId: "vg-risco-aval", legendaId: "vg-risco-aval-leg",
         render: () => renderDonutNiveis("vg-risco-aval", "vg-risco-aval-leg", raVG.niveis, "avaliações", "avaliação(ões)",
-          (n) => ({ titulo: `Risco ${Calc.rotuloNivel(n.nivel)} — avaliações`, subtitulo: `${n.qtd} avaliação(ões)`, chave: "riscoPosto", linhas: analisesVG.filter((a) => Calc.nivelDaAvaliacao(a, fatoresArr, analisesVG) === n.nivel) })),
+          (n) => ({ titulo: `Risco ${Calc.rotuloNivel(n.nivel)} — avaliações`, subtitulo: `${n.qtd} avaliação(ões)`, chave: "riscoPosto", linhas: analisesVG.filter((a) => Calc.nivelDaAvaliacao(a, fatoresArr, analisesVG, mzVG) === n.nivel) }), mzVG),
       });
 
       // 1b) Fatores de risco (inventário) — V 2.29 (Alexandre): voltou à Visão Geral. Pizza dos
       // fatores vigentes por graduação (quantos Alto, Moderado, Baixo, Muito Alto).
-      const fatCritVG = fatoresDedup.reduce((s, l) => { const c = Calc.nivelCanonico(l["Graduacao Risco"]); return s + ((c === "Alto" || c === "Muito Alto") ? 1 : 0); }, 0);
+      const fatCritVG = fatoresDedup.reduce((s, l) => s + ((Calc.ordemNivel(l["Graduacao Risco"]) >= 3) ? 1 : 0), 0);
       cardServico({
         titulo: "Fatores de risco (inventário)", abrir: "ergo",
         kpis: [{ num: fatores, rot: "Fatores vigentes" }, { num: fatCritVG, rot: "Alto / Muito Alto", alerta: fatCritVG > 0 }],
         canvasId: "vg-fatores", legendaId: "vg-fatores-leg",
-        render: () => renderDonutNiveis("vg-fatores", "vg-fatores-leg", Calc.distribuicaoPorNivelRisco(fatoresDedup, "Graduacao Risco"), "fatores", "fator(es)",
-          (n) => ({ titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es)`, chave: "fatorRisco", linhas: fatoresDedup.filter((l) => Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) })),
+        render: () => { const mzVG = Calc.matrizUnicaLinhas ? Calc.matrizUnicaLinhas(fatoresDedup, window.BI.dados.cliente) : null; const distVG = mzVG ? Calc.distribuicaoPorNivelMatriz(fatoresDedup, "Graduacao Risco", mzVG) : Calc.distribuicaoPorNivelRisco(fatoresDedup, "Graduacao Risco"); return renderDonutNiveis("vg-fatores", "vg-fatores-leg", distVG, "fatores", "fator(es)",
+          (n) => ({ titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es)`, chave: "fatorRisco", linhas: fatoresDedup.filter((l) => mzVG ? l["Graduacao Risco"] === n.nivel : Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) }), mzVG); },
       });
 
       // 2) Plano de Ação
@@ -11247,7 +11275,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       td2.appendChild(h("strong", "plano-onde-setor", a.Setor || "-"));
       if (a["Posto Trabalho"]) td2.appendChild(h("div", "plano-onde-posto", a["Posto Trabalho"] + (a.Cargo ? " (" + a.Cargo + ")" : "")));
       td2.appendChild(h("div", "plano-onde-un", [a.Cliente, a.Unidade].filter(Boolean).join(" · ")));
-      if (a["Risco Global"]) { const hx = Calc.corRiscoHex(a["Risco Global"]); const p = h("span", "plano-pilula", Calc.rotuloNivel(a["Risco Global"])); if (hx) { p.style.background = "#" + hx; p.style.color = "#" + Calc.textoSobreHex(hx); } td2.appendChild(p); }
+      if (a["Risco Global"]) { const mzA = a.Matriz || (Calc.matrizDoCliente ? Calc.matrizDoCliente(window.BI.dados.cliente, a.Cliente) : null); const hx = Calc.corRiscoHex(a["Risco Global"], mzA); const p = h("span", "plano-pilula", Calc.rotuloNivel(a["Risco Global"])); if (hx) { p.style.background = "#" + hx; p.style.color = "#" + Calc.textoSobreHex(hx); } td2.appendChild(p); }
       tr.appendChild(td2);
       const td3 = h("td", "plano-acao");
       const meta = [a["Nr Acao"] != null && a["Nr Acao"] !== "" ? (Calc.origemDe(a) === "Psicossocial" ? String(a["Nr Acao"]) : "A-" + String(a["Nr Acao"]).padStart(2, "0")) : "", a["Fator Risco Nome"] || "", a["Tipo Acao"] && window.BI.Acoes ? window.BI.Acoes.rotuloTipo(a["Tipo Acao"]) : "", a["Revisao Laudo"] != null && a["Revisao Laudo"] !== "" ? "Rev. " + a["Revisao Laudo"] : "A emitir"].filter(Boolean).join(" · ");
@@ -11500,7 +11528,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     renderLinhaMensal("chart-acoes-concluidas", Calc.serieMensal(planoAcaoFConcluidas, "Dt Conclusao"), "Ações concluídas", Calc.resolverCorCSS("var(--vinho-medio)"), planoAcaoFConcluidas, "Dt Conclusao");
     renderPorResponsavel(Calc.planoAcaoPorResponsavel(planoAcaoF, hoje), planoAcaoF, hoje);
     renderStatusPorSetor(Calc.statusPlanoAcaoPorSetor(planoAcaoF, hoje), planoAcaoF, hoje);
-    renderRiscoPorSetor(Calc.mapaRiscoPorSetor(mapaRiscoF), mapaRiscoF);
+    renderRiscoPorSetor(Calc.mapaRiscoPorSetor(mapaRiscoF), mapaRiscoF, Calc.matrizUnicaLinhas ? Calc.matrizUnicaLinhas(mapaRiscoF, window.BI.dados.cliente) : null);
 
     // Sistema de Gestao Integrada: mesmos filtros globais. Ano/Mes so traz
     // registro que tem a data lancada (V 1.1).
@@ -11522,21 +11550,28 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     const analisesRiscoR = ehPsicoErgoR
       ? Calc.filtrar(window.BI.dados.setor || [], filtros, []).filter((s) => s["Tipo Setor"] === "GHE").map((g) => Object.assign({ _org: "Psicossocial" }, g))
       : avaliacaoMesF.map((a) => Object.assign({ _org: "AEP" }, a)).concat(aetF.map((a) => Object.assign({ _org: "AET" }, a)));
-    const raGR = Calc.riscoDasAvaliacoes(analisesRiscoR, fatorRiscoF);
+    // V 2.99.8: escala própria da matriz (ex.: Gerdau) só na trilha ergonômica e num único cliente dessa
+    // matriz; no Psicossocial e no ADM misturando clientes, segue a escala geral + de-para.
+    const mzGR = ehPsicoErgoR ? null : (Calc.matrizUnicaLinhas ? Calc.matrizUnicaLinhas(fatorRiscoF, window.BI.dados.cliente) : null);
+    const raGR = Calc.riscoDasAvaliacoes(analisesRiscoR, fatorRiscoF, mzGR);
     const unidRiscoR = ehPsicoErgoR ? "GHE(s)" : "avaliação(ões)";
     renderDonutNiveis("chart-risco-global", "legenda-risco-global", raGR.niveis, ehPsicoErgoR ? "GHEs avaliados" : "avaliações", unidRiscoR, (n) => ({
       titulo: `Risco ${Calc.rotuloNivel(n.nivel)} — ${ehPsicoErgoR ? "GHEs" : "avaliações"}`, subtitulo: `${n.qtd} ${unidRiscoR}`, chave: "riscoPosto",
-      linhas: analisesRiscoR.filter((a) => Calc.nivelDaAvaliacao(a, fatorRiscoF, analisesRiscoR) === n.nivel).map((a) => Object.assign({}, a, { "Risco Global": Calc.nivelDaAvaliacao(a, fatorRiscoF, analisesRiscoR) })),
-    }));
+      linhas: analisesRiscoR.filter((a) => Calc.nivelDaAvaliacao(a, fatorRiscoF, analisesRiscoR, mzGR) === n.nivel).map((a) => Object.assign({}, a, { "Risco Global": Calc.nivelDaAvaliacao(a, fatorRiscoF, analisesRiscoR, mzGR) })),
+    }), mzGR);
 
     // V 1.35: Inventario em rosca (total no centro) e em tabela; sairam os Prazos e as AETs anexadas.
     // V 2.82 (Alexandre): na origem "Todos", o fator da AET supera o da AEP no mesmo posto (conta 1).
     // Nas abas "Riscos AEP"/"Riscos AET" a lista já vem de uma origem só, então nada é removido.
     const fatorRiscoGrad = Calc.semFatoresSupersedidos ? Calc.semFatoresSupersedidos(fatorRiscoF) : fatorRiscoF;
-    renderDonutNiveis("chart-fatorrisco-graduacao", "legenda-fatorrisco-graduacao", Calc.distribuicaoPorNivelRisco(fatorRiscoGrad, "Graduacao Risco"), "fatores", "fator(es)", (n) => ({
-      titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es) de risco`, chave: "fatorRisco", linhas: fatorRiscoGrad.filter((l) => Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) }));
+    // V 2.99.8: num único cliente de matriz com escala própria (ex.: Gerdau), a rosca usa os níveis e as
+    // cores REAIS da matriz (Tolerável/Moderado/Alto/Intolerável); senão, a escala geral + de-para.
+    const mzGrad = Calc.matrizUnicaLinhas ? Calc.matrizUnicaLinhas(fatorRiscoGrad, window.BI.dados.cliente) : null;
+    const distGrad = mzGrad ? Calc.distribuicaoPorNivelMatriz(fatorRiscoGrad, "Graduacao Risco", mzGrad) : Calc.distribuicaoPorNivelRisco(fatorRiscoGrad, "Graduacao Risco");
+    renderDonutNiveis("chart-fatorrisco-graduacao", "legenda-fatorrisco-graduacao", distGrad, "fatores", "fator(es)", (n) => ({
+      titulo: `Inventário de Riscos - ${Calc.rotuloNivel(n.nivel)}`, subtitulo: `${n.qtd} fator(es) de risco`, chave: "fatorRisco", linhas: fatorRiscoGrad.filter((l) => mzGrad ? l["Graduacao Risco"] === n.nivel : Calc.nivelCanonico(l["Graduacao Risco"]) === n.nivel) }), mzGrad);
     renderTabelaInventario(fatorRiscoF);
-    renderEvolucaoRiscos(Calc.evolucaoMensalRiscos(fatorRiscoTodosF, hoje, 24));
+    renderEvolucaoRiscos(Calc.evolucaoMensalRiscos(fatorRiscoTodosF, hoje, 24), Calc.matrizUnicaLinhas ? Calc.matrizUnicaLinhas(fatorRiscoTodosF, window.BI.dados.cliente) : null);
     // V 2.27 (Alexandre): evolução da QUANTIDADE de fatores identificados por mês (linha simples).
     renderLinhaMensal("chart-evolucao-fatores", Calc.serieMensal(fatorRiscoTodosF, "Dt Identificacao"), "Fatores identificados", Calc.resolverCorCSS("var(--vinho-medio)"), fatorRiscoTodosF, "Dt Identificacao", "fatorRisco");
     // Status do Inventario fica no Plano de Acao (com o filtro de origem daquela aba)
