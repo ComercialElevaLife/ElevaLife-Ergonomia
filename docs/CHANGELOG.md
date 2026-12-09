@@ -2,6 +2,20 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.6 — 09/12/2026
+
+**Matriz de risco Gerdau atualizada (só no modelo Gerdau).** Nova matriz de pontuação, 4 graduações e cores próprias, conforme as tabelas enviadas pelo cliente. Nada muda para os demais clientes.
+
+- **4 graduações** (antes 5): **Tolerável** (verde) · **Moderado** (amarelo) · **Alto** (laranja) · **Intolerável** (vermelho). O cruzamento de cada célula foi refeito para seguir exatamente a matriz Gerdau (faixas: Tolerável 1–6, Moderado 7–15, Alto 16–19, Intolerável 20–25).
+- **Pontuação 1–25:** cada célula da matriz usa o *rank* 1–25 da matriz Gerdau (não mais o produto probabilidade × severidade). A grade do laudo mostra só a pontuação + a cor.
+- **Severidade:** a tabela de definição mantém **“Muito Crítico”**; a grade da matriz rotula o topo como **“Catastrófico”**.
+- **Item 6.1 da AET:** tabela “Nível de risco (faixa de pontuação) × ações de controle” conforme enviado (prazos: Tolerável sem intervenção, Moderado ≤ 1 ano, Alto ≤ 6 meses, Intolerável ação imediata/≤ 30 dias).
+- **No inventário por fator (AEP e AET):** severidade e probabilidade saem **só com o nome** (sem o “(n)” ao lado); o grau sai pela matriz.
+- **Cores próprias por matriz:** “Alto” fica laranja e “Intolerável” vermelho **apenas no Gerdau** — o “Alto” dos demais clientes continua vermelho.
+- **Tabelas de probabilidade e severidade** já estavam conforme as imagens enviadas; sem mudança.
+- *Pendente (próxima etapa):* refletir o modelo Gerdau na **dashboard/gestão de riscos** (direto quando filtrado em Gerdau ou em login que só vê Gerdau; e um **de-para** dos níveis Gerdau na dashboard “geral Eleva” do Administrador). E **recalcular os riscos Gerdau já cadastrados** pela nova matriz (dado vivo, com confirmação).
+- Arquivos: `js/calc.js`, `js/laudo-textos.js`, `js/laudo-aet.js`, `js/laudo.js`, `js/laudo-padrao.js`, `js/laudo-docx.js`.
+
 ## V 2.99.5 — 08/12/2026
 
 **Nova aba “Documentos” (banco de Word/PDF por cliente).** Um lugar para o ergonomista subir arquivos (.doc/.docx/.pdf) para consulta, com permissões por perfil.
