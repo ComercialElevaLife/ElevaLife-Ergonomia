@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.12 — 10/12/2026
+
+**Contabilidade de tempo: ativo × ocioso (Coordenação).** A aba Coordenação passou a medir, além do **tempo ativo** (tela em uso: 1º plano e com interação nos últimos 60s — editar foto, digitar, ajustar conta como ativo), o **tempo ocioso** (logado mas sem interagir: sistema em 2º plano, minimizado ou parado). Dois níveis:
+
+- **Por análise (AEP e AET):** na tabela "Ciclo de vida das AEP / AET" entrou a coluna **Tempo ocioso** ao lado do Tempo ativo; e na tabela "Por login" entraram **Ocioso AEP**, **Ocioso AET**.
+- **Geral no sistema:** uma sessão "Sistema" (do login até sair, independente de ter análise aberta) acumula o **ocioso geral** por ergonomista — coluna **Ocioso sistema** na tabela "Por login" e um KPI "Tempo ocioso no sistema". É gravada como um documento por login/dia (upsert, a cada ~5 min e ao sair/minimizar).
+
+Arquivos: `js/tempo.js` (medição de ocioso + sessão "Sistema"), `js/coordenacao.js` (colunas e KPIs), `js/app.js` (liga a sessão Sistema no boot). Sem mudança de API (`tempoTrabalho` já estava no whitelist; o POST faz upsert). Regra confirmada com o Alexandre: ativo = em uso; ocioso = logado sem interagir.
+
 ## V 2.99.11 — 09/12/2026
 
 **Correção definitiva do travamento no Google Chrome ("Página sem resposta").** A V 2.99.9 já tinha evitado desenhar gráficos de painéis escondidos, mas o travamento persistia no Chrome. Investigando com a API *Long Animation Frames* num boot real, achamos a causa verdadeira: **o boot fazia 4-5 renders COMPLETOS da tela (~1,2s de main thread cada)** — um ao abrir pela cópia local e vários conforme as ~38 requisições da API chegavam **em ondas**. Em conexão de campo (internet lenta), as respostas chegam ainda mais espalhadas, então o número de renders aumentava e o Chrome somava **vários segundos de travamento em sequência**, disparando o "Página sem resposta" (o Edge, por rodar num contexto mais leve, não chegava no limite). O Chart.js (75ms p/ 17 gráficos) e os cálculos (~215ms) **não** eram o gargalo — era a repetição do render.

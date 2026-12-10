@@ -12471,6 +12471,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         const ident = window.BI.DB.estado.identidade;
         const bloqueado = window.BI.DB.estado.modoApi && ident && ident.acessoLiberado === false;
         if (!bloqueado) { try { montarDashboard(); } catch (e) { /* */ } ativarAba("dashboard"); }
+        // V 1.63 (Alexandre): liga a contabilidade de tempo GERAL do sistema (ativo x ocioso),
+        // do login até sair — independente de abrir AEP/AET. Ver js/tempo.js e Coordenação.
+        if (!bloqueado && window.BI.Tempo && window.BI.Tempo.iniciarSistema) { try { window.BI.Tempo.iniciarSistema(); } catch (e) { /* */ } }
         // V 2.34 (Alexandre): ao entrar, abre a tela de notificações com as pendências do usuário.
         if (!bloqueado) { try { mostrarNotificacoesAoEntrar(); } catch (e) { /* */ } }
       } catch (e) { /* mantém a aba padrão */ }

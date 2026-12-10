@@ -155,15 +155,22 @@
     const regs = registros();
 
     // ---- KPIs
-    const totalAtivo = regs.reduce((s, r) => s + (Number(r.AtivoMs) || 0), 0);
+    // V 1.63: os documentos "Sistema" guardam o ativo/ocioso GERAL por login/dia e
+    // NÃO são sessões de trabalho — ficam de fora das contagens de sessões/ativo.
+    const regsTrab = regs.filter((r) => r.Categoria !== "Sistema");
+    const totalAtivo = regsTrab.reduce((s, r) => s + (Number(r.AtivoMs) || 0), 0);
+    const totalOciosoSis = regs.filter((r) => r.Categoria === "Sistema").reduce((s, r) => s + (Number(r.OciosoMs) || 0), 0);
     const porLogin = {}; // Por -> agregado
     regs.forEach((r) => {
       const k = r.Por || "—";
-      const a = porLogin[k] || (porLogin[k] = { Por: k, nome: nomeDe(r), ativo: 0, nCad: 0, nAEP: new Set(), nAET: new Set(), ativoCad: 0, ativoAEP: 0, ativoAET: 0 });
+      const a = porLogin[k] || (porLogin[k] = { Por: k, nome: nomeDe(r), ativo: 0, nCad: 0, nAEP: new Set(), nAET: new Set(), ativoCad: 0, ativoAEP: 0, ativoAET: 0, ociosoAEP: 0, ociosoAET: 0, ociosoSis: 0 });
       a.nome = nomeDe(r);
-      const ms = Number(r.AtivoMs) || 0; a.ativo += ms;
-      if (r.Categoria === "AEP") { a.ativoAEP += ms; if (r.RefId) a.nAEP.add(r.RefId); }
-      else if (r.Categoria === "AET") { a.ativoAET += ms; if (r.RefId) a.nAET.add(r.RefId); }
+      const ms = Number(r.AtivoMs) || 0, oc = Number(r.OciosoMs) || 0;
+      // Sessão geral do sistema: alimenta só o OCIOSO geral (ativo geral não é exibido).
+      if (r.Categoria === "Sistema") { a.ociosoSis += oc; return; }
+      a.ativo += ms;
+      if (r.Categoria === "AEP") { a.ativoAEP += ms; a.ociosoAEP += oc; if (r.RefId) a.nAEP.add(r.RefId); }
+      else if (r.Categoria === "AET") { a.ativoAET += ms; a.ociosoAET += oc; if (r.RefId) a.nAET.add(r.RefId); }
       else { a.ativoCad += ms; a.nCad += 1; }
     });
     const logins = Object.values(porLogin).sort((x, y) => y.ativo - x.ativo);
@@ -171,10 +178,11 @@
     const kpis = h("div", "cartao col-12");
     const kg = h("div", "coord-kpis");
     const kpi = (valor, rot) => { const d = h("div", "coord-kpi"); d.appendChild(h("div", "coord-kpi-valor", valor)); d.appendChild(h("div", "coord-kpi-rot", rot)); return d; };
-    kg.appendChild(kpi(String(regs.length), "Sessões de trabalho registradas"));
+    kg.appendChild(kpi(String(regsTrab.length), "Sessões de trabalho registradas"));
     kg.appendChild(kpi(String(logins.length), "Logins (ergonomistas)"));
     kg.appendChild(kpi(fmtDur(totalAtivo), "Tempo ativo total"));
-    kg.appendChild(kpi(fmtDur(regs.length ? totalAtivo / regs.length : 0), "Tempo ativo médio por sessão"));
+    kg.appendChild(kpi(fmtDur(regsTrab.length ? totalAtivo / regsTrab.length : 0), "Tempo ativo médio por sessão"));
+    kg.appendChild(kpi(fmtDur(totalOciosoSis), "Tempo ocioso no sistema (logado sem uso)"));
     const cab = h("div", "coord-cab");
     cab.appendChild(h("div", "cartao-titulo", "Contabilidade de tempo"));
     // "Gerar tempos" - dados de exemplo para apresentação (só para o Alexandre).
@@ -186,12 +194,12 @@
       cab.appendChild(bGerar);
     }
     kpis.appendChild(cab);
-    kpis.appendChild(h("div", "coord-sub", "Tempo que cada ergonomista levou para cadastrar e avaliar. “Ativo” conta só enquanto a tela estava em uso; o ciclo de vida das AEP/AET mede do início (primeira abertura) à finalização (último salvamento)." + ((BI.filtros && BI.filtros.Cliente && BI.filtros.Cliente.length) ? " Filtrado por: " + BI.filtros.Cliente.join(", ") + "." : "")));
+    kpis.appendChild(h("div", "coord-sub", "Tempo que cada ergonomista levou para cadastrar e avaliar. “Ativo” conta só enquanto a tela estava em uso (1º plano e com interação); “Ocioso” é o tempo logado sem interagir (sistema em 2º plano ou parado). O ciclo de vida das AEP/AET mede do início (primeira abertura) à finalização (último salvamento)." + ((BI.filtros && BI.filtros.Cliente && BI.filtros.Cliente.length) ? " Filtrado por: " + BI.filtros.Cliente.join(", ") + "." : "")));
     kpis.appendChild(kg);
     grade.appendChild(kpis);
 
     // ---- Por login
-    grade.appendChild(cartao("Por login", "Tempo ativo e volume de trabalho de cada ergonomista.", tabela([
+    grade.appendChild(cartao("Por login", "Tempo ativo (em uso) e ocioso (logado sem interagir) de cada ergonomista.", tabela([
       { rot: "Ergonomista", val: (l) => l.nome },
       { rot: "Login", val: (l) => l.Por },
       { rot: "Cadastros", num: true, val: (l) => String(l.nCad) },
@@ -201,6 +209,9 @@
       { rot: "Ativo AEP", num: true, val: (l) => fmtDur(l.ativoAEP) },
       { rot: "Ativo AET", num: true, val: (l) => fmtDur(l.ativoAET) },
       { rot: "Ativo total", num: true, val: (l) => fmtDur(l.ativo) },
+      { rot: "Ocioso AEP", num: true, val: (l) => fmtDur(l.ociosoAEP) },
+      { rot: "Ocioso AET", num: true, val: (l) => fmtDur(l.ociosoAET) },
+      { rot: "Ocioso sistema", num: true, val: (l) => fmtDur(l.ociosoSis) },
     ], logins, "Nenhum tempo registrado ainda. Assim que a equipe cadastrar ou avaliar com o sistema, o tempo aparece aqui.")));
 
     // ---- Por tipo de cadastro
@@ -221,12 +232,12 @@
     const ciclos = {}; // Categoria|RefId -> agregado
     regs.filter((r) => (r.Categoria === "AEP" || r.Categoria === "AET") && r.RefId).forEach((r) => {
       const k = r.Categoria + "|" + r.RefId;
-      const c = ciclos[k] || (ciclos[k] = { cat: r.Categoria, refId: r.RefId, nome: "", ab: null, sv: null, ativo: 0, nSess: 0, logins: new Set(), cliente: r.Cliente || "" });
+      const c = ciclos[k] || (ciclos[k] = { cat: r.Categoria, refId: r.RefId, nome: "", ab: null, sv: null, ativo: 0, ocioso: 0, nSess: 0, logins: new Set(), cliente: r.Cliente || "" });
       if (r.RefNome) c.nome = r.RefNome;
       if (!c.cliente && r.Cliente) c.cliente = r.Cliente;
       if (r.AberturaEm && (!c.ab || r.AberturaEm < c.ab)) c.ab = r.AberturaEm;
       if (r.SalvoEm && (!c.sv || r.SalvoEm > c.sv)) c.sv = r.SalvoEm;
-      c.ativo += Number(r.AtivoMs) || 0; c.nSess += 1;
+      c.ativo += Number(r.AtivoMs) || 0; c.ocioso += Number(r.OciosoMs) || 0; c.nSess += 1;
       if (r.Por) c.logins.add(r.PorNome || r.Por);
     });
     const listaCiclos = Object.values(ciclos).map((c) => {
@@ -234,7 +245,7 @@
       return Object.assign(c, { wall: Math.max(0, wall) });
     }).sort((x, y) => (y.sv || "").localeCompare(x.sv || ""));
 
-    grade.appendChild(cartao("Ciclo de vida das AEP / AET", "Do início (primeira abertura) à finalização (último salvamento), com o tempo ativo somado.", tabela([
+    grade.appendChild(cartao("Ciclo de vida das AEP / AET", "Do início (primeira abertura) à finalização (último salvamento). “Ativo” = tempo em uso; “Ocioso” = aberta mas sem interação.", tabela([
       { rot: "Tipo", val: (c) => ROT_CAT[c.cat] || c.cat },
       { rot: "Posto / referência", val: (c) => c.nome || c.refId },
       { rot: "Empresa", val: (c) => c.cliente || "—" },
@@ -243,6 +254,7 @@
       { rot: "Finalização", val: (c) => fmtData(c.sv) },
       { rot: "Duração total", num: true, val: (c) => fmtDur(c.wall) },
       { rot: "Tempo ativo", num: true, val: (c) => fmtDur(c.ativo) },
+      { rot: "Tempo ocioso", num: true, val: (c) => fmtDur(c.ocioso) },
       { rot: "Sessões", num: true, val: (c) => String(c.nSess) },
     ], listaCiclos, "Nenhuma AEP/AET cronometrada ainda.")));
 
@@ -327,7 +339,7 @@
       const login = o.login;
       docs.push(Object.assign({
         Categoria: "Cadastro", Tipo: "", RefId: "", RefNome: "", Acao: "criar",
-        Por: login.email, PorNome: login.nome, AtivoMs: 0, AberturaEm: "", SalvoEm: "",
+        Por: login.email, PorNome: login.nome, AtivoMs: 0, OciosoMs: 0, AberturaEm: "", SalvoEm: "",
         Cliente: cliente, Unidade: "", Setor: "", "Posto Trabalho": "", Cargo: "", EmpresaId,
       }, o.d));
     };
@@ -337,7 +349,7 @@
       const [tipo, nome] = tiposCad[i % tiposCad.length];
       const ativo = Math.round(rnd(1.5, 9) * min);
       const ab = agora - Math.round(rnd(3, 25) * dia) - ativo - Math.round(rnd(0, 20) * min);
-      novoDoc({ login, d: { Tipo: tipo, RefId: "exemplo-" + tipo + "-" + i, RefNome: nome + " " + (i + 1), AtivoMs: ativo, AberturaEm: new Date(ab).toISOString(), SalvoEm: new Date(ab + ativo + Math.round(rnd(0, 20) * min)).toISOString() } });
+      novoDoc({ login, d: { Tipo: tipo, RefId: "exemplo-" + tipo + "-" + i, RefNome: nome + " " + (i + 1), AtivoMs: ativo, OciosoMs: Math.round(rnd(0.2, 3) * min), AberturaEm: new Date(ab).toISOString(), SalvoEm: new Date(ab + ativo + Math.round(rnd(0, 20) * min)).toISOString() } });
     }
     // AEP: 3 postos, 2 sessões cada (ciclo de vida de dias)
     for (let p = 0; p < 3; p++) {
@@ -347,7 +359,7 @@
       let ab = agora - Math.round(rnd(10, 30) * dia);
       for (let s = 0; s < 2; s++) {
         const ativo = Math.round(rnd(12, 40) * min);
-        docs.push({ Categoria: "AEP", Tipo: "avaliacaoErgonomica", RefId: refId, RefNome: refNome, Acao: s === 0 ? "criar" : "editar", Por: login.email, PorNome: login.nome, AtivoMs: ativo, AberturaEm: new Date(ab).toISOString(), SalvoEm: new Date(ab + ativo + Math.round(rnd(0, 30) * min)).toISOString(), Cliente: cliente, Unidade: "Unidade 1", Setor: setor, "Posto Trabalho": "Posto " + (p + 1), Cargo: cargo, EmpresaId });
+        docs.push({ Categoria: "AEP", Tipo: "avaliacaoErgonomica", RefId: refId, RefNome: refNome, Acao: s === 0 ? "criar" : "editar", Por: login.email, PorNome: login.nome, AtivoMs: ativo, OciosoMs: Math.round(rnd(5, 25) * min), AberturaEm: new Date(ab).toISOString(), SalvoEm: new Date(ab + ativo + Math.round(rnd(0, 30) * min)).toISOString(), Cliente: cliente, Unidade: "Unidade 1", Setor: setor, "Posto Trabalho": "Posto " + (p + 1), Cargo: cargo, EmpresaId });
         ab += Math.round(rnd(2, 6) * dia);
       }
     }
@@ -359,10 +371,17 @@
       let ab = agora - Math.round(rnd(20, 45) * dia);
       for (let s = 0; s < 3; s++) {
         const ativo = Math.round(rnd(25, 70) * min);
-        docs.push({ Categoria: "AET", Tipo: "aet", RefId: refId, RefNome: refNome, Acao: s === 0 ? "criar" : "editar", Por: login.email, PorNome: login.nome, AtivoMs: ativo, AberturaEm: new Date(ab).toISOString(), SalvoEm: new Date(ab + ativo + Math.round(rnd(0, 45) * min)).toISOString(), Cliente: cliente, Unidade: "Unidade 1", Setor: setor, "Posto Trabalho": "Posto " + (p + 1), Cargo: cargo, EmpresaId });
+        docs.push({ Categoria: "AET", Tipo: "aet", RefId: refId, RefNome: refNome, Acao: s === 0 ? "criar" : "editar", Por: login.email, PorNome: login.nome, AtivoMs: ativo, OciosoMs: Math.round(rnd(10, 40) * min), AberturaEm: new Date(ab).toISOString(), SalvoEm: new Date(ab + ativo + Math.round(rnd(0, 45) * min)).toISOString(), Cliente: cliente, Unidade: "Unidade 1", Setor: setor, "Posto Trabalho": "Posto " + (p + 1), Cargo: cargo, EmpresaId });
         ab += Math.round(rnd(3, 9) * dia);
       }
     }
+    // V 1.63: sessões "Sistema" de exemplo (ativo/ocioso GERAL por login, hoje) — alimenta a coluna "Ocioso sistema".
+    const ymdHoje = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
+    logins.forEach((login) => {
+      const ativoSis = Math.round(rnd(2, 6) * hora), ocioSis = Math.round(rnd(1, 4) * hora);
+      const abSis = agora - ativoSis - ocioSis - Math.round(rnd(0, 2) * hora);
+      docs.push({ Categoria: "Sistema", Tipo: "", RefId: ymdHoje, RefNome: "Sessão do sistema " + ymdHoje, Acao: "sessao", Por: login.email, PorNome: login.nome, AtivoMs: ativoSis, OciosoMs: ocioSis, AberturaEm: new Date(abSis).toISOString(), SalvoEm: new Date(agora).toISOString(), Cliente: cliente, Unidade: "", Setor: "", "Posto Trabalho": "", Cargo: "", EmpresaId });
+    });
 
     if (botao) { botao.disabled = true; botao.textContent = "Gerando…"; }
     let n = 0;
