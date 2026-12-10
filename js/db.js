@@ -128,9 +128,13 @@
   // elas carregam numa 2ª ONDA, logo depois que as essenciais abrem a tela (ver iniciar()). Nada fica
   // sem dados: a 2ª onda roda em seguida, em segundo plano. As com dado de exemplo no mock_data.json
   // (laudo, absenteismo, compativeis, diasUteis) seguem ESSENCIAIS, para não "piscar" exemplo.
+  // V 2.99.15 (Alexandre): agendaErgo/agendaConfig SAÍRAM do adiamento (voltaram a carregar no boot).
+  // A agenda diária é salva logo depois de abrir a aba; se a busca em 2ª onda dessas coleções (iniciada
+  // no boot) resolvesse DEPOIS do salvamento, podia sobrescrever o que a pessoa acabou de gravar. Como
+  // são coleções pequenas, carregá-las no boot é barato e seguro.
   const COLECOES_ADIAVEIS = [
     "documento", "psicoLaudo", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia",
-    "agendaErgo", "agendaConfig", "cronograma", "caseErgo", "caseConfig",
+    "cronograma", "caseErgo", "caseConfig",
     "umUmFeedback", "umUmConfig", "contratoCoord", "budgetMensal", "contratoConfig",
     "certificadoCalibracao", "modeloLaudo", "colaborador", "tempoTrabalho", "acaoAbsenteismo",
   ];

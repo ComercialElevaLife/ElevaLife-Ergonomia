@@ -371,7 +371,11 @@
         const ex = acharAgenda(email, dataAgenda);
         const doc = { EmpresaId: "GLOBAL", EmailErgonomista: email, Nome: nomeDe(email), Data: dataAgenda, Itens: limpos };
         await DB().salvar("agendaErgo", ex ? (ex._id || ex.id) : idAgenda(email, dataAgenda), doc, !ex);
-        await recarregar(["agendaErgo"]);
+        // V 2.99.15 (Alexandre): NÃO re-buscar a coleção aqui. O salvar() já gravou o registro no
+        // cache local com a resposta do servidor (atualizarRegistroLocal). Um recarregar() logo após o
+        // POST podia ler de uma réplica do Cosmos que ainda não tinha a gravação (consistência de sessão
+        // entre instâncias diferentes da Function) e devolver a lista SEM o doc recém-salvo — sobrescrevendo
+        // o que estava certo e "apagando" a agenda que a pessoa acabou de salvar.
         if (BI.avisar) BI.avisar("Agenda de " + dataBR(dataAgenda) + " salva.");
         renderMinhaAgenda(area2);
       } catch (e) { console.error("agenda salvar", e); msg.textContent = "Erro ao salvar: " + (e && e.message ? e.message : e); msg.style.color = "#C62828"; bSalvar.disabled = false; }

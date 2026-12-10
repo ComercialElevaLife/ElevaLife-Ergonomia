@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.15 — 10/12/2026
+
+**Agenda diária do ergonomista "apagava tudo" depois de salvar.** Ergonomistas relataram que preenchiam a agenda do dia, salvavam, e os lançamentos sumiam sozinhos. Causa: ao salvar, o `salvar()` já grava o registro no cache local com a resposta do servidor; mas o código fazia, logo em seguida, `recarregar(["agendaErgo"])` — uma re-busca da coleção inteira. Essa leitura, feita milissegundos após a gravação, podia cair numa réplica do Cosmos que ainda não tinha o dado (consistência de sessão entre instâncias diferentes da Function) e voltar **sem** o doc recém-salvo, **sobrescrevendo** o cache local correto → a agenda do dia "sumia".
+
+- Removido o `recarregar(["agendaErgo"])` logo após salvar a agenda do dia — o `salvar()` já deixa o registro certo no local. Arquivo: `js/agenda-ergo.js`.
+- `agendaErgo`/`agendaConfig` saíram da 2ª onda de carregamento (voltaram ao boot), para que nenhuma busca em segundo plano iniciada no boot possa sobrescrever um salvamento feito logo depois. Arquivo: `js/db.js`.
+
+Observação: o mesmo padrão "recarregar logo após salvar" existe em outras abas (Cases, Contratos, Cronogramas, Documentos, KPIs). São menos sensíveis que a agenda, mas podem ter o mesmo sintoma intermitente — dá para auditá-las do mesmo jeito se aparecerem relatos.
+
 ## V 2.99.14 — 10/12/2026
 
 **Fontes do Google bloqueadas pela CSP + erro no Service Worker (visto no Console das ergo).** O Console mostrava vários erros `Failed to convert value to 'Response'` (sw.js) e `Refused to connect ... Content Security Policy`. Causa: a CSP permitia as fontes em `style-src`/`font-src` (o navegador as carregaria sozinho), mas **não** em `connect-src`; e o Service Worker **intercepta** as fontes e faz um `fetch()` (governado por `connect-src`) — que era bloqueado. Quando a fonte não estava em cache, o `cacheEAtualiza` acabava devolvendo `undefined` e `respondWith(undefined)` quebrava. Resultado: as fontes Montserrat não carregavam (caía em fonte do sistema) e o Console enchia de erro.
