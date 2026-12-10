@@ -368,14 +368,16 @@
       const limpos = itens.filter((it) => it.atividade);
       bSalvar.disabled = true; msg.style.color = "#1E6B44"; msg.textContent = "Salvando…";
       try {
-        const ex = acharAgenda(email, dataAgenda);
         const doc = { EmpresaId: "GLOBAL", EmailErgonomista: email, Nome: nomeDe(email), Data: dataAgenda, Itens: limpos };
-        await DB().salvar("agendaErgo", ex ? (ex._id || ex.id) : idAgenda(email, dataAgenda), doc, !ex);
-        // V 2.99.15 (Alexandre): NÃO re-buscar a coleção aqui. O salvar() já gravou o registro no
-        // cache local com a resposta do servidor (atualizarRegistroLocal). Um recarregar() logo após o
-        // POST podia ler de uma réplica do Cosmos que ainda não tinha a gravação (consistência de sessão
-        // entre instâncias diferentes da Function) e devolver a lista SEM o doc recém-salvo — sobrescrevendo
-        // o que estava certo e "apagando" a agenda que a pessoa acabou de salvar.
+        // V 2.99.16 (Alexandre): SEMPRE gravar via upsert (POST) com o id determinístico da agenda do dia
+        // ("ag-<ergo>-<AAAA-MM-DD>"), em vez de PUT quando já existia. O PUT lia o doc por id ANTES de
+        // gravar e, se caísse numa réplica do Cosmos que ainda não tinha a gravação anterior, devolvia
+        // 404 "Não encontrado" (= "salvou e deu erro"). O POST é upsert (cria OU substitui pelo id), então
+        // nunca dá 404 — some o "às vezes salva e dá erro".
+        await DB().salvar("agendaErgo", idAgenda(email, dataAgenda), doc, true);
+        // V 2.99.15 (Alexandre): NÃO re-buscar a coleção aqui. O salvar() já gravou o registro no cache
+        // local com a resposta do servidor (atualizarRegistroLocal). Um recarregar() logo após podia ler
+        // de uma réplica sem a gravação e devolver a lista SEM o doc recém-salvo — "apagando" a agenda.
         if (BI.avisar) BI.avisar("Agenda de " + dataBR(dataAgenda) + " salva.");
         renderMinhaAgenda(area2);
       } catch (e) { console.error("agenda salvar", e); msg.textContent = "Erro ao salvar: " + (e && e.message ? e.message : e); msg.style.color = "#C62828"; bSalvar.disabled = false; }

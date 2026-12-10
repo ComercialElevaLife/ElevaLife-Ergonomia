@@ -41,7 +41,17 @@
     { chave: "riscoTrivial", rotulo: "Trivial" },
     { chave: "reducaoRisco", rotulo: "Redução do risco" },
   ];
-  const CAMPOS_NUM = GRUPOS.flatMap((grp) => [grp.prev, grp.real]).concat([ELEVA.prev]).concat(RISCOS.map((r) => r.chave)).concat(CONTADORES.map((c) => c.chave)).concat(["casesReportados"]);
+  // V 2.99.16 (Alexandre): divisão manual das Ações Cliente REALIZADAS em "impactam no risco" ×
+  // "não impactam no risco" (preenchida pelo coordenador). Vale a partir de JAN/2027 — colunas ocultas
+  // antes, igual às colunas de risco (iniciadas em out/2026). A soma das duas deve bater com Ações
+  // Cliente Real. do mês (aviso visual quando não bate).
+  const IMPACTO = [
+    { chave: "acoesImpactaRisco", rotulo: "Impactam no risco" },
+    { chave: "acoesSemImpactoRisco", rotulo: "Não impactam no risco" },
+  ];
+  function impactoAtivo(ano) { return Number(ano) >= 2027; }
+
+  const CAMPOS_NUM = GRUPOS.flatMap((grp) => [grp.prev, grp.real]).concat([ELEVA.prev]).concat(RISCOS.map((r) => r.chave)).concat(IMPACTO.map((i) => i.chave)).concat(CONTADORES.map((c) => c.chave)).concat(["casesReportados"]);
   // "Realizadas" de Ações ElevaLife = soma dos contadores.
   const elevaReal = (l) => CONTADORES.reduce((s, c) => s + n0(l[c.chave]), 0);
 
@@ -465,6 +475,8 @@
     const thGes = h("th", null, "Gestor"); thGes.rowSpan = 2; tr1.appendChild(thGes);
     const thR = h("th", null, "Riscos (inventário)"); thR.colSpan = RISCOS.length; thR.style.textAlign = "center"; tr1.appendChild(thR);
     GRUPOS.forEach((grp) => { const th = h("th", null, grp.rotulo); th.colSpan = 3; th.style.textAlign = "center"; tr1.appendChild(th); });
+    // V 2.99.16: colunas de impacto no risco (só a partir de jan/2027), ao lado de Ações Cliente.
+    if (impactoAtivo(st.ano)) { const thImp = h("th", null, "Ações Cliente — impacto no risco"); thImp.colSpan = IMPACTO.length; thImp.style.textAlign = "center"; tr1.appendChild(thImp); }
     CONTADORES.forEach((c) => { const th = h("th", null, c.rotulo); th.rowSpan = 2; tr1.appendChild(th); });
     const thCases = h("th", null, "Cases reportados"); thCases.rowSpan = 2; tr1.appendChild(thCases);
     const thObs = h("th", null, "Obs. outras demandas"); thObs.rowSpan = 2; tr1.appendChild(thObs);
@@ -473,6 +485,7 @@
     const tr2 = h("tr");
     RISCOS.forEach((r) => tr2.appendChild(h("th", null, r.rotulo)));
     GRUPOS.forEach(() => { ["Prev.", "Real.", "%"].forEach((x) => tr2.appendChild(h("th", null, x))); });
+    if (impactoAtivo(st.ano)) IMPACTO.forEach((imp) => tr2.appendChild(h("th", null, imp.rotulo)));
     ["Prev.", "Real. (soma)", "%"].forEach((x) => tr2.appendChild(h("th", null, x)));
     thead.appendChild(tr1); thead.appendChild(tr2); tb.appendChild(thead);
     const tbody = h("tbody"); tb.appendChild(tbody);
@@ -502,6 +515,10 @@
         const tdR = h("td"); tdR.appendChild(inputNum(l, grp.real)); tr.appendChild(tdR);
         const tdPct = h("td"); const sp = h("span", "kpi-pct"); tdPct.appendChild(sp); tr.appendChild(tdPct); refs[grp.chave] = sp;
       });
+      if (impactoAtivo(st.ano)) {
+        refs.__impacto = [];
+        IMPACTO.forEach((imp) => { const td = h("td"); const inp = inputNum(l, imp.chave); td.appendChild(inp); tr.appendChild(td); refs.__impacto.push(inp); });
+      }
       CONTADORES.forEach((c) => { const td = h("td"); td.appendChild(inputNum(l, c.chave)); tr.appendChild(td); });
       { const td = h("td"); td.appendChild(inputNum(l, "casesReportados")); tr.appendChild(td); }
       const tdO = h("td"); const inO = h("input"); inO.type = "text"; inO.value = l.outrasObs || ""; inO.className = "kpi-inp kpi-inp-obs"; inO.placeholder = "descreva a demanda"; inO.addEventListener("input", () => { l.outrasObs = inO.value; marcarSujo(); }); tdO.appendChild(inO); tr.appendChild(tdO);
@@ -519,6 +536,7 @@
       const tdT = h("td", null, "TOTAL"); tdT.style.fontWeight = "700"; trTotal.appendChild(tdT); trTotal.appendChild(h("td")); trTotal.appendChild(h("td"));
       RISCOS.forEach((r) => { const td = h("td", null, "0"); td.style.fontWeight = "700"; trTotal.appendChild(td); refTotais[r.chave] = td; });
       GRUPOS.forEach((grp) => { const p = h("td", null, "0"); const r = h("td", null, "0"); const pc = h("td"); const sp = h("span", "kpi-pct"); pc.appendChild(sp); trTotal.appendChild(p); trTotal.appendChild(r); trTotal.appendChild(pc); refTotais[grp.chave] = { p, r, pc: sp }; });
+      if (impactoAtivo(st.ano)) IMPACTO.forEach((imp) => { const td = h("td", null, "0"); td.style.fontWeight = "700"; trTotal.appendChild(td); refTotais[imp.chave] = td; });
       CONTADORES.forEach((c) => { const td = h("td", null, "0"); trTotal.appendChild(td); refTotais[c.chave] = td; });
       { const td = h("td", null, "0"); td.style.fontWeight = "700"; trTotal.appendChild(td); refTotais.casesReportados = td; }
       trTotal.appendChild(h("td"));
@@ -543,9 +561,18 @@
       refsLin.forEach(({ l, refs }) => {
         GRUPOS.forEach((grp) => { const p = pct(l[grp.real], l[grp.prev]); refs[grp.chave].textContent = pctTxt(p); refs[grp.chave].style.color = corPct(p); });
         const er = elevaReal(l); const ep = pct(er, l[ELEVA.prev]); refs.__eleva.real.textContent = er; refs.__eleva.pct.textContent = pctTxt(ep); refs.__eleva.pct.style.color = corPct(ep);
+        // V 2.99.16: impactam + não impactam deve bater com Ações Cliente Realizadas — aviso visual quando não bate.
+        if (impactoAtivo(st.ano) && refs.__impacto) {
+          const soma = n0(l.acoesImpactaRisco) + n0(l.acoesSemImpactoRisco), bate = soma === n0(l.acoesCliReal);
+          refs.__impacto.forEach((inp) => { inp.style.borderColor = bate ? "" : "#C62828"; inp.style.background = bate ? "" : "#FDECEA"; inp.title = bate ? "" : ("Impactam + Não impactam = " + soma + " — deve bater com Ações Cliente Realizadas = " + n0(l.acoesCliReal)); });
+        }
         CAMPOS_NUM.forEach((c) => (tot[c] += n0(l[c]))); totElevaReal += er;
       });
       RISCOS.forEach((r) => { if (refTotais[r.chave]) refTotais[r.chave].textContent = tot[r.chave]; });
+      if (impactoAtivo(st.ano)) {
+        const somaImp = n0(tot.acoesImpactaRisco) + n0(tot.acoesSemImpactoRisco), bateTot = somaImp === n0(tot.acoesCliReal);
+        IMPACTO.forEach((imp) => { const td = refTotais[imp.chave]; if (!td) return; td.textContent = tot[imp.chave]; td.style.color = bateTot ? "" : "#C62828"; td.title = bateTot ? "" : ("Soma " + somaImp + " ≠ Ações Cliente Realizadas " + n0(tot.acoesCliReal)); });
+      }
       GRUPOS.forEach((grp) => { const t = refTotais[grp.chave]; if (!t) return; t.p.textContent = tot[grp.prev]; t.r.textContent = tot[grp.real]; const p = pct(tot[grp.real], tot[grp.prev]); t.pc.textContent = pctTxt(p); t.pc.style.color = corPct(p); });
       CONTADORES.forEach((c) => { if (refTotais[c.chave]) refTotais[c.chave].textContent = tot[c.chave]; });
       if (refTotais.casesReportados) refTotais.casesReportados.textContent = tot.casesReportados;
@@ -621,6 +648,15 @@
     const g4 = h("div"); g4.style.cssText = "position:relative;height:280px;margin-top:4px"; const cv4 = h("canvas"); cv4.id = "kpi-reducao-mes"; g4.appendChild(cv4); boxR.appendChild(g4);
     area.appendChild(boxR);
 
+    // ---- V 2.99.16: Ações Cliente — impacto no risco (a partir de 2027)
+    if (impactoAtivo(anoOp)) {
+      const boxImp = h("div", "cartao col-12");
+      boxImp.appendChild(h("div", "cartao-titulo", "Ações Cliente — impacto no risco"));
+      boxImp.appendChild(h("p", "aet-nota", "Divisão das Ações Cliente realizadas entre as que IMPACTAM e as que NÃO impactam no risco (preenchido nos KPIs). A linha mostra o total realizado no mês — as barras somadas devem bater com ela."));
+      const gImp = h("div"); gImp.style.cssText = "position:relative;height:300px;margin-top:4px"; const cvImp = h("canvas"); cvImp.id = "kpi-impacto-mes"; gImp.appendChild(cvImp); boxImp.appendChild(gImp);
+      area.appendChild(boxImp);
+    }
+
     // ---- Composição das Ações ElevaLife (filtro de mês PRÓPRIO)
     const boxC = h("div", "cartao col-12"); const cabC = h("div", "cadastro-cabecalho");
     cabC.appendChild(h("div", "cartao-titulo", "Composição das Ações ElevaLife"));
@@ -653,6 +689,7 @@
       atualizarCards();
       INDS_DASH.forEach(([k]) => desenharEvolucao(anoOp, k, "kpi-ev-" + k, riscoMeses, resumos[k]));
       desenharRiscos();
+      desenharImpacto(anoOp);
     }
     atualizar();
     desenharDonutEleva(anoOp, [compMes]);
@@ -754,6 +791,25 @@
   }
   // Soma dos níveis de risco de um mês (todas as linhas do doc daquele mês).
   function somaRiscosMes(ano, m) { const doc = acharOp(ano, m); const chaves = CAMPOS_RISCO.concat(["reducaoRisco"]); const r = {}; chaves.forEach((k) => (r[k] = 0)); (doc && doc.Linhas || []).forEach((l) => chaves.forEach((k) => (r[k] += n0(l[k])))); r._tem = !!(doc && doc.Linhas && doc.Linhas.length); return r; }
+  // V 2.99.16: soma mensal das Ações Cliente por impacto no risco (impactam / não impactam) + total realizado.
+  function somaImpactoMes(ano, m) {
+    const doc = acharOp(ano, m); const r = { impacta: 0, sem: 0, real: 0 };
+    (doc && doc.Linhas || []).forEach((l) => { r.impacta += n0(l.acoesImpactaRisco); r.sem += n0(l.acoesSemImpactoRisco); r.real += n0(l.acoesCliReal); });
+    r._tem = !!(doc && doc.Linhas && doc.Linhas.length);
+    return r;
+  }
+  function desenharImpacto(ano) {
+    if (!impactoAtivo(ano)) return;
+    const meses = []; for (let m = 0; m < 12; m++) if (somaImpactoMes(ano, m)._tem) meses.push(m); if (!meses.length) meses.push(mesOp);
+    const somas = meses.map((m) => somaImpactoMes(ano, m));
+    const labels = meses.map((m) => MESES_CURTO[m] + "/" + String(ano).slice(2));
+    grafico("kpi-impacto-mes", { type: "bar", data: { labels, datasets: [
+      { label: "Impactam no risco", data: somas.map((s) => s.impacta), backgroundColor: "#2E7D5B", borderRadius: 3, stack: "imp" },
+      { label: "Não impactam no risco", data: somas.map((s) => s.sem), backgroundColor: "#C9822B", borderRadius: 3, stack: "imp" },
+      { type: "line", label: "Ações Cliente realizadas (total)", data: somas.map((s) => s.real), borderColor: "#6A1B2A", backgroundColor: "#6A1B2A", borderWidth: 2, pointRadius: 3, fill: false },
+    ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { x: { stacked: true }, y: { beginAtZero: true, stacked: true } } } });
+  }
+
   // Distribuição de risco (mês a mês) + redução por mês, conforme filtro riscoAno/riscoMes.
   function desenharRiscos() {
     const ano = riscoAno; const niveis = [["riscoAltissimo", "Altíssimo", "#6A1B2A"], ["riscoAlto", "Alto", "#C62828"], ["riscoModerado", "Moderado", "#E8731A"], ["riscoBaixo", "Baixo", "#F2C200"], ["riscoTrivial", "Trivial", "#2E7D5B"]];

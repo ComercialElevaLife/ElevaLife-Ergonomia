@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.16 — 10/12/2026
+
+**1. Agenda do ergonomista: erro ao salvar / "não salva" (continuação da 2.99.15).** Além do "apaga depois de salvar" (corrigido na 2.99.15), havia o "salva e dá erro": ao editar um dia que já existia, o salvamento usava **PUT**, que lê o doc por id ANTES de gravar — e, caindo numa réplica do Cosmos que ainda não tinha a gravação anterior, devolvia **404 "Não encontrado"**. Agora a agenda do dia grava **sempre via upsert (POST)** com o id determinístico `ag-<ergo>-<data>`, que cria OU substitui pelo id e **nunca dá 404**. Arquivo: `js/agenda-ergo.js`.
+
+**2. KPIs — Ações Cliente divididas em "impactam × não impactam no risco" (a partir de jan/2027).** No bloco "Ações Cliente" dos KPIs (Coordenação › KPIs) entram **duas colunas manuais** preenchidas pelo coordenador: **Impactam no risco** e **Não impactam no risco**. Regras:
+
+- Aparecem **a partir de jan/2027** (ocultas nos meses anteriores), seguindo o padrão das colunas de risco (iniciadas em out/2026).
+- A **soma das duas deve bater com "Ações Cliente Realizadas"** do mês — quando não bate, as células ficam destacadas em vermelho (com dica ao passar o mouse), por linha e no total.
+- No **dashboard dos KPIs**, um **gráfico novo** "Ações Cliente — impacto no risco" (barras empilhadas impactam × não impactam por mês, com uma linha do total realizado para conferência), também só a partir de 2027.
+
+Arquivo: `js/kpi-operacional.js`. Os campos são salvos junto com os demais KPIs do mês (sem mudança de API) e não são carregados de mês para mês (são manuais por mês).
+
 ## V 2.99.15 — 10/12/2026
 
 **Agenda diária do ergonomista "apagava tudo" depois de salvar.** Ergonomistas relataram que preenchiam a agenda do dia, salvavam, e os lançamentos sumiam sozinhos. Causa: ao salvar, o `salvar()` já grava o registro no cache local com a resposta do servidor; mas o código fazia, logo em seguida, `recarregar(["agendaErgo"])` — uma re-busca da coleção inteira. Essa leitura, feita milissegundos após a gravação, podia cair numa réplica do Cosmos que ainda não tinha o dado (consistência de sessão entre instâncias diferentes da Function) e voltar **sem** o doc recém-salvo, **sobrescrevendo** o cache local correto → a agenda do dia "sumia".
