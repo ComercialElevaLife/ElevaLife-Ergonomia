@@ -12357,6 +12357,9 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     }, 50);
   }
   function aoAtualizarColecaoDB(chave) {
+    // V 2.99.11 (Alexandre): sinal de fim de carga em lote (boot/refresh). Faz UM render único
+    // depois que TODAS as coleções já entraram, em vez de um render por coleção.
+    if (chave === "__lote_fim__") { agendarRerender(); return; }
     window.BI.dados[chave] = window.BI.DB.estado.colecoes[chave];
     if (chave === "planoAcao") {
       // V 2.90 (Alexandre): o índice de ações por fator (BI.Acoes) é memoizado por referência+tamanho
@@ -12366,6 +12369,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       try { if (window.BI.Acoes && window.BI.Acoes.invalidarIndice) window.BI.Acoes.invalidarIndice(); } catch (e) { /* */ }
       try { atualizarSinoNotificacoes(); } catch (e) { console.error("Sino de notificações (Plano de Ação) falhou:", e); }
     }
+    // V 2.99.11 (Alexandre): durante a carga em lote (boot/refresh), apenas atualiza os dados;
+    // o render único acontece no sinal "__lote_fim__". Evita 4-5 renders completos em sequência
+    // (cada ~1,2s), que no Chrome somavam segundos de travamento ("Página sem resposta").
+    try { if (window.BI.DB && window.BI.DB.estado && window.BI.DB.estado.carregandoLote) return; } catch (e) { /* */ }
     agendarRerender();
   }
 

@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.11 — 09/12/2026
+
+**Correção definitiva do travamento no Google Chrome ("Página sem resposta").** A V 2.99.9 já tinha evitado desenhar gráficos de painéis escondidos, mas o travamento persistia no Chrome. Investigando com a API *Long Animation Frames* num boot real, achamos a causa verdadeira: **o boot fazia 4-5 renders COMPLETOS da tela (~1,2s de main thread cada)** — um ao abrir pela cópia local e vários conforme as ~38 requisições da API chegavam **em ondas**. Em conexão de campo (internet lenta), as respostas chegam ainda mais espalhadas, então o número de renders aumentava e o Chrome somava **vários segundos de travamento em sequência**, disparando o "Página sem resposta" (o Edge, por rodar num contexto mais leve, não chegava no limite). O Chart.js (75ms p/ 17 gráficos) e os cálculos (~215ms) **não** eram o gargalo — era a repetição do render.
+
+Correção: **carga em lote sem re-render por coleção.** Durante o boot/atualização, cada coleção que chega apenas atualiza os dados em memória; o sistema faz **UM render único no fim** (quando TODAS as coleções já entraram), não importa em quantas ondas a rede entregue. O boot passou de 4-5 renders para no máximo 2 (um da cópia local, um dos dados frescos da API), sem bursts encadeados. Arquivos: `js/db.js` (`primeDaCopia`, `carregarTudoOuCopia`, `abrirOfflineComCopia` — flag `carregandoLote` + sinal `__lote_fim__`) e `js/app.js` (`aoAtualizarColecaoDB`).
+
 ## V 2.99.10 — 09/12/2026
 
 **Dashboard (Gestão de Riscos) — reordenação dos gráficos.** O gráfico **"Inventário de Riscos - Graduação" (por fator)** subiu e agora fica **ao lado do "Riscos ergonômicos (por avaliação)"**, na mesma linha. O **"Risco dos Postos por Setor / GHE"** passou a ocupar **uma linha inteira** logo abaixo. A tabela do Inventário passou a linha cheia. Os demais gráficos seguem como estavam. Arquivo: `index.html`. (Os gráficos por avaliação e por fator já respondiam a Geral/AEP/AET e à sobreposição da AET — só mudou a posição.)

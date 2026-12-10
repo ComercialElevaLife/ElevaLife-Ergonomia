@@ -142,6 +142,7 @@
     pendentes: 0,
     problemas: 0,
     cacheEm: null,
+    carregandoLote: false,
     colecoes: {
       mapaRisco: [], planoAcao: [], absenteismo: [], compativeis: [],
       cliente: [], unidade: [], setor: [], cargo: [], posto: [], atividade: [],
@@ -532,9 +533,16 @@
   // em vez de ficar no "carregando..." esperando as ~38 requisições. Devolve true se havia cópia.
   async function primeDaCopia() {
     if (!offlineDisponivel() || !estado.identidade || !estado.identidade.email) return false;
+    // V 2.99.11 (Alexandre): CARGA EM LOTE sem re-render por coleção. Antes, cada coleção lida do
+    // cache disparava callbackAtualizacao -> renderizarTudo (debounce de 50ms), e com as leituras
+    // levando mais de 50ms no total o boot fazia VÁRIOS renders completos (~1,2s cada). No Chrome
+    // isso somava segundos de travamento ("Página sem resposta"). Agora só atualizamos os dados e
+    // fazemos UM render único no fim (sinal "__lote_fim__").
+    estado.carregandoLote = true;
+    let achou = false;
     try {
       const email = estado.identidade.email;
-      let achou = false, maisAntiga = null;
+      let maisAntiga = null;
       for (const chave of COLECOES) {
         const c = await global.BI.Offline.ler("cache", email + "|" + chave);
         if (c && Array.isArray(c.docs)) {
@@ -547,6 +555,11 @@
       if (achou) estado.cacheEm = maisAntiga;
       return achou;
     } catch (e) { return false; }
+    finally {
+      estado.carregandoLote = false;
+      // Só renderiza se havia cópia (senão o render de API logo em seguida cuida da 1ª tela).
+      if (achou && callbackAtualizacao) callbackAtualizacao("__lote_fim__");
+    }
   }
 
   // Carrega todas as colecoes da API. Sinal que caiu NO MEIO do carregamento
@@ -554,13 +567,23 @@
   // que falharam vem da copia guardada no aparelho e o app passa a "sem
   // internet" ate a proxima sincronizacao bem-sucedida.
   async function carregarTudoOuCopia() {
-    const resultados = await Promise.all(COLECOES.map((chave) => recarregarColecaoApi(chave)));
-    const falharam = COLECOES.filter((chave, i) => resultados[i] === false);
-    if (falharam.length) {
-      estado.offlineAgora = true;
-      for (const chave of falharam) await reconstruirDaCopia(chave);
-      avisarFila();
-      agendarSincronizacao(15000);
+    // V 2.99.11 (Alexandre): as ~38 requisições da API resolvem em ondas; cada coleção que chegava
+    // disparava um renderizarTudo completo (~1,2s), e o boot acabava fazendo 4-5 renders em sequência
+    // — bursts de vários segundos que travavam o Chrome. Agora só atualizamos os dados durante a carga
+    // e fazemos UM render no fim ("__lote_fim__").
+    estado.carregandoLote = true;
+    try {
+      const resultados = await Promise.all(COLECOES.map((chave) => recarregarColecaoApi(chave)));
+      const falharam = COLECOES.filter((chave, i) => resultados[i] === false);
+      if (falharam.length) {
+        estado.offlineAgora = true;
+        for (const chave of falharam) await reconstruirDaCopia(chave);
+        avisarFila();
+        agendarSincronizacao(15000);
+      }
+    } finally {
+      estado.carregandoLote = false;
+      if (callbackAtualizacao) callbackAtualizacao("__lote_fim__");
     }
   }
 
@@ -591,11 +614,15 @@
       estado.mensagemAcesso = null;
       estado.offlineAgora = true;
       estado.cacheEm = maisAntiga;
+      // V 2.99.11 (Alexandre): carga em lote sem re-render por coleção (ver primeDaCopia).
+      estado.carregandoLote = true;
       COLECOES.forEach((chave) => {
         const docs = (copias[chave] || []).map((doc) => Object.assign({ _id: doc.id }, doc));
         estado.colecoes[chave] = sobreporPendentes(chave, docs);
         if (callbackAtualizacao) callbackAtualizacao(chave);
       });
+      estado.carregandoLote = false;
+      if (callbackAtualizacao) callbackAtualizacao("__lote_fim__");
       atualizarContagens();
       return true;
     } catch (e) {
