@@ -20,7 +20,7 @@
 
 "use strict";
 
-const VERSAO = "sige-v227";
+const VERSAO = "sige-v229";
 const CACHE_SITE = `${VERSAO}-site`;
 const CACHE_EXTERNO = `${VERSAO}-externo`;
 
@@ -133,7 +133,10 @@ async function cacheEAtualiza(requisicao) {
       if (resposta && (resposta.ok || resposta.type === "opaque")) cache.put(requisicao, resposta.clone());
       return resposta;
     })
-    .catch(() => guardada);
+    // V 2.99.14 (Alexandre): se a rede falhar (ex.: CSP bloqueando) E não houver cópia em cache,
+    // NUNCA devolver undefined — respondWith(undefined) quebrava com "Failed to convert value to
+    // 'Response'". Devolve um erro de rede válido, então a requisição falha de forma limpa.
+    .catch(() => guardada || Response.error());
   return guardada || daRede;
 }
 

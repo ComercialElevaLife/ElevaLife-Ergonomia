@@ -300,7 +300,15 @@
     estado.carregando = true;
     host.innerHTML = "<div class='bench-carregando'>Carregando benchmark…</div>";
     try {
-      const resp = await fetch("/api/benchmark", { credentials: "same-origin" });
+      // V 2.99.13 (Alexandre): o benchmark cruza dados de todas as empresas (consulta pesada).
+      // Sem timeout, em conta de acesso amplo / base grande a requisição ficava "pending" para
+      // sempre e a aba travava em "Carregando benchmark…". Agora aborta em 45s e mostra o aviso.
+      const ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) { /* */ } }, 45000) : null;
+      let resp;
+      try {
+        resp = await fetch("/api/benchmark", { credentials: "same-origin", signal: ctrl ? ctrl.signal : undefined });
+      } finally { if (tid) clearTimeout(tid); }
       if (!resp.ok) throw new Error("status " + resp.status);
       estado.dados = await resp.json();
     } catch (e) {

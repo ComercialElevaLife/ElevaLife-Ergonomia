@@ -2,6 +2,24 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.14 — 10/12/2026
+
+**Fontes do Google bloqueadas pela CSP + erro no Service Worker (visto no Console das ergo).** O Console mostrava vários erros `Failed to convert value to 'Response'` (sw.js) e `Refused to connect ... Content Security Policy`. Causa: a CSP permitia as fontes em `style-src`/`font-src` (o navegador as carregaria sozinho), mas **não** em `connect-src`; e o Service Worker **intercepta** as fontes e faz um `fetch()` (governado por `connect-src`) — que era bloqueado. Quando a fonte não estava em cache, o `cacheEAtualiza` acabava devolvendo `undefined` e `respondWith(undefined)` quebrava. Resultado: as fontes Montserrat não carregavam (caía em fonte do sistema) e o Console enchia de erro.
+
+- **CSP:** adicionado `https://fonts.googleapis.com https://fonts.gstatic.com` ao `connect-src`. Arquivo: `staticwebapp.config.json`.
+- **Service Worker robusto:** `cacheEAtualiza` nunca mais devolve `undefined` — em falha total devolve um erro de rede válido (`Response.error()`), então nada quebra. Arquivo: `sw.js`.
+
+(Os 403 de `contratoCoord`/`contratoConfig`/`budgetMensal` no Console são **esperados** para usuária ergo — coleções restritas a admin; a v2.99.13 já as move para a 2ª onda, em segundo plano.)
+
+## V 2.99.13 — 10/12/2026
+
+**Lentidão/travamento ao entrar e trocar de aba (usuários que veem muitos clientes).** Diagnóstico pelo print de Network de uma usuária (Thaiza/Adriana, ergo): a máquina é boa (Core Ultra 5, 16 GB) — não é hardware. O problema é o **carregamento**: o boot disparava **~37 requisições de API** de uma vez, cada uma com custo fixo de ~600 ms no servidor; para quem vê muitos clientes isso passava de **1 minuto** até a tela responder, e a chamada do **benchmark ficava "pending"** (sem timeout) travando aquela aba.
+
+- **Benchmark com timeout (45 s).** A requisição `/api/benchmark` (cruza todas as empresas, é pesada) não tinha timeout e podia ficar pendurada para sempre. Agora aborta em 45 s e mostra "tente novamente". Arquivo: `js/benchmark.js`.
+- **Boot em 2 ondas.** As coleções passam a carregar em duas etapas: 1ª as **essenciais** (Dashboard/estrutura/risco), que abrem a tela; 2ª as **adiáveis** (abas específicas: Contratos, Cases, 1:1, KPIs, Agenda, Cronograma, Documentos, Laudo/Certificado, Psicossocial, Coordenação, Colaboradores), logo em seguida em segundo plano. O boot caiu de ~37 para ~17 requisições. Nada fica sem dados (a 2ª onda roda em seguida) e as coleções adiáveis começam como lista vazia — nunca `undefined`. Arquivo: `js/db.js`.
+
+Observação: continua valendo investigar, se persistir, respostas menores da API (`SELECT` só dos campos usados) — está mapeado como próximo passo.
+
 ## V 2.99.12 — 10/12/2026
 
 **Contabilidade de tempo: ativo × ocioso (Coordenação).** A aba Coordenação passou a medir, além do **tempo ativo** (tela em uso: 1º plano e com interação nos últimos 60s — editar foto, digitar, ajustar conta como ativo), o **tempo ocioso** (logado mas sem interagir: sistema em 2º plano, minimizado ou parado). Dois níveis:

@@ -120,6 +120,22 @@
     "contratoCoord", "budgetMensal", "contratoConfig",
   ];
 
+  // V 2.99.13 (Alexandre): DESEMPENHO DE ENTRADA. O boot disparava ~37 requisições de API de uma vez
+  // (cada uma com custo fixo de ~600ms no servidor) — para quem vê muitos clientes, isso somava mais de
+  // 1 minuto até a tela responder. Estas coleções são de ABAS específicas (Contratos, Cases, 1:1, KPIs,
+  // Agenda, Cronograma, Documentos, Laudo/Certificado, Psicossocial, Coordenação, Colaboradores) e NÃO
+  // são usadas na tela inicial (Dashboard) — hoje já ficam vazias durante o boot sem quebrar nada. Então
+  // elas carregam numa 2ª ONDA, logo depois que as essenciais abrem a tela (ver iniciar()). Nada fica
+  // sem dados: a 2ª onda roda em seguida, em segundo plano. As com dado de exemplo no mock_data.json
+  // (laudo, absenteismo, compativeis, diasUteis) seguem ESSENCIAIS, para não "piscar" exemplo.
+  const COLECOES_ADIAVEIS = [
+    "documento", "psicoLaudo", "avaliacaoErgonomista", "kpiOperacional", "kpiInconsistencia",
+    "agendaErgo", "agendaConfig", "cronograma", "caseErgo", "caseConfig",
+    "umUmFeedback", "umUmConfig", "contratoCoord", "budgetMensal", "contratoConfig",
+    "certificadoCalibracao", "modeloLaudo", "colaborador", "tempoTrabalho", "acaoAbsenteismo",
+  ];
+  const COLECOES_ESSENCIAIS = COLECOES.filter((c) => COLECOES_ADIAVEIS.indexOf(c) === -1);
+
   const estado = {
     disponivel: false,
     somenteLeitura: true,
@@ -148,6 +164,11 @@
       cliente: [], unidade: [], setor: [], cargo: [], posto: [], atividade: [],
       avaliacaoErgonomica: [], fatorRisco: [], laudo: [], aet: [], diasUteis: [],
       certificadoCalibracao: [], modeloLaudo: [], configuracao: [], ergonomista: [], colaborador: [], tempoTrabalho: [], acaoAbsenteismo: [],
+      // V 2.99.13 (Alexandre): coleções que passaram a carregar DEPOIS do boot (ver COLECOES_ADIAVEIS)
+      // começam como lista vazia — nunca undefined — até a 2ª onda de carregamento chegar.
+      documento: [], psicoLaudo: [], avaliacaoErgonomista: [], kpiOperacional: [], kpiInconsistencia: [],
+      agendaErgo: [], agendaConfig: [], cronograma: [], caseErgo: [], caseConfig: [],
+      umUmFeedback: [], umUmConfig: [], contratoCoord: [], budgetMensal: [], contratoConfig: [],
     },
     inscricoes: [],
   };
@@ -566,15 +587,18 @@
   // (a internet de campo oscila) nao pode deixar listas vazias na tela: as
   // que falharam vem da copia guardada no aparelho e o app passa a "sem
   // internet" ate a proxima sincronizacao bem-sucedida.
-  async function carregarTudoOuCopia() {
-    // V 2.99.11 (Alexandre): as ~38 requisições da API resolvem em ondas; cada coleção que chegava
+  async function carregarTudoOuCopia(apenas) {
+    // V 2.99.11 (Alexandre): as requisições da API resolvem em ondas; cada coleção que chegava
     // disparava um renderizarTudo completo (~1,2s), e o boot acabava fazendo 4-5 renders em sequência
     // — bursts de vários segundos que travavam o Chrome. Agora só atualizamos os dados durante a carga
     // e fazemos UM render no fim ("__lote_fim__").
+    // V 2.99.13 (Alexandre): `apenas` carrega só um subconjunto (ex.: as ESSENCIAIS no boot; as ADIÁVEIS
+    // depois). Sem argumento, carrega tudo (compatível com quem chama recarregarTudo()).
+    const lista = (apenas && apenas.length) ? apenas : COLECOES;
     estado.carregandoLote = true;
     try {
-      const resultados = await Promise.all(COLECOES.map((chave) => recarregarColecaoApi(chave)));
-      const falharam = COLECOES.filter((chave, i) => resultados[i] === false);
+      const resultados = await Promise.all(lista.map((chave) => recarregarColecaoApi(chave)));
+      const falharam = lista.filter((chave, i) => resultados[i] === false);
       if (falharam.length) {
         estado.offlineAgora = true;
         for (const chave of falharam) await reconstruirDaCopia(chave);
@@ -992,10 +1016,19 @@
       // em SEGUNDO PLANO (não bloqueia o boot) — crucial em internet lenta. Sem cópia (1º acesso),
       // mantém o comportamento de esperar o carregamento da API.
       const primou = await primeDaCopia();
+      // V 2.99.13 (Alexandre): DUAS ONDAS. 1ª: coleções ESSENCIAIS (Dashboard/estrutura) — abrem a tela.
+      // 2ª: coleções ADIÁVEIS (abas específicas) — logo em seguida, em segundo plano. Reduz o boot de
+      // ~37 para ~17 requisições, que é o que travava a entrada de quem vê muitos clientes.
       if (primou) {
-        carregarTudoOuCopia().then(() => { estado.cacheEm = null; }).catch(() => {});
+        // Tem cópia local: a tela já abriu com ela. Atualiza da API em 2 ondas, em segundo plano.
+        carregarTudoOuCopia(COLECOES_ESSENCIAIS)
+          .then(() => carregarTudoOuCopia(COLECOES_ADIAVEIS))
+          .then(() => { estado.cacheEm = null; })
+          .catch(() => {});
       } else {
-        await carregarTudoOuCopia();
+        // 1º acesso (sem cópia): espera SÓ as essenciais pra liberar a tela; as adiáveis vêm depois.
+        await carregarTudoOuCopia(COLECOES_ESSENCIAIS);
+        carregarTudoOuCopia(COLECOES_ADIAVEIS).catch(() => {});
       }
       iniciarMonitorOffline();
       if (filaCache.length) agendarSincronizacao(1500);

@@ -1,24 +1,15 @@
-# S.I.G.E — Pacote V 2.99.12 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.14 (upload GitHub)
 
-Suba estes 16 arquivos no repositório, **mantendo os mesmos caminhos** (`js/`, `api/...`, `docs/`).
+Suba estes 18 arquivos mantendo os caminhos (js/, api/..., docs/, e staticwebapp.config.json na raiz).
 
-## Conteúdo (tudo desta sessão)
+NOVIDADES v2.99.14 (achado no Console das ergo):
+- staticwebapp.config.json — CSP agora libera fonts.googleapis.com/gstatic no connect-src (as fontes Montserrat voltam a carregar).
+- sw.js — Service Worker nunca mais devolve undefined (fim do erro 'Failed to convert value to Response').
 
-### 1. Modelo de risco Gerdau (AET + AEP) — só Gerdau
-`js/calc.js`, `js/laudo-aet.js`, `js/laudo.js`, `js/laudo-padrao.js`, `js/laudo-docx.js`, `js/laudo-textos.js` — nova probabilidade/severidade/matriz, item 6.1, remoção da pontuação "(n)", cruzamentos e cores por matriz.
-(Severidade −1 das AEP Gerdau já está em produção — não depende deste upload.)
+v2.99.13 (lentidão ao entrar):
+- js/benchmark.js — timeout de 45s no benchmark.
+- js/db.js — boot em 2 ondas (de ~37 p/ ~17 requisições).
 
-### 2. Dashboard
-`index.html` (reordenação dos gráficos), `js/app.js`, `js/calc.js` (escala/cores por matriz, lógica AEP/AET).
+Inclui tudo da sessão: modelo Gerdau, dashboard, erro ao subir documento (requer deploy das Azure Functions em api/), travamento no Chrome, tempo ativo×ocioso.
 
-### 3. Erro ao subir documento
-`api/src/functions/entidades.js`, `api/src/shared/blob.js` — **requer deploy das Azure Functions** (pasta `api/`).
-
-### 4. Travamento no Chrome ("Página sem resposta")
-`js/db.js`, `js/app.js` — carga em lote sem re-render por coleção (de 4-5 renders para no máx. 2 no boot).
-
-### 5. Contabilidade de tempo: ativo × ocioso (Coordenação) — NOVO
-`js/tempo.js`, `js/coordenacao.js`, `js/app.js` — mede **ativo** (tela em uso) e **ocioso** (logado sem interagir: 2º plano/parado), por AEP, por AET e **geral no sistema**. Novas colunas: Ocioso AEP, Ocioso AET, Ocioso sistema, e Tempo ocioso no ciclo de vida. Sem mudança de API.
-
-### Versão / cache
-`js/indicadores.js` → `2.99.12` · `sw.js` → `sige-v227` · `docs/CHANGELOG.md` atualizado.
+Versão: indicadores 2.99.14 · sw sige-v229. Os 403 de contratoCoord/budgetMensal no Console são esperados p/ ergo (coleção de admin).
