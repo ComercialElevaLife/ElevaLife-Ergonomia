@@ -11486,28 +11486,42 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     mostrarAvisoPlano(msg);
   }
 
+  // V 2.99.21 (Alexandre): re-render das ABAS ABERTAS (sem o dashboard pesado do renderizarTudoInterno).
+  // Usado pelo sinal "leve" ao fim da carga das ADIÁVEIS no boot: as coleções adiáveis (Coordenação/KPI,
+  // Contratos, Documentos, Cases) não alimentam o dashboard, então basta atualizar a aba aberta — se for
+  // uma delas — sem pagar o custo de redesenhar o dashboard inteiro. Também é chamado dentro do
+  // renderizarTudo completo (abaixo), para não duplicar essa lista.
+  function renderizarAbasAbertas() {
+    // V 1.42: a Coordenação (e a aba de Absenteísmo) também respondem ao filtro -
+    // se estiverem abertas, re-renderiza; ao limpar o filtro as páginas voltam.
+    const secCoord = document.getElementById("aba-coordenacao");
+    if (secCoord && !secCoord.hidden && window.BI.Coordenacao) { try { window.BI.Coordenacao.render(); } catch (e) { console.error(e); } }
+    // V 2.01: a aba Ergonomista (agenda diária) também re-renderiza ao vivo.
+    const secErgo = document.getElementById("aba-ergonomista");
+    if (secErgo && !secErgo.hidden && window.BI.AgendaErgo) { try { window.BI.AgendaErgo.render(); } catch (e) { console.error(e); } }
+    // V 2.05: aba Contratos & Budget — atualiza visibilidade (allowlist) e re-renderiza se aberta.
+    try { if (window.BI.atualizarAbaContratos) window.BI.atualizarAbaContratos(); } catch (e) { /* */ }
+    // V 2.86: botão "Demonstrativo" (só Administrador) — ajusta visibilidade após o login.
+    try { if (window.BI.atualizarBotaoDemo) window.BI.atualizarBotaoDemo(); } catch (e) { /* */ }
+    const secCtt = document.getElementById("aba-contratos");
+    if (secCtt && !secCtt.hidden && window.BI.Contratos) { try { window.BI.Contratos.render(); } catch (e) { console.error(e); } }
+    // V 2.99.21: aba Documentos e aba Cases também acompanham a carga das adiáveis.
+    const secDocs = document.getElementById("aba-documentos");
+    if (secDocs && !secDocs.hidden && window.BI.Documentos) { try { window.BI.Documentos.render(); } catch (e) { console.error(e); } }
+    const secCases = document.getElementById("aba-cases");
+    if (secCases && !secCases.hidden && window.BI.Cases) { try { window.BI.Cases.render(); } catch (e) { console.error(e); } }
+    // V 1.46: badge e conteúdo da aba de Notificações acompanham os dados.
+    try { atualizarBadgeAbaNotificacoes(); } catch (e) { /* */ }
+    const secNotif = document.getElementById("aba-notificacoes");
+    if (secNotif && !secNotif.hidden) { try { renderNotificacoes(); } catch (e) { console.error(e); } }
+  }
+
   function renderizarTudo() {
     try {
       renderizarTudoInterno();
       aplicarServicosContratados();
       sincronizarFiltroPsico(false);
-      // V 1.42: a Coordenação (e a aba de Absenteísmo) também respondem ao filtro -
-      // se estiverem abertas, re-renderiza; ao limpar o filtro as páginas voltam.
-      const secCoord = document.getElementById("aba-coordenacao");
-      if (secCoord && !secCoord.hidden && window.BI.Coordenacao) { try { window.BI.Coordenacao.render(); } catch (e) { console.error(e); } }
-      // V 2.01: a aba Ergonomista (agenda diária) também re-renderiza ao vivo.
-      const secErgo = document.getElementById("aba-ergonomista");
-      if (secErgo && !secErgo.hidden && window.BI.AgendaErgo) { try { window.BI.AgendaErgo.render(); } catch (e) { console.error(e); } }
-      // V 2.05: aba Contratos & Budget — atualiza visibilidade (allowlist) e re-renderiza se aberta.
-      try { if (window.BI.atualizarAbaContratos) window.BI.atualizarAbaContratos(); } catch (e) { /* */ }
-      // V 2.86: botão "Demonstrativo" (só Administrador) — ajusta visibilidade após o login.
-      try { if (window.BI.atualizarBotaoDemo) window.BI.atualizarBotaoDemo(); } catch (e) { /* */ }
-      const secCtt = document.getElementById("aba-contratos");
-      if (secCtt && !secCtt.hidden && window.BI.Contratos) { try { window.BI.Contratos.render(); } catch (e) { console.error(e); } }
-      // V 1.46: badge e conteúdo da aba de Notificações acompanham os dados.
-      try { atualizarBadgeAbaNotificacoes(); } catch (e) { /* */ }
-      const secNotif = document.getElementById("aba-notificacoes");
-      if (secNotif && !secNotif.hidden) { try { renderNotificacoes(); } catch (e) { console.error(e); } }
+      renderizarAbasAbertas();
       // V 1.81 (Alexandre): com o Dashboard aberto, o filtro atualiza também os botões de
       // serviço (um serviço pode entrar/sair conforme o cliente) e a Visão Geral (resumo).
       const secDash = document.getElementById("aba-dashboard");
@@ -11520,6 +11534,17 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
       mostrarErro(erro && erro.message ? erro.message : String(erro));
     }
     try { if (window.BI.Apresenta && window.BI.Apresenta.ativo()) window.BI.Apresenta.reaplicar(); } catch (e) { /* */ }
+  }
+
+  // V 2.99.21 (Alexandre): render "leve" agendado — só as abas abertas, sem o dashboard pesado.
+  function agendarRerenderLeve() {
+    if (_rerenderLevePendente) return;
+    _rerenderLevePendente = setTimeout(() => {
+      _rerenderLevePendente = null;
+      // Se um render completo já está agendado, ele cobre tudo — não precisa do leve.
+      if (_rerenderPendente) return;
+      try { renderizarAbasAbertas(); } catch (e) { console.error(e); }
+    }, 50);
   }
 
   function renderizarTudoInterno() {
@@ -12364,6 +12389,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
   // Agora a atualização dos dados é imediata (barata) e o re-render pesado é AGRUPADO
   // num único quadro, coalescendo rajadas de updates em uma renderização só.
   let _rerenderPendente = null;
+  let _rerenderLevePendente = null; // V 2.99.21: debounce do render "leve" (só abas abertas)
   function agendarRerender() {
     if (_rerenderPendente) return;
     _rerenderPendente = setTimeout(() => {
@@ -12376,6 +12402,8 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     // V 2.99.11 (Alexandre): sinal de fim de carga em lote (boot/refresh). Faz UM render único
     // depois que TODAS as coleções já entraram, em vez de um render por coleção.
     if (chave === "__lote_fim__") { agendarRerender(); return; }
+    // V 2.99.21 (Alexandre): fim da carga das ADIÁVEIS — render "leve" (só abas abertas, sem dashboard).
+    if (chave === "__lote_fim_leve__") { agendarRerenderLeve(); return; }
     window.BI.dados[chave] = window.BI.DB.estado.colecoes[chave];
     if (chave === "planoAcao") {
       // V 2.90 (Alexandre): o índice de ações por fator (BI.Acoes) é memoizado por referência+tamanho

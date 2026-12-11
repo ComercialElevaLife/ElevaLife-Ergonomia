@@ -598,7 +598,7 @@
   // (a internet de campo oscila) nao pode deixar listas vazias na tela: as
   // que falharam vem da copia guardada no aparelho e o app passa a "sem
   // internet" ate a proxima sincronizacao bem-sucedida.
-  async function carregarTudoOuCopia(apenas) {
+  async function carregarTudoOuCopia(apenas, semRenderFinal) {
     // V 2.99.11 (Alexandre): as requisições da API resolvem em ondas; cada coleção que chegava
     // disparava um renderizarTudo completo (~1,2s), e o boot acabava fazendo 4-5 renders em sequência
     // — bursts de vários segundos que travavam o Chrome. Agora só atualizamos os dados durante a carga
@@ -618,7 +618,14 @@
       }
     } finally {
       estado.carregandoLote = false;
-      if (callbackAtualizacao) callbackAtualizacao("__lote_fim__");
+      // V 2.99.21 (Alexandre): a onda das ADIÁVEIS (documento, kpi, cronograma, etc.) não aparece no
+      // dashboard — só é usada quando a aba específica abre. Carregamos os dados em memória (já feito
+      // acima, antes do guard de carregandoLote), mas NÃO disparamos o 3º renderizarTudo pesado do boot.
+      // Em vez disso disparamos um sinal "leve" (__lote_fim_leve__) que só re-renderiza as abas abertas
+      // que usam esses dados (Coordenação/KPI, Contratos, Documentos, Cases) — o dashboard pesado fica
+      // de fora. Em máquinas fracas isso tira um render pesado do boot. NÃO mexe em gravação/leitura de
+      // dados — só em QUAL parte da tela é redesenhada.
+      if (callbackAtualizacao) callbackAtualizacao(semRenderFinal ? "__lote_fim_leve__" : "__lote_fim__");
     }
   }
 
@@ -1033,13 +1040,13 @@
       if (primou) {
         // Tem cópia local: a tela já abriu com ela. Atualiza da API em 2 ondas, em segundo plano.
         carregarTudoOuCopia(COLECOES_ESSENCIAIS)
-          .then(() => carregarTudoOuCopia(COLECOES_ADIAVEIS))
+          .then(() => carregarTudoOuCopia(COLECOES_ADIAVEIS, true)) // V 2.99.21: adiáveis sem render do dashboard
           .then(() => { estado.cacheEm = null; })
           .catch(() => {});
       } else {
         // 1º acesso (sem cópia): espera SÓ as essenciais pra liberar a tela; as adiáveis vêm depois.
         await carregarTudoOuCopia(COLECOES_ESSENCIAIS);
-        carregarTudoOuCopia(COLECOES_ADIAVEIS).catch(() => {});
+        carregarTudoOuCopia(COLECOES_ADIAVEIS, true).catch(() => {}); // V 2.99.21: adiáveis sem render do dashboard
       }
       iniciarMonitorOffline();
       if (filaCache.length) agendarSincronizacao(1500);

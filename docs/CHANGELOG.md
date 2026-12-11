@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.21 — 11/12/2026
+
+**Boot mais leve em máquina fraca (menos um render pesado no carregamento).** Diagnóstico pelo vídeo da tela da ergonomista (Lenovo fraco): na v2.99.20 as *interações* já ficaram rápidas (INP 468ms → 33ms), mas o **boot** ainda levava ~40s e disparava "Página sem resposta" — o Performance mostrava ~36s de Scripting só no carregamento. O boot fazia **3 renders completos do dashboard** em sequência (cópia local → API essencial → API adiáveis). O 3º render (após carregar as coleções ADIÁVEIS: documentos, KPI, cronograma, cases, contratos, etc.) era **desperdício**: essas coleções não aparecem no dashboard, só nas abas específicas delas.
+
+Agora a onda das adiáveis dispara um sinal **"leve"** (`__lote_fim_leve__`) que re-renderiza **apenas as abas abertas que usam esses dados** (Coordenação/KPI, Contratos, Documentos, Cases), pulando o render pesado do dashboard. Os dados continuam carregando e sendo guardados em memória exatamente igual — muda só *qual parte da tela* é redesenhada. Quando a ergonomista abre uma dessas abas, ela desenha normalmente com os dados já carregados. **Não mexe em gravação nem leitura de dados.** Arquivos: `js/db.js`, `js/app.js`.
+
+> Nota de operação: na máquina da Thaiza o **Lenovo Vantage** estava instalando em segundo plano durante o teste, consumindo CPU e piorando o boot. Recomenda-se pausar atualizações em segundo plano ao usar o sistema, e dar um **Ctrl+Shift+R** uma vez para garantir o cache limpo da versão nova.
+
 ## V 2.99.20 — 11/12/2026
 
 **Correção DEFINITIVA do travamento (as funções "por setor" eram O(setores × ações)).** Pista do Alexandre: o travão começou "depois da melhoria de incluir as ações canceladas". Investigando o código: várias agregações percorriam, **para CADA setor, TODAS as linhas da coleção** — ou seja, O(setores × N). Com os dados reais (≈733 setores × 11.511 ações), isso dava **milhões de operações a cada render**, e incluir as canceladas (mais ações + o status "Cancelada") piorou ainda mais. Reescritas para **uma passada só** (O(N)):
