@@ -2,6 +2,24 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.18 — 11/12/2026
+
+**1. Texto cortado na tabela do Plano de Ação (Chrome).** A coluna "Ação" não tinha largura definida; com `table-layout: fixed`, ela ficava só com a sobra e, em janela mais estreita (o Chrome da ergonomista), colapsava para ~100px, quebrando o texto quase letra por letra (no Edge, com janela mais larga, não aparecia). Agora a coluna "Ação" tem a maior largura (25%) e a tabela tem folga (rola na horizontal se faltar espaço). Arquivo: `css/style.css`.
+
+**2. Desempenho — redução de DOM (máquina mais fraca).** O Performance do Chrome apontou "Optimize DOM size": muitas tabelas grandes desenhadas de uma vez deixam cada interação lenta (recálculo de estilo + layout + pintura). Reduzido o DOM inicial das duas tabelas mais pesadas:
+- **Plano de Ação:** lote inicial de 150 → **60** linhas (cada linha tem vários campos de input; já havia "Mostrar mais (+60)" e "Mostrar todas"). Arquivo: `js/app.js`.
+- **Inventário de Riscos:** corte de 500 → **250** linhas, agora com aviso visível ("Mostrando 250 de N — use a busca e os filtros") em vez de cortar silenciosamente. Arquivo: `js/app.js`.
+
+Observação: no Performance enviado, o INP foi ~468ms (interações de ~meio segundo) e o DOM grande — estas reduções atacam isso. Se ainda houver um congelamento de vários segundos numa ação específica, é preciso um Performance que capture AQUELA ação (aba Call tree) para localizar a função exata.
+
+## V 2.99.17 — 11/12/2026
+
+**Agenda "atualizou sozinha e perdeu tudo" (perda de dados enquanto digitava).** Relato: ao preencher a agenda, a tela se atualizou sozinha, sem mensagem, e perdeu o que estava sendo digitado. Causa: enquanto a pessoa edita a "Minha agenda", um carregamento em segundo plano terminava e disparava `renderizarTudo`, que **re-renderiza a aba Ergonomista aberta** — reconstruindo o editor do zero e descartando as edições **ainda não salvas** (que só existem na tela até clicar em "Salvar o dia"). Em máquina lenta, onde o carregamento demora, isso acontecia no meio da digitação.
+
+Correção: enquanto houver **edição não salva** na "Minha agenda", o re-render externo é **ignorado** (flag `_agendaSuja`); a tela volta a se atualizar normalmente assim que a pessoa salva ou troca de dia/aba. Nenhuma digitação é mais apagada por atualização automática. Arquivo: `js/agenda-ergo.js`.
+
+(Observação de desempenho: o travamento ao clicar botões em máquina mais fraca é o custo de renderização por interação; está em avaliação a redução desse custo — ver notas das versões 2.99.11/2.99.13.)
+
 ## V 2.99.16 — 10/12/2026
 
 **1. Agenda do ergonomista: erro ao salvar / "não salva" (continuação da 2.99.15).** Além do "apaga depois de salvar" (corrigido na 2.99.15), havia o "salva e dá erro": ao editar um dia que já existia, o salvamento usava **PUT**, que lê o doc por id ANTES de gravar — e, caindo numa réplica do Cosmos que ainda não tinha a gravação anterior, devolvia **404 "Não encontrado"**. Agora a agenda do dia grava **sempre via upsert (POST)** com o id determinístico `ag-<ergo>-<data>`, que cria OU substitui pelo id e **nunca dá 404**. Arquivo: `js/agenda-ergo.js`.

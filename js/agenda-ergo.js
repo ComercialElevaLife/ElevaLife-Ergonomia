@@ -191,6 +191,10 @@
   let subAtiva = "minhaagenda";
   let dataAgenda = dataInicial();
   let agendaAlvoEmail = null; // V 2.03: ergonomista cuja agenda o ADM está vendo (coordenador vê todas)
+  // V 2.99.17 (Alexandre): "Minha agenda" tem edição em andamento NÃO salva. Enquanto true, um
+  // re-render externo (renderizarTudo, disparado por carregamento em segundo plano) é ignorado, para
+  // não reconstruir o editor e apagar o que a pessoa está digitando ("atualizou sozinha e perdeu tudo").
+  let _agendaSuja = false;
   let mesPainel = (hojeISO() >= INICIO_AGENDA) ? (new Date().getMonth()) : 11;
   let anoPainel = (hojeISO() >= INICIO_AGENDA) ? (new Date().getFullYear()) : 2026;
   let ergoPainel = "__todos__";
@@ -210,6 +214,9 @@
   function render() {
     const grade = document.getElementById("grade-ergonomista");
     if (!grade) return;
+    // V 2.99.17: não reconstruir enquanto a "Minha agenda" tem edição não salva (ver _agendaSuja).
+    // O re-render volta a valer assim que a pessoa salvar ou trocar de dia/aba.
+    if (_agendaSuja && subAtiva === "minhaagenda" && grade.querySelector(".agenda-barra")) return;
     // V 2.10 (Alexandre): o ADM usa os nomes dos usuários (login) nos seletores/painel.
     if (_usuariosCache === null && ehAdmin()) { carregarUsuarios().then(() => { try { render(); } catch (e) {} }); }
     grade.innerHTML = "";
@@ -245,6 +252,7 @@
   }
 
   function renderMinhaAgenda(area) {
+    _agendaSuja = false; // (re)montar o editor = ponto de partida limpo; edições abaixo marcam como sujo.
     const meu = emailAtual();
     // V 2.03 (Alexandre): o coordenador (ADM) vê a agenda de QUALQUER ergonomista. Os demais
     // veem apenas a própria. Ao ver a de outro, a tela fica somente leitura (visualização).
@@ -325,22 +333,22 @@
         const nomes = tipos.map((x) => x.nome);
         if (it.atividade && nomes.indexOf(it.atividade) === -1) nomes.unshift(it.atividade);
         nomes.forEach((nm) => { const o = h("option", null, nm); o.value = nm; if (nm === it.atividade) o.selected = true; sel.appendChild(o); });
-        sel.addEventListener("change", () => { it.atividade = sel.value; }); sel.disabled = soVista;
+        sel.addEventListener("change", () => { it.atividade = sel.value; _agendaSuja = true; }); sel.disabled = soVista;
         tdAt.appendChild(sel);
         if (it.auto) tdAt.appendChild(h("span", "agenda-badge", "automático"));
         tr.appendChild(tdAt);
         // Início / Fim
-        const mkHora = (campo) => { const i = h("input", "agenda-inp agenda-hora"); i.type = "time"; i.value = it[campo] || ""; i.disabled = soVista; i.addEventListener("change", () => { it[campo] = i.value; tdDur.textContent = fmtHoras(duracaoMin(it.horaInicio, it.horaFim)); recalcTotal(); }); return i; };
+        const mkHora = (campo) => { const i = h("input", "agenda-inp agenda-hora"); i.type = "time"; i.value = it[campo] || ""; i.disabled = soVista; i.addEventListener("change", () => { it[campo] = i.value; _agendaSuja = true; tdDur.textContent = fmtHoras(duracaoMin(it.horaInicio, it.horaFim)); recalcTotal(); }); return i; };
         const tdIni = h("td"); tdIni.appendChild(mkHora("horaInicio")); tr.appendChild(tdIni);
         const tdFim = h("td"); tdFim.appendChild(mkHora("horaFim")); tr.appendChild(tdFim);
         // Duração (calculada)
         const tdDur = h("td", "num", fmtHoras(duracaoMin(it.horaInicio, it.horaFim))); tr.appendChild(tdDur);
         // Quantidade
-        const tdQ = h("td", "num"); const iQ = h("input", "agenda-inp agenda-qtd"); iQ.type = "number"; iQ.min = "0"; iQ.value = (it.quantidade != null ? it.quantidade : ""); iQ.disabled = soVista; iQ.addEventListener("change", () => { it.quantidade = n0(iQ.value); }); tdQ.appendChild(iQ); tr.appendChild(tdQ);
+        const tdQ = h("td", "num"); const iQ = h("input", "agenda-inp agenda-qtd"); iQ.type = "number"; iQ.min = "0"; iQ.value = (it.quantidade != null ? it.quantidade : ""); iQ.disabled = soVista; iQ.addEventListener("change", () => { it.quantidade = n0(iQ.value); _agendaSuja = true; }); tdQ.appendChild(iQ); tr.appendChild(tdQ);
         // Observação
-        const tdO = h("td"); const iO = h("input", "agenda-inp agenda-obs"); iO.type = "text"; iO.value = it.obs || ""; iO.placeholder = "opcional"; iO.disabled = soVista; iO.addEventListener("change", () => { it.obs = iO.value; }); tdO.appendChild(iO); tr.appendChild(tdO);
+        const tdO = h("td"); const iO = h("input", "agenda-inp agenda-obs"); iO.type = "text"; iO.value = it.obs || ""; iO.placeholder = "opcional"; iO.disabled = soVista; iO.addEventListener("change", () => { it.obs = iO.value; _agendaSuja = true; }); tdO.appendChild(iO); tr.appendChild(tdO);
         // Remover (escondido na visualização do coordenador)
-        const tdX = h("td"); if (!soVista) { const bx = h("button", "btn-excluir", "×"); bx.type = "button"; bx.title = "Remover atividade"; bx.addEventListener("click", () => { itens.splice(idx, 1); desenharLinhas(); recalcTotal(); }); tdX.appendChild(bx); } tr.appendChild(tdX);
+        const tdX = h("td"); if (!soVista) { const bx = h("button", "btn-excluir", "×"); bx.type = "button"; bx.title = "Remover atividade"; bx.addEventListener("click", () => { itens.splice(idx, 1); _agendaSuja = true; desenharLinhas(); recalcTotal(); }); tdX.appendChild(bx); } tr.appendChild(tdX);
         tb.appendChild(tr);
       });
       if (!itens.length) { const tr = h("tr"); const td = h("td"); td.colSpan = 7; td.appendChild(h("div", "coord-vazio", "Nenhuma atividade lançada neste dia. Adicione uma ou puxe do SIGE.")); tr.appendChild(td); tb.appendChild(tr); }
@@ -351,13 +359,14 @@
     // Botões de ação
     const acoes = h("div", "agenda-acoes");
     const bAdd = h("button", "btn-cad-secundario", "+ Atividade"); bAdd.type = "button";
-    bAdd.addEventListener("click", () => { itens.push({ atividade: (tipos[0] && tipos[0].nome) || "", horaInicio: "", horaFim: "", quantidade: 0, obs: "", auto: false }); desenharLinhas(); recalcTotal(); });
+    bAdd.addEventListener("click", () => { itens.push({ atividade: (tipos[0] && tipos[0].nome) || "", horaInicio: "", horaFim: "", quantidade: 0, obs: "", auto: false }); _agendaSuja = true; desenharLinhas(); recalcTotal(); });
     const bPuxar = h("button", "btn-cad-secundario", "↻ Puxar do SIGE"); bPuxar.type = "button";
     bPuxar.title = "Adiciona as montagens de AEP/AET feitas no SIGE neste dia que ainda não estão na agenda.";
     bPuxar.addEventListener("click", () => {
       const autos = autoItens(email, dataAgenda);
       let add = 0;
       autos.forEach((a) => { if (!itens.some((it) => it.atividade === a.atividade)) { itens.push(a); add++; } });
+      if (add) _agendaSuja = true;
       desenharLinhas(); recalcTotal();
       if (BI.avisar) BI.avisar(add ? (add + " atividade(s) puxada(s) do SIGE.") : "Nada novo no SIGE para este dia.");
     });

@@ -1240,12 +1240,20 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     }
     const tr0 = document.createElement("tr"); cols.forEach(([r]) => { const th = document.createElement("th"); th.textContent = r; tr0.appendChild(th); }); thead.appendChild(tr0);
     if (!linhas.length) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = cols.length; td.className = "plano-vazio"; td.textContent = "Nenhum fator de risco para os filtros atuais."; tr.appendChild(td); tbody.appendChild(tr); return; }
-    linhas.slice(0, 500).forEach((l) => {
+    // V 2.99.18 (Alexandre): corte menor (era 500) + aviso quando corta, para aliviar o DOM em máquina
+    // fraca ("Optimize DOM size") sem esconder dado silenciosamente. Há busca/filtros para refinar.
+    const CAP_INV = 250;
+    linhas.slice(0, CAP_INV).forEach((l) => {
       const tr = document.createElement("tr"); tr.className = "linha-clicavel";
       cols.forEach(([, fn]) => { const td = document.createElement("td"); const v = fn(l); if (v instanceof Node) td.appendChild(v); else td.textContent = v; tr.appendChild(td); });
       tr.addEventListener("click", () => { try { abrirDetalheRisco(l); } catch (e) { console.error("detalhe do risco", e); abrirDrillDown(`${l.Fator || "Fator de risco"}`, `${C.origemDe(l)} · ${localFator(l)}`, "fatorRisco", [l]); } });
       tbody.appendChild(tr);
     });
+    if (linhas.length > CAP_INV) {
+      const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = cols.length; td.className = "plano-vazio";
+      td.textContent = `Mostrando ${CAP_INV} de ${linhas.length} fatores — use a busca e os filtros (cliente, unidade, setor) para refinar.`;
+      tr.appendChild(td); tbody.appendChild(tr);
+    }
   }
 
   function renderTopSetores(lista, mapaRiscoF) {
@@ -11282,7 +11290,10 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     // V 2.99 (Alexandre): desempenho — a lista tinha milhares de ações e desenhava TODAS de uma vez
     // (com campos de edição), o que travava a aba a cada abertura/edição. Agora desenha um lote e
     // oferece "Mostrar mais"/"Mostrar todas". Os contadores/resumos continuam sobre o total filtrado.
-    const LOTE_PLANO = 150;
+    // V 2.99.18 (Alexandre): lote inicial menor (era 150). Cada linha tem vários campos de INPUT — 150
+    // linhas = centenas de inputs no DOM, o que deixa a aba pesada em máquina mais fraca (o Chrome
+    // aponta "Optimize DOM size"). 60 por vez, com "Mostrar mais (+60)" e "Mostrar todas" logo abaixo.
+    const LOTE_PLANO = 60;
     const _lim = (f._limite && f._limite > 0) ? f._limite : LOTE_PLANO;
     vis.slice(0, _lim).forEach((a) => {
       const tr = document.createElement("tr"); tr.dataset.id = a._id;

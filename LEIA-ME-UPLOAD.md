@@ -1,11 +1,11 @@
-# S.I.G.E — Pacote V 2.99.16 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.18 (upload GitHub)
 
-Suba estes 20 arquivos mantendo os caminhos (js/, api/..., docs/, staticwebapp.config.json na raiz).
+Suba estes 21 arquivos mantendo os caminhos (js/, css/, api/..., docs/, staticwebapp.config.json na raiz).
 
-NOVIDADES v2.99.16:
-- js/agenda-ergo.js — agenda do dia grava via upsert (POST), fim do 'salva e dá erro' (PUT 404). Com a 2.99.15 (fim do 'apaga'), resolve a agenda.
-- js/kpi-operacional.js — Ações Cliente ganham 2 colunas manuais (Impactam / Não impactam no risco), a partir de jan/2027, com validação de bater com Realizadas + gráfico novo no dashboard dos KPIs.
+NOVIDADES v2.99.18:
+- css/style.css — corrige o texto cortado da coluna Acao no Plano de Acao (Chrome).
+- js/app.js — reduz DOM: Plano 150->60 linhas (tem Mostrar mais), Inventario 500->250 com aviso. Alivia maquina fraca.
 
-Inclui tudo da sessão (Gerdau, dashboard, upload de documento [requer deploy das Azure Functions em api/], travamento no Chrome, tempo ativo×ocioso, CSP/fontes+SW, boot em 2 ondas).
+Inclui tudo da sessao (agenda 2.99.16/2.99.17, KPIs impacto no risco, CSP/SW, boot 2 ondas, benchmark timeout, tempo ativo×ocioso, Gerdau, dashboard, upload documento [requer deploy das Azure Functions em api/]).
 
-Versão: indicadores 2.99.16 · sw sige-v231.
+Versao: indicadores 2.99.18 · sw sige-v233.

@@ -2245,9 +2245,12 @@ body.perfil-cliente .bloco-cadastro .btn-acao-excluir { display: none !important
 .plano-vazio { padding: 18px; text-align: center; color: var(--texto-secundario, #8a7a78); border: 1px dashed var(--linha, #e5d8d8); border-radius: 10px; }
 .plano-tabela td { vertical-align: top; font-size: 13px; padding: 10px 10px; }
 /* V 1.35: textos quebram dentro da coluna (antes herdavam nowrap e passavam por cima das vizinhas) */
-table.tabela-dados.plano-tabela { table-layout: fixed; width: 100%; min-width: 980px; white-space: normal; }
+table.tabela-dados.plano-tabela { table-layout: fixed; width: 100%; min-width: 1120px; white-space: normal; }
 .plano-tabela tbody tr:nth-child(even) td { background: var(--fundo-suave, #faf6f3); }
-.plano-tabela th:nth-child(1) { width: 104px; } .plano-tabela th:nth-child(2) { width: 18%; } .plano-tabela th:nth-child(4) { width: 140px; } .plano-tabela th:nth-child(5) { width: 14%; } .plano-tabela th:nth-child(6) { width: 19%; } .plano-tabela th:nth-child(7) { width: 132px; }
+/* V 2.99.18 (Alexandre): a coluna 3 (Ação) NÃO tinha largura — com table-layout:fixed ela ficava só
+   com a sobra e, em janela estreita (Chrome da Thaiza), colapsava para ~100px, quebrando o texto quase
+   letra por letra. Agora a "Ação" tem a maior largura e a tabela tem folga (rola na horizontal se faltar). */
+.plano-tabela th:nth-child(1) { width: 96px; } .plano-tabela th:nth-child(2) { width: 16%; } .plano-tabela th:nth-child(3) { width: 25%; } .plano-tabela th:nth-child(4) { width: 124px; } .plano-tabela th:nth-child(5) { width: 13%; } .plano-tabela th:nth-child(6) { width: 15%; } .plano-tabela th:nth-child(7) { width: 118px; }
 .plano-tabela td { overflow-wrap: anywhere; }
 .plano-tabela input { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--linha, #e5d8d8); border-radius: 7px; font: inherit; font-size: 13px; background: var(--card, #fff); color: inherit; }
 .plano-tabela input:disabled { background: var(--fundo-suave, #f5efea); color: var(--texto-secundario, #8a7a78); }
