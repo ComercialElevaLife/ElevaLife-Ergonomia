@@ -2,6 +2,15 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.19 — 11/12/2026
+
+**Desempenho ao carregar/atualizar (máquina mais fraca).** Investigação AO VIVO no sistema real (admin, 13 clientes, 7.820 fatores, 11.511 ações) com Long Animation Frames: o `db.js` gastava **~600ms num único frame** só criando um objeto novo por registro (`.map((doc) => Object.assign({_id:doc.id}, doc))`) ao processar as respostas grandes da API. Com milhares de docs, essa alocação travava a máquina mais fraca a cada carga/atualização. Trocado por **marcação de `_id` no próprio objeto** (sem alocar cópia), nos caminhos de API e de cópia local. Arquivo: `js/db.js`.
+
+Notas da mesma investigação (não são bugs do código publicado):
+- **Filtro de Unidade:** testado no sistema real — as unidades **aparecem normalmente depois de selecionar um Cliente** (cascata, comportamento de sempre). Sem Cliente selecionado, a lista fica vazia de propósito.
+- **Agenda do ergonomista:** renderiza normal na versão publicada.
+- As regressões relatadas numa máquina (filtro sumindo, agenda, "mais travado") são compatíveis com **cache antigo/misturado do navegador** (service worker não atualizado): a versão publicada está consistente (2.99.18 / `sige-v233`). Solução na máquina: recarga forçada (Ctrl+Shift+R) ou limpar dados do site.
+
 ## V 2.99.18 — 11/12/2026
 
 **1. Texto cortado na tabela do Plano de Ação (Chrome).** A coluna "Ação" não tinha largura definida; com `table-layout: fixed`, ela ficava só com a sobra e, em janela mais estreita (o Chrome da ergonomista), colapsava para ~100px, quebrando o texto quase letra por letra (no Edge, com janela mais larga, não aparecia). Agora a coluna "Ação" tem a maior largura (25%) e a tabela tem folga (rola na horizontal se faltar espaço). Arquivo: `css/style.css`.

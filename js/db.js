@@ -403,7 +403,13 @@
       // Os documentos que voltam da API usam "id" (minusculo, nativo do
       // Cosmos DB) - sem normalizar aqui, linha._id fica undefined e os
       // botoes Editar/Excluir ficam sempre desabilitados em producao.
-      estado.colecoes[chave] = sobreporPendentes(chave, documentos.map((doc) => Object.assign({ _id: doc.id }, doc)));
+      // V 2.99.19 (Alexandre): DESEMPENHO. Antes era .map((doc) => Object.assign({_id:doc.id}, doc)) —
+      // criava UM objeto novo por registro. Com 7-11 mil docs (fatorRisco/planoAcao), só a alocação
+      // custava ~600ms num frame (medido com Long Animation Frames no Chrome), travando a máquina mais
+      // fraca ao carregar/atualizar. Os docs vêm frescos do resp.json(), então dá para marcar _id
+      // NO PRÓPRIO objeto (sem alocar cópia).
+      for (let i = 0; i < documentos.length; i++) documentos[i]._id = documentos[i].id;
+      estado.colecoes[chave] = sobreporPendentes(chave, documentos);
       guardarCopiaLocal(chave, documentos);
       if (callbackAtualizacao) callbackAtualizacao(chave);
       return true;
@@ -571,7 +577,8 @@
       for (const chave of COLECOES) {
         const c = await global.BI.Offline.ler("cache", email + "|" + chave);
         if (c && Array.isArray(c.docs)) {
-          estado.colecoes[chave] = sobreporPendentes(chave, c.docs.map((doc) => Object.assign({ _id: doc.id }, doc)));
+          for (let i = 0; i < c.docs.length; i++) c.docs[i]._id = c.docs[i].id; // V 2.99.19: mutação em-lugar (ver recarregarColecaoApi)
+          estado.colecoes[chave] = sobreporPendentes(chave, c.docs);
           achou = true;
           maisAntiga = maisAntiga === null ? c.ts : Math.min(maisAntiga, c.ts);
           if (callbackAtualizacao) callbackAtualizacao(chave);
