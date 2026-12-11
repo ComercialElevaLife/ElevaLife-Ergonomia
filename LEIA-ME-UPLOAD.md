@@ -1,10 +1,11 @@
-# S.I.G.E — Pacote V 2.99.19 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.20 (upload GitHub)
 
-Suba estes 21 arquivos mantendo os caminhos (js/, css/, api/..., docs/, staticwebapp.config.json na raiz).
+Suba estes 21 arquivos mantendo os caminhos. ESTA e a correcao de verdade do travamento.
 
-NOVIDADE v2.99.19 — desempenho:
-- js/db.js — processa as respostas grandes da API sem criar um objeto novo por registro (marca _id no proprio doc). Corta ~600ms por carga em contas grandes.
+CAUSA: funcoes 'por setor' (grafico Risco por Setor, Status por Setor, etc.) eram O(setores × acoes).
+Com ~733 setores × 11.511 acoes = milhoes de operacoes por render. Incluir as canceladas piorou.
+CORRECAO: reescritas para uma passada so (js/calc.js), + resumo do Plano (js/app.js) e db.js (2.99.19).
 
-IMPORTANTE p/ a maquina lenta: depois do deploy, peca uma RECARGA FORCADA (Ctrl+Shift+R) ou limpar dados do site, para pegar a versao nova limpa (o service worker antigo pode estar servindo arquivos velhos).
+Depois do deploy, peca RECARGA FORCADA (Ctrl+Shift+R) na maquina da ergonomista.
 
-Inclui tudo da sessao. Versao: indicadores 2.99.19 · sw sige-v234.
+Versao: indicadores 2.99.20 · sw sige-v235.

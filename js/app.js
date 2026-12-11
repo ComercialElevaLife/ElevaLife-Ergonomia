@@ -11267,9 +11267,14 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
     }
 
     // resumo por status
+    // V 2.99.19 (Alexandre): DESEMPENHO. Antes contava `vis.filter(stDe === st)` para CADA status
+    // (7 status) — ou seja, 7×N chamadas de statusDaLinhaAcao (com N na casa dos milhares, após incluir
+    // as canceladas). Agora conta em UMA passada: calcula o status de cada ação uma vez e tabula.
+    const _contaStatus = {};
+    for (let i = 0; i < vis.length; i++) { const s = stDe(vis[i]); _contaStatus[s] = (_contaStatus[s] || 0) + 1; }
     const resumo = h("div", "plano-resumo");
     Calc.STATUS_ACAO_ORDEM.forEach((st) => {
-      const n = vis.filter((a) => stDe(a) === st).length; const hx = Calc.corStatusAcaoHex(st);
+      const n = _contaStatus[st] || 0; const hx = Calc.corStatusAcaoHex(st);
       const k = h("button", "plano-kpi" + (f.st === st ? " ativo" : "")); k.type = "button";
       k.style.setProperty("--cor", hx ? "#" + hx : "var(--linha)");
       k.appendChild(h("span", "plano-kpi-rot", T(st))); k.appendChild(h("strong", null, String(n)));

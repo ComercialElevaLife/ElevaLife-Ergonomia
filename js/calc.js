@@ -926,14 +926,15 @@
   }
 
   function planoAcaoPorResponsavel(planoAcaoF, hoje) {
+    // V 2.99.19 (Alexandre): zera os status só ao criar um responsável novo (antes fazia a cada ação).
     const porResp = {};
     planoAcaoF.forEach((a) => {
       const resp = a["Responsavel Acao"] || "Sem responsavel";
       const st = statusDaLinhaAcao(a, hoje);
-      porResp[resp] = porResp[resp] || { responsavel: resp, total: 0 };
-      STATUS_ACAO_ORDEM.forEach((s) => { if (!(s in porResp[resp])) porResp[resp][s] = 0; });
-      porResp[resp][st] += 1;
-      porResp[resp].total += 1;
+      let r = porResp[resp];
+      if (!r) { r = porResp[resp] = { responsavel: resp, total: 0 }; STATUS_ACAO_ORDEM.forEach((s) => (r[s] = 0)); }
+      r[st] = (r[st] || 0) + 1;
+      r.total += 1;
     });
     return Object.values(porResp).sort((a, b) => b.total - a.total);
   }
@@ -959,26 +960,34 @@
   }
 
   function mapaRiscoPorSetor(mapaRiscoF) {
-    const setores = Array.from(new Set(mapaRiscoF.map((l) => l.Setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    return setores.map((setor) => {
-      const linha = { setor };
-      NIVEIS_RISCO.forEach((n) => (linha[n] = 0));
-      mapaRiscoF.filter((l) => l.Setor === setor).forEach((l) => { linha[l["Risco Global"]] += 1; });
-      return linha;
+    // V 2.99.19 (Alexandre): DESEMPENHO. Era O(setores × N) (para cada setor, filtrava todos os postos)
+    // e roda a cada render do dashboard — com centenas de setores e milhares de postos, travava. Agora
+    // é uma passada só.
+    const porSetor = {};
+    mapaRiscoF.forEach((l) => {
+      const setor = l.Setor;
+      let linha = porSetor[setor];
+      if (!linha) { linha = porSetor[setor] = { setor }; NIVEIS_RISCO.forEach((n) => (linha[n] = 0)); }
+      const g = l["Risco Global"];
+      linha[g] = (linha[g] || 0) + 1;
     });
+    return Object.values(porSetor).sort((a, b) => String(a.setor == null ? "" : a.setor).localeCompare(String(b.setor == null ? "" : b.setor), "pt-BR"));
   }
 
   function statusPlanoAcaoPorSetor(planoAcaoF, hoje) {
-    const setores = Array.from(new Set(planoAcaoF.map((l) => l.Setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    return setores.map((setor) => {
-      const linha = { setor };
-      STATUS_ACAO_ORDEM.forEach((s) => (linha[s] = 0));
-      planoAcaoF.filter((l) => l.Setor === setor).forEach((l) => {
-        const st = statusDaLinhaAcao(l, hoje);
-        linha[st] += 1;
-      });
-      return linha;
+    // V 2.99.19 (Alexandre): DESEMPENHO. Antes, para CADA setor, filtrava TODAS as ações do plano —
+    // O(setores × N). Com centenas de setores e milhares de ações (ainda mais depois de incluir as
+    // canceladas), isso chegava a MILHÕES de operações a cada render e travava a máquina. Agora é
+    // UMA passada só: agrupa por setor direto num mapa.
+    const porSetor = {};
+    planoAcaoF.forEach((l) => {
+      const setor = l.Setor;
+      let linha = porSetor[setor];
+      if (!linha) { linha = porSetor[setor] = { setor }; STATUS_ACAO_ORDEM.forEach((s) => (linha[s] = 0)); }
+      const st = statusDaLinhaAcao(l, hoje);
+      linha[st] = (linha[st] || 0) + 1;
     });
+    return Object.values(porSetor).sort((a, b) => String(a.setor == null ? "" : a.setor).localeCompare(String(b.setor == null ? "" : b.setor), "pt-BR"));
   }
 
   // ------------------------------------------------------------------
@@ -1300,11 +1309,12 @@
   }
 
   function taxaFrequenciaPorSetor(absenteismoF, diasUteisF) {
-    const setores = Array.from(new Set(diasUteisF.map((l) => l.Setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    return setores.map((setor) => ({
-      setor,
-      taxaFrequencia: calcularTaxaFrequencia(absenteismoF.filter((l) => l.Setor === setor), diasUteisF.filter((l) => l.Setor === setor)),
-    }));
+    // V 2.99.19 (Alexandre): agrupa por setor numa passada (era O(setores × N) com dois filtros aninhados).
+    const absPorSetor = {}, duPorSetor = {};
+    (absenteismoF || []).forEach((l) => { (absPorSetor[l.Setor] = absPorSetor[l.Setor] || []).push(l); });
+    (diasUteisF || []).forEach((l) => { (duPorSetor[l.Setor] = duPorSetor[l.Setor] || []).push(l); });
+    const setores = Array.from(new Set((diasUteisF || []).map((l) => l.Setor))).sort((a, b) => String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), "pt-BR"));
+    return setores.map((setor) => ({ setor, taxaFrequencia: calcularTaxaFrequencia(absPorSetor[setor] || [], duPorSetor[setor] || []) }));
   }
 
   // Soma "Qtd Dias" de Absenteismo por regiao corporal - usado nos diagramas
@@ -1361,13 +1371,15 @@
   }
 
   function statusRestricaoPorSetor(compativeisF) {
-    const setores = Array.from(new Set(compativeisF.map((l) => l.Setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    return setores.map((setor) => {
-      const linha = { setor };
-      STATUS_RESTRICAO_ORDEM.forEach((s) => (linha[s] = 0));
-      compativeisF.filter((l) => l.Setor === setor).forEach((l) => { linha[l["Status Restricao"]] = (linha[l["Status Restricao"]] || 0) + 1; });
-      return linha;
+    // V 2.99.19 (Alexandre): uma passada só (era O(setores × N)).
+    const porSetor = {};
+    compativeisF.forEach((l) => {
+      const setor = l.Setor;
+      let linha = porSetor[setor];
+      if (!linha) { linha = porSetor[setor] = { setor }; STATUS_RESTRICAO_ORDEM.forEach((s) => (linha[s] = 0)); }
+      linha[l["Status Restricao"]] = (linha[l["Status Restricao"]] || 0) + 1;
     });
+    return Object.values(porSetor).sort((a, b) => String(a.setor == null ? "" : a.setor).localeCompare(String(b.setor == null ? "" : b.setor), "pt-BR"));
   }
 
   function statusRestricaoPorTurno(compativeisF) {
@@ -1381,9 +1393,10 @@
   }
 
   function compativelPorSetor(compativeisF) {
-    const compat = compativeisF.filter((l) => l["Atividade Compativel"] === "Sim");
-    const setores = Array.from(new Set(compat.map((l) => l.Setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    return setores.map((setor) => ({ setor, qtd: compat.filter((l) => l.Setor === setor).length }));
+    // V 2.99.19 (Alexandre): uma passada só (era O(setores × N)).
+    const porSetor = {};
+    compativeisF.forEach((l) => { if (l["Atividade Compativel"] !== "Sim") return; const setor = l.Setor; porSetor[setor] = (porSetor[setor] || 0) + 1; });
+    return Object.keys(porSetor).sort((a, b) => a.localeCompare(b, "pt-BR")).map((setor) => ({ setor, qtd: porSetor[setor] }));
   }
 
   // Conta restricoes (linhas) por regiao corporal (Segmento Corporal) - mesma

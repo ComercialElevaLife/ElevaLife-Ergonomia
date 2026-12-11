@@ -2,6 +2,18 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.20 — 11/12/2026
+
+**Correção DEFINITIVA do travamento (as funções "por setor" eram O(setores × ações)).** Pista do Alexandre: o travão começou "depois da melhoria de incluir as ações canceladas". Investigando o código: várias agregações percorriam, **para CADA setor, TODAS as linhas da coleção** — ou seja, O(setores × N). Com os dados reais (≈733 setores × 11.511 ações), isso dava **milhões de operações a cada render**, e incluir as canceladas (mais ações + o status "Cancelada") piorou ainda mais. Reescritas para **uma passada só** (O(N)):
+
+- `mapaRiscoPorSetor` — gráfico "Risco dos Postos por Setor" (roda em TODO render do dashboard). Era o pior.
+- `statusPlanoAcaoPorSetor` — gráfico "Status por Setor" do Plano.
+- `statusRestricaoPorSetor`, `compativelPorSetor`, `taxaFrequenciaPorSetor` — Restritos/Absenteísmo.
+- `planoAcaoPorResponsavel` — zera os status só ao criar o responsável.
+- Resumo por status do **Plano de Ação** (`js/app.js`): era `filter` por status (7×N chamadas de `statusDaLinhaAcao`); agora conta em uma passada.
+
+Arquivos: `js/calc.js`, `js/app.js`. Mantém as ações canceladas (a melhoria pedida), mas sem o custo quadrático.
+
 ## V 2.99.19 — 11/12/2026
 
 **Desempenho ao carregar/atualizar (máquina mais fraca).** Investigação AO VIVO no sistema real (admin, 13 clientes, 7.820 fatores, 11.511 ações) com Long Animation Frames: o `db.js` gastava **~600ms num único frame** só criando um objeto novo por registro (`.map((doc) => Object.assign({_id:doc.id}, doc))`) ao processar as respostas grandes da API. Com milhares de docs, essa alocação travava a máquina mais fraca a cada carga/atualização. Trocado por **marcação de `_id` no próprio objeto** (sem alocar cópia), nos caminhos de API e de cópia local. Arquivo: `js/db.js`.
