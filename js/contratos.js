@@ -47,6 +47,9 @@
   function moeda(v) { if (v == null || v === "" || isNaN(Number(v))) return "—"; return Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
   const pct = (a, b) => (n0(b) !== 0 ? n0(a) / n0(b) : null);
   const pctTxt = (p) => (p == null ? "—" : Math.round(p * 100) + "%");
+  // V 2.99.22 (Alexandre): % com 1 casa decimal (ex.: 99,8%) — usado no %Fat da Análise mensal,
+  // onde valores perto de 100% ficavam indistinguíveis ao arredondar pra inteiro.
+  const pctTxt1 = (p) => (p == null ? "—" : (p * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
   function corPct(p) { if (p == null) return "#8a7a78"; if (p >= 1) return "#1E6B44"; if (p >= 0.8) return "#2E7D5B"; if (p >= 0.5) return "#E8731A"; return "#C62828"; }
   // célula de dinheiro: marca ap-dinheiro para sumir no modo apresentação
   function tdMoeda(v, extraCls) { const td = h("td", "num ap-dinheiro" + (extraCls ? " " + extraCls : ""), moeda(v)); return td; }
@@ -342,7 +345,7 @@
     function recalc() {
       refs.forEach(({ l, spD, tdE, tdF, spG, tdH, spJ, tdK, spM }) => {
         const d = derivadosBudget(l);
-        spD.textContent = pctTxt(d.D); spD.style.color = corPct(d.D);
+        spD.textContent = pctTxt1(d.D); spD.style.color = corPct(d.D); // V 2.99.22: %Fat com 1 casa decimal
         tdE.textContent = moeda(d.E); tdF.textContent = moeda(d.F);
         spG.textContent = pctTxt(d.G); spG.style.color = corPct(d.G);
         tdH.textContent = moeda(d.H);

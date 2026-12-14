@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.22 — 14/12/2026
+
+**%Fat da Análise mensal (Contratos & Budget) com 1 casa decimal.** A coluna "% Fat. (D)" arredondava para inteiro (`Math.round`), então um mês com 99,8% de faturamento aparecia como "100%" — sem distinguir do que de fato bateu 100%. Agora mostra 1 casa decimal no padrão BR (ex.: **99,8%**). Mudança só de exibição dessa coluna (novo `pctTxt1`); as demais colunas de % seguem como estavam. Arquivo: `js/contratos.js`.
+
+> Observação (não é bug de código): as colunas "disponível" (Budget/MO/Benefício) derivam do **Total faturado** (E=×0,35, H=×0,30, K=×0,05), iguais para todos os meses. Se um mês vier ~1000× menor, é porque o **Total previsto/faturado** daquele mês foi gravado com escala errada (ex.: 177,17 em vez de 177.171,20 — digitação com separador de milhar no campo numérico). Corrigir os dois valores do mês ajusta as colunas derivadas automaticamente.
+
 ## V 2.99.21 — 11/12/2026
 
 **Boot mais leve em máquina fraca (menos um render pesado no carregamento).** Diagnóstico pelo vídeo da tela da ergonomista (Lenovo fraco): na v2.99.20 as *interações* já ficaram rápidas (INP 468ms → 33ms), mas o **boot** ainda levava ~40s e disparava "Página sem resposta" — o Performance mostrava ~36s de Scripting só no carregamento. O boot fazia **3 renders completos do dashboard** em sequência (cópia local → API essencial → API adiáveis). O 3º render (após carregar as coleções ADIÁVEIS: documentos, KPI, cronograma, cases, contratos, etc.) era **desperdício**: essas coleções não aparecem no dashboard, só nas abas específicas delas.
