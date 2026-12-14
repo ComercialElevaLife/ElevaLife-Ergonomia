@@ -1,16 +1,12 @@
-# S.I.G.E — Pacote V 2.99.22 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.24 (upload GitHub)
 
-Suba estes 22 arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.21).
+Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.23).
 
 NOVIDADE DESTA VERSAO:
-- %Fat da Analise mensal (Contratos & Budget) agora mostra 1 casa decimal (ex.: 99,8%).
-  Antes arredondava pra inteiro e 99,8% virava "100%". Mudanca so de exibicao dessa coluna.
-
-Lembrete (nao e bug): as colunas "disponivel" (Budget/MO/Beneficio) derivam do Total FATURADO
-(x0,35 / x0,30 / x0,05). Se um mes vier ~1000x menor, e porque o Total previsto/faturado daquele
-mes foi gravado com escala errada (ex.: 177,17 em vez de 177.171,20). Corrigir os dois valores do
-mes ajusta as colunas derivadas sozinho.
+- Inventario de Riscos (risco manual): adicionado o campo "Segmento Corporal Acometido" na
+  secao Descricao do Risco. Antes a notificacao cobrava o segmento mas nao havia campo pra
+  preencher. Opcional (Psicossocial nao precisa); ao preencher nos riscos AEP/AET a notificacao some.
 
 Depois do deploy: RECARGA FORCADA (Ctrl+Shift+R).
 
-Versao: indicadores 2.99.22 · sw sige-v237.
+Versao: indicadores 2.99.24 · sw sige-v239.

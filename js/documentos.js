@@ -174,7 +174,11 @@
           ArquivoChave: chave, ArquivoNome: f.name || "", ArquivoTipo: f.type || "",
         };
         await DB().salvar("documento", null, doc, true);
-        await DB().recarregar(["documento"]);
+        // V 2.99.23 (Alexandre): NÃO recarregar a coleção aqui. O salvar() já inseriu o documento
+        // recém-criado no cache local (atualizarRegistroLocal, com o id retornado pelo servidor).
+        // O recarregar lia a coleção inteira do Cosmos logo depois e, por consistência de sessão
+        // entre instâncias da Function, podia cair numa réplica SEM o doc recém-gravado, sobrescrevendo
+        // o cache bom — o documento "salvava e sumia". Mesmo bug/solução da agenda (ver agenda-ergo.js).
         estado.formAberto = false; estado.nome = ""; estado.desc = ""; estado.arq = null; estado.enviando = false;
         if (BI.avisar) BI.avisar("Documento enviado.");
         render();
@@ -197,7 +201,9 @@
     if (!podeGravar()) return;
     if (!(ehAdmin() || norm(d._criadoPor) === norm(email()))) return;
     if (!window.confirm(`Excluir o documento "${d.Nome || d.ArquivoNome || ""}"? Esta ação não pode ser desfeita.`)) return;
-    try { await DB().excluir("documento", d._id || d.id); await DB().recarregar(["documento"]); render(); }
+    // V 2.99.23 (Alexandre): sem recarregar — excluir() já remove do cache local (removerRegistroLocal).
+    // O recarregar podia re-ler réplica stale que ainda tinha o doc e "ressuscitá-lo" na tela.
+    try { await DB().excluir("documento", d._id || d.id); render(); }
     catch (e) { window.alert("Não foi possível excluir: " + (e && e.message ? e.message : e)); }
   }
 

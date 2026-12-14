@@ -2,6 +2,14 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.24 — 14/12/2026
+
+**Risco manual sem como informar o Segmento Corporal (Inventário de Riscos).** Ao editar/criar um risco lançado à mão ("+ Novo risco (manual)"), a notificação "Fatores sem segmento corporal — revisar" cobrava o preenchimento, mas o formulário manual **não tinha** o campo de segmento — a ergonomista era cobrada por algo impossível de atender. Adicionado o campo **"Segmento Corporal Acometido"** (select com a lista de segmentos: regiões do corpo + Membros Superiores/Inferiores + Corpo Todo) na seção "Descrição do Risco". Opcional (risco manual Psicossocial não tem segmento, e a notificação já ignora psicossocial); ao preencher nos riscos AEP/AET, a notificação some. Arquivo: `js/app.js`.
+
+## V 2.99.23 — 14/12/2026
+
+**Documento "salvava e sumia" / não aparecia na lista sem atualizar a página (aba Documentos).** Mesmo bug/solução da agenda: depois de `salvar("documento")` — que já insere o doc recém-criado no cache local com o id retornado pelo servidor — vinha um `recarregar(["documento"])` que relia a coleção inteira do Cosmos. Por consistência de sessão entre instâncias da Function, essa releitura podia cair numa réplica **sem** o doc recém-gravado e **sobrescrever** o cache bom — o documento salvava mas sumia da tela. Removido o `recarregar` no salvar e no excluir (o `salvar`/`excluir` já mantêm o cache local via `atualizarRegistroLocal`/`removerRegistroLocal`). Agora, ao enviar, o documento **aparece na hora na lista** (no topo, ordenado por data de envio), sem refresh. Arquivo: `js/documentos.js`.
+
 ## V 2.99.22 — 14/12/2026
 
 **%Fat da Análise mensal (Contratos & Budget) com 1 casa decimal.** A coluna "% Fat. (D)" arredondava para inteiro (`Math.round`), então um mês com 99,8% de faturamento aparecia como "100%" — sem distinguir do que de fato bateu 100%. Agora mostra 1 casa decimal no padrão BR (ex.: **99,8%**). Mudança só de exibição dessa coluna (novo `pctTxt1`); as demais colunas de % seguem como estavam. Arquivo: `js/contratos.js`.

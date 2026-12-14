@@ -2667,6 +2667,11 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         { campo: "Existe Fator Risco", rotulo: "Existe Fator de Risco?", tipo: "select", obrigatorio: true, opcoes: SIM_NAO },
         { campo: "Circunstancia Geradora", rotulo: "Fonte Geradora", tipo: "textarea" },
         { campo: "Consequencia", rotulo: "Consequência", tipo: "textarea" },
+        // V 2.99.24 (Alexandre): risco manual (AEP/AET) também precisa do SEGMENTO CORPORAL acometido —
+        // antes não havia o campo no formulário, mas a notificação "Fatores sem segmento corporal"
+        // (ver atualizarSinoNotificacoes) cobrava o preenchimento, sem como atender. Opcional aqui porque
+        // risco manual Psicossocial não tem segmento (e a notificação já ignora psicossocial).
+        { campo: "Segmento Corporal", rotulo: "Segmento Corporal Acometido", tipo: "select", opcoes: () => (window.BI.Acoes && window.BI.Acoes.segmentosDisponiveis ? window.BI.Acoes.segmentosDisponiveis() : []) },
         { campo: "Medida Controle Existente", rotulo: "Medidas de Controle Existentes", tipo: "textarea" },
       ], "⚠️ Descrição do Risco"),
       // Criticidade/Probabilidade/Pontuacao/Graduacao seguem a Matriz de
