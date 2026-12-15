@@ -2,6 +2,10 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.28 — 15/12/2026
+
+**Ajuste: Custos entram a partir de NOVEMBRO/2026** (era dezembro na 2.99.27 — correção do mês). `js/contratos.js`.
+
 ## V 2.99.27 — 15/12/2026
 
 **Coluna "Custos" na Análise mensal do budget (Contratos & Budget).** Nova coluna de **Custos** (input manual, R$) que soma no **Total gasto (F) = MO utilizada + Benef. utilizado + Custos** e, por consequência, recalcula o **% saldo (G = F/E)**. O gráfico do painel "% Faturamento e % saldo do budget por mês" acompanha automaticamente (usa F e G), e o hover passa a mostrar "Gasto (MO+BEN+Custos)". A coluna segue o **modo apresentação** (classe `ap-dinheiro`, valor coberto). O custo só entra **a partir de dezembro/2026**; nos meses anteriores a célula mostra "—". Arquivo: `js/contratos.js`.

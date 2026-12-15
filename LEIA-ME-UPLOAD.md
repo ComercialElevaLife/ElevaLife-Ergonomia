@@ -1,13 +1,12 @@
-# S.I.G.E — Pacote V 2.99.27 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.28 (upload GitHub)
 
-Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.26).
+Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.27).
 
 NOVIDADE DESTA VERSAO:
-- Analise mensal do budget: nova coluna "Custos" (input manual, R$), colocada logo apos "% saldo (G)".
-  Total gasto (F) = MO utilizada + Benef. utilizado + Custos; recalcula o % saldo (G) e o grafico
-  "% Faturamento e % saldo do budget por mes" acompanha. Segue o modo apresentacao (valor coberto).
-  Custos so entram a partir de DEZEMBRO/2026; meses anteriores mostram "—".
+- Coluna "Custos" na Analise mensal do budget: soma no Total gasto (F), recalcula % saldo (G) e
+  atualiza o grafico. Segue o modo apresentacao (valor coberto). Custos entram a partir de
+  NOVEMBRO/2026 (correcao do mes; era dezembro na versao anterior); meses anteriores mostram "—".
 
 Depois do deploy: RECARGA FORCADA (Ctrl+Shift+R).
 
-Versao: indicadores 2.99.27 · sw sige-v242.
+Versao: indicadores 2.99.28 · sw sige-v243.

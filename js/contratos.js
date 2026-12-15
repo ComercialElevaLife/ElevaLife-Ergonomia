@@ -71,9 +71,9 @@
     const saldoMO = tetoMO - n0(c.MOAtual), saldoBen = tetoBen - n0(c.BenefAtual);
     return { chCoord: n0(c.CHSem) * 0.1, tetoMO, tetoBen, saldoMO, saldoBen, saldoTotal: saldoMO + saldoBen };
   }
-  // V 2.99.27 (Alexandre): a coluna de CUSTOS entra no "Total gasto" a partir de DEZEMBRO/2026
-  // (Mes é 0-based, dezembro = 11). Antes disso o custo é ignorado (0), mesmo que exista no doc.
-  function custoAtivo(ano, mes) { return Number(ano) > 2026 || (Number(ano) === 2026 && Number(mes) >= 11); }
+  // V 2.99.27 (Alexandre): a coluna de CUSTOS entra no "Total gasto" a partir de NOVEMBRO/2026
+  // (Mes é 0-based, novembro = 10). Antes disso o custo é ignorado (0), mesmo que exista no doc.
+  function custoAtivo(ano, mes) { return Number(ano) > 2026 || (Number(ano) === 2026 && Number(mes) >= 10); }
   // fórmulas da aba Análise mensal (B,C input/snapshot; I,L,Custos input; resto fórmula)
   function derivadosBudget(b) {
     const B = n0(b.totalPrevisto), C = n0(b.faturado), I = n0(b.moUtilizada), L = n0(b.benUtilizado);
@@ -313,7 +313,7 @@
     const selA = h("select"); anosDisponiveis().forEach((a) => { const o = h("option", null, String(a)); o.value = a; selA.appendChild(o); }); selA.value = anoBud; selA.addEventListener("change", () => { anoBud = Number(selA.value); renderAnalise(area); });
     ctrls.appendChild(rotuloCampo("Ano", selA));
     cab.appendChild(ctrls); box.appendChild(cab);
-    box.appendChild(h("div", "coord-sub", "B = soma dos contratos ativos (snapshot do mês, editável). C = Total Faturado (digite o valor “reconhecido” do sistema de faturamento, ou use “Puxar do faturamento”). D=C/B · E=H+K · F=I+L+Custos · G=F/E · H=C×30% · I manual · J=I/H · K=C×5% · L manual · M=L/K. Custos (manual) entram no gasto a partir de dez/2026."));
+    box.appendChild(h("div", "coord-sub", "B = soma dos contratos ativos (snapshot do mês, editável). C = Total Faturado (digite o valor “reconhecido” do sistema de faturamento, ou use “Puxar do faturamento”). D=C/B · E=H+K · F=I+L+Custos · G=F/E · H=C×30% · I manual · J=I/H · K=C×5% · L manual · M=L/K. Custos (manual) entram no gasto a partir de nov/2026."));
 
     const bImp = botaoImportar(area); if (bImp) box.appendChild(bImp);
 
@@ -337,7 +337,7 @@
       const tdE = h("td", "num ap-dinheiro"); tr.appendChild(tdE);
       const tdF = h("td", "num ap-dinheiro"); tr.appendChild(tdF);
       const tdG = h("td", "num"); const spG = h("span", "kpi-pct"); tdG.appendChild(spG); tr.appendChild(tdG);
-      // V 2.99.27 (Alexandre): CUSTOS — input manual que soma no Total gasto (F). Só de dez/2026 em
+      // V 2.99.27 (Alexandre): CUSTOS — input manual que soma no Total gasto (F). Só de nov/2026 em
       // diante; nos meses anteriores mostra "—". Classe ap-dinheiro para ser coberto no modo apresentação.
       const tdCusto = h("td", "num ap-dinheiro");
       if (custoAtivo(l.Ano, l.Mes)) { tdCusto.appendChild(h("span", "contratos-rs", "R$")); tdCusto.appendChild(inpNum(l, "custos")); }
