@@ -1,18 +1,20 @@
-# S.I.G.E — Pacote V 2.99.30 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.31 (upload GitHub)
 
-Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.29).
+Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.30).
 
-IMPORTANTE (aba Documentos — "fica carregando" ao salvar):
-- E o mesmo bug do "salva e some": o recarregar apos o salvar lia a colecao inteira e, se demorasse,
-  prendia o botao em "Enviando..." pra sempre. Esse recarregar JA foi removido na 2.99.23.
-- Reforco desta versao: upload + gravacao agora tem TIMEOUT (150s / 45s). Se estourar, mostra erro
-  claro e libera o botao - nunca gira pra sempre. Ao salvar com sucesso o documento aparece na hora.
-- Visibilidade por login inalterada: admin ve todos; ergonomista ve os dos seus clientes/unidades.
+!!! ATENCAO: esta versao tem correcao de BACKEND (API). Inclui o arquivo:
+    api/src/functions/arquivos.js
+    O efeito dele so vale DEPOIS que a Azure terminar de publicar a API (Functions) -
+    nao basta o Ctrl+Shift+R do navegador.
 
-Esta versao inclui tambem tudo das 2.99.23 a 2.99.29 (documentos, segmento, filtro de cases,
-performance, custos no budget e os ajustes dos graficos).
+NOVIDADES:
+- CORRECAO DO ERRO "Erro interno" ao salvar documento (aba Documentos): o container de blob
+  "documentos-arquivos" e criado sob demanda, mas o createIfNotExists() nao incluia "documento"
+  (so planoAcao/ergonomista/caseErgo). Por isso o container nunca era criado e o upload dava 500.
+  Agora inclui "documento" nos dois caminhos (arquivo pequeno e em pedacos).
+- Grafico "% Faturamento e % saldo": removida a linha de Meta 100% (fica so a cor: barra acima de
+  100% vermelha, ate 100% verde).
 
-Depois do deploy: RECARGA FORCADA (Ctrl+Shift+R).
-Se AINDA nao salvar (agora com mensagem de erro, nao mais travado), me mande o texto do erro.
+Apos subir: aguarde o deploy da API terminar, depois Ctrl+Shift+R e teste o upload do documento.
 
-Versao: indicadores 2.99.30 · sw sige-v245.
+Versao: indicadores 2.99.31 · sw sige-v246.

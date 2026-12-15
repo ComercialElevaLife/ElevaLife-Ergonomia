@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.31 — 15/12/2026
+
+**CORREÇÃO DE BACKEND: upload de documento dava "Erro interno" (500).** A causa real do problema na aba Documentos: o container de blob `documentos-arquivos` é "criado sob demanda", mas o `createIfNotExists()` só era chamado para `planoAcao`, `ergonomista` e `caseErgo` — **faltava `documento`**. Como o container nunca era criado, o upload falhava com 500 "Erro interno". Adicionado `documento` ao `createIfNotExists` nos dois caminhos (arquivo pequeno e em pedaços). Arquivo: `api/src/functions/arquivos.js`. **Obs.: por ser backend (Azure Functions), o efeito só vale após o deploy da API.**
+
+**Gráfico "% Faturamento e % saldo": removida a linha de Meta 100%** (a pedido) — fica só o ajuste de cor (barra acima de 100% em vermelho, até 100% em verde). Arquivo: `js/contratos.js`.
+
 ## V 2.99.30 — 15/12/2026
 
 **Documento "fica carregando" ao salvar (aba Documentos).** É o mesmo problema do "salva e some": na versão antiga, logo após `salvar` vinha um `recarregar(["documento"])` que relê a coleção inteira — se essa releitura demora/pendura, o `await` prende e o botão nunca sai de "Enviando…" (o doc até gravou, mas a tela não confirma). O `recarregar` já foi removido na 2.99.23. Agora, como reforço, o upload do arquivo e a gravação têm **timeout** (150s / 45s): se estourar, mostra erro claro e libera o botão — **nunca** gira "Enviando…" pra sempre. Ao salvar com sucesso o documento aparece na hora na lista. Visibilidade por login inalterada (admin vê todos; ergonomista vê os dos seus clientes/unidades). Arquivo: `js/documentos.js`.

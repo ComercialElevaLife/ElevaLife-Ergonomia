@@ -182,7 +182,7 @@ async function tratarUploadEmPedacos(corpo, identidade) {
   if (erroDestino) return erroDestino;
 
   const containerCliente = obterContainerCliente(Colecao);
-  if (Colecao === "planoAcao" || Colecao === "ergonomista" || Colecao === "caseErgo") await containerCliente.createIfNotExists();
+  if (Colecao === "planoAcao" || Colecao === "ergonomista" || Colecao === "caseErgo" || Colecao === "documento") await containerCliente.createIfNotExists(); // V 2.99.31 (Alexandre): +documento (container "documentos-arquivos" criado sob demanda; faltava, dava 500 "Erro interno")
 
   // ---- Confirmação final: fecha a lista de blocos e monta o arquivo ----
   if (Commit) {
@@ -275,7 +275,7 @@ async function tratarUpload(request, identidade) {
   const chave = `${EmpresaId}/${Colecao}/${crypto.randomUUID()}-${nomeSeguro}`;
 
   const containerCliente = obterContainerCliente(Colecao);
-  if (Colecao === "planoAcao" || Colecao === "ergonomista" || Colecao === "caseErgo") await containerCliente.createIfNotExists(); // containers novos (V 1.2 / V 1.3)
+  if (Colecao === "planoAcao" || Colecao === "ergonomista" || Colecao === "caseErgo" || Colecao === "documento") await containerCliente.createIfNotExists(); // V 2.99.31 (Alexandre): +documento (container "documentos-arquivos" criado sob demanda; faltava, dava 500 "Erro interno") // containers novos (V 1.2 / V 1.3)
   const blocoCliente = containerCliente.getBlockBlobClient(chave);
   await blocoCliente.uploadData(buffer, { blobHTTPHeaders: { blobContentType: TipoConteudo } });
 
