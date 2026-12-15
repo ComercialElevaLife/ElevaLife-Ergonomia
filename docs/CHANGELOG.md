@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.26 — 15/12/2026
+
+**Travamento repetido ao preencher e ao trocar de aba (máquina fraca — Adriana).** Raiz única dos três sintomas relatados (trava ao preencher, "Página sem resposta" várias vezes, clique abrindo a subaba errada): o render pesado do dashboard (`renderizarTudoInterno` — ~20-30 gráficos + inventário + Calc sobre milhares de fatores/ações) rodava a **cada save, filtro e clique de aba**, mesmo com a **aba do Dashboard escondida** (ergonomista num formulário/outra aba). Na máquina fraca isso bloqueava a thread por segundos a cada ação. Agora o dashboard só é reconstruído quando a **aba dele está visível**; ao abri-la, ela re-renderiza sozinha com os dados atuais (nada fica desatualizado). Remove o render pesado de todos os fluxos de digitação e navegação fora do dashboard. Arquivo: `js/app.js`.
+
+> Nota: o travamento no **boot/atualização** é outro caminho (o reload recarrega tudo) e já foi aliviado na 2.99.21. Operacional: fechar o compartilhamento de tela do Teams enquanto usa o sistema (consome CPU) ajuda bastante na máquina fraca.
+
 ## V 2.99.25 — 15/12/2026
 
 **Filtro por mês na aba de reporte de Cases.** Ao lado do filtro de Status, agora há um filtro **"Mês"** que lista os meses em que há cases lançados (do mais recente ao mais antigo, rótulo "Mês Ano", ex.: Dezembro 2026) e filtra a tabela pelo mês do case (data do case). "Todos" mostra tudo; os dois filtros (Status + Mês) se combinam. Arquivo: `js/cases.js`.

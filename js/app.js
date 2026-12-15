@@ -11523,14 +11523,22 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
 
   function renderizarTudo() {
     try {
-      renderizarTudoInterno();
+      // V 2.99.26 (Alexandre): só reconstrói o DASHBOARD pesado (renderizarTudoInterno — ~20-30 gráficos
+      // + inventário + Calc sobre milhares de fatores/ações) quando a aba do Dashboard está VISÍVEL.
+      // Antes ele rodava a CADA save, filtro e clique de aba, mesmo com o dashboard escondido (a
+      // ergonomista num formulário/outra aba) — na máquina fraca isso bloqueava a thread por segundos
+      // e dava "Página sem resposta" repetido a cada edição/clique, além de deixar o clique cair na
+      // subaba errada pela lentidão. Ao abrir a aba Dashboard, ativarAba→montarDashboard→mostrarDash
+      // re-renderiza com os dados atuais, então nada fica desatualizado.
+      const secDash = document.getElementById("aba-dashboard");
+      const dashVisivel = !!(secDash && !secDash.hidden);
+      if (dashVisivel) renderizarTudoInterno();
       aplicarServicosContratados();
       sincronizarFiltroPsico(false);
       renderizarAbasAbertas();
       // V 1.81 (Alexandre): com o Dashboard aberto, o filtro atualiza também os botões de
       // serviço (um serviço pode entrar/sair conforme o cliente) e a Visão Geral (resumo).
-      const secDash = document.getElementById("aba-dashboard");
-      if (secDash && !secDash.hidden) {
+      if (dashVisivel) {
         try { montarSeletorDashboard(); } catch (e) { console.error(e); }
         if (dashAtual === "geral") { try { renderDashGeral(); } catch (e) { console.error(e); } }
       }
