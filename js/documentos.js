@@ -16,6 +16,13 @@
   const BI = (global.BI = global.BI || {});
   const DB = () => BI.DB;
   function h(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  // V 2.99.30 (Alexandre): blinda uma promessa contra travamento — se não resolver em `ms`, rejeita com
+  // uma mensagem clara (o botão volta ao normal) em vez de girar "Enviando…" pra sempre. A requisição
+  // de fundo pode até completar depois (o doc aparece no próximo carregamento), mas a tela nunca prende.
+  function comTimeout(promessa, ms, oque) {
+    let t; const limite = new Promise((_, rej) => { t = setTimeout(() => rej(new Error("Tempo esgotado ao " + (oque || "salvar") + ". Verifique a conexão e tente novamente.")), ms); });
+    return Promise.race([promessa, limite]).finally(() => clearTimeout(t));
+  }
 
   function ident() { const d = DB(); return (d && d.estado && d.estado.identidade) || null; }
   function papel() { const i = ident(); return i ? i.papel : null; }
@@ -166,14 +173,15 @@
       if (!/\.(pdf|docx?|)$/.test(nomeL) || /\.(exe|js|html?|zip)$/.test(nomeL)) { /* checagem leve; o servidor valida o tipo */ }
       estado.enviando = true; bSalvar.disabled = true; msg.style.color = "#1E6B44"; msg.textContent = "Enviando… (pode levar alguns segundos)";
       try {
-        const r = await DB().enviarArquivo("documento", cid, f);
+        // V 2.99.30 (Alexandre): upload e gravação com timeout — nunca ficam "Enviando…" pra sempre.
+        const r = await comTimeout(DB().enviarArquivo("documento", cid, f), 150000, "enviar o arquivo");
         const chave = (r && r.chave) ? r.chave : r;
         const doc = {
           EmpresaId: cid, Cliente: String(estado.cli).trim(), Unidade: estado.uni || "",
           Nome: String(estado.nome).trim(), Descricao: String(estado.desc || "").trim(),
           ArquivoChave: chave, ArquivoNome: f.name || "", ArquivoTipo: f.type || "",
         };
-        await DB().salvar("documento", null, doc, true);
+        await comTimeout(DB().salvar("documento", null, doc, true), 45000, "salvar o documento");
         // V 2.99.23 (Alexandre): NÃO recarregar a coleção aqui. O salvar() já inseriu o documento
         // recém-criado no cache local (atualizarRegistroLocal, com o id retornado pelo servidor).
         // O recarregar lia a coleção inteira do Cosmos logo depois e, por consistência de sessão

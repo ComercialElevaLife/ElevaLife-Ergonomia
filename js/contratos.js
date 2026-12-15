@@ -50,6 +50,8 @@
   // V 2.99.22 (Alexandre): % com 1 casa decimal (ex.: 99,8%) — usado no %Fat da Análise mensal,
   // onde valores perto de 100% ficavam indistinguíveis ao arredondar pra inteiro.
   const pctTxt1 = (p) => (p == null ? "—" : (p * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
+  // V 2.99.29 (Alexandre): formata um número JÁ em % (ex.: 99.9) com 1 casa decimal no padrão BR → "99,9%".
+  const fmtPct1 = (v) => (v == null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
   function corPct(p) { if (p == null) return "#8a7a78"; if (p >= 1) return "#1E6B44"; if (p >= 0.8) return "#2E7D5B"; if (p >= 0.5) return "#E8731A"; return "#C62828"; }
   // célula de dinheiro: marca ap-dinheiro para sumir no modo apresentação
   function tdMoeda(v, extraCls) { const td = h("td", "num ap-dinheiro" + (extraCls ? " " + extraCls : ""), moeda(v)); return td; }
@@ -464,14 +466,15 @@
     const labels = bud.map((b) => MESES_CURTO[b.Mes] + "/" + String(b.Ano).slice(2));
     const previsto = bud.map((b) => Math.round(n0(b.totalPrevisto)));
     const faturado = bud.map((b) => Math.round(n0(b.faturado)));
-    const pctFat = bud.map((b) => { const d = derivadosBudget(b); return d.D == null ? 0 : Math.round(d.D * 100); });
+    // V 2.99.29: % faturado como float com 1 casa (ex.: 99.9) — antes arredondava p/ inteiro e 99,9% virava "100%".
+    const pctFat = bud.map((b) => { const d = derivadosBudget(b); return d.D == null ? 0 : Math.round(d.D * 1000) / 10; });
     if (ap) {
       // V 2.25 (Alexandre): modo apresentação — barras de % faturado + LINHA tracejada de 100% (meta).
       // Hover mostra o % faturado e quanto falta para 100% (nunca R$).
       grafico("ct-fat-prev", { type: "bar", data: { labels, datasets: [
         { type: "bar", label: "% faturado", data: pctFat, backgroundColor: "#8E1B3A", order: 1 },
         { type: "line", label: "Meta 100%", data: labels.map(() => 100), borderColor: "#444", borderDash: [6, 4], pointRadius: 0, fill: false, order: 0 },
-      ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, datalabels: { display: (ctx) => ctx.dataset.type === "bar", anchor: "end", align: "end", clip: false, color: "#5a2a33", font: { weight: "700", size: 11 }, formatter: (v) => v + "%" }, tooltip: tip({ callbacks: { label: (ctx) => (ctx.dataset.type === "line" ? "Meta: 100%" : "% faturado: " + ctx.parsed.y + "%"), afterLabel: (ctx) => (ctx.dataset.type === "bar" ? "Faltam " + Math.max(0, 100 - ctx.parsed.y) + "% para 100%" : "") } }) }, scales: { y: { beginAtZero: true, max: 110, title: { display: true, text: "%" } } } } });
+      ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, datalabels: { display: (ctx) => ctx.dataset.type === "bar", anchor: "end", align: "end", clip: false, color: "#5a2a33", font: { weight: "700", size: 11 }, formatter: (v) => fmtPct1(v) }, tooltip: tip({ callbacks: { label: (ctx) => (ctx.dataset.type === "line" ? "Meta: 100%" : "% faturado: " + fmtPct1(ctx.parsed.y)), afterLabel: (ctx) => (ctx.dataset.type === "bar" ? "Faltam " + fmtPct1(Math.max(0, 100 - ctx.parsed.y)) + " para 100%" : "") } }) }, scales: { y: { beginAtZero: true, max: 110, title: { display: true, text: "%" } } } } });
     } else {
       // V 2.21/2.25 (Alexandre): "Previsto" é LINHA (cinza, = 100% / meta) e "Faturado" COLUNA (vermelho); % em cima.
       // Hover mostra os R$ e a DIFERENÇA (previsto − faturado) com o % atingido.
@@ -485,7 +488,11 @@
     const fGastoP = budP.map((b) => derivadosBudget(b).F);   // gasto = MO + BEN consumidos (R$)
     // V 2.21/2.25 (Alexandre): "% Faturamento" LINHA (azul) e "% Saldo budget" COLUNA (verde).
     // Hover mostra o % em ambos os modos; no modo normal acrescenta o valor faturado e o gasto.
-    grafico("ct-pcts", { type: "bar", data: { labels: labelsP, datasets: [{ type: "line", label: "% Faturamento", data: budP.map((b) => { const d = derivadosBudget(b); return d.D == null ? null : Math.round(d.D * 100); }), borderColor: "#2E5A88", backgroundColor: "#2E5A88", pointBackgroundColor: "#2E5A88", tension: 0.3, fill: false, order: 0 }, { type: "bar", label: "% Saldo budget", data: budP.map((b) => { const d = derivadosBudget(b); return d.G == null ? null : Math.round(d.G * 100); }), backgroundColor: "#1E6B44", order: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, datalabels: { display: false }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.y; return (ctx.dataset.label || "") + ": " + (v == null ? "—" : v + "%"); }, afterLabel: (ctx) => { if (ap || ctx.dataset.label !== "% Faturamento") return ""; const i = ctx.dataIndex; return ["Faturado: " + moeda(cFatP[i]), "Gasto (MO+BEN+Custos): " + moeda(fGastoP[i])]; } } }) }, scales: { y: { beginAtZero: true, title: { display: true, text: "%" } } } } });
+    const saldoData = budP.map((b) => { const d = derivadosBudget(b); return d.G == null ? null : Math.round(d.G * 100); });
+    // V 2.99.29 (Alexandre): % Saldo budget ACIMA de 100% (gasto passou do disponível) = VERMELHO (ruim);
+    // até 100% = VERDE (ok). Linha tracejada de Meta 100% para enxergar o corte.
+    const saldoCor = saldoData.map((v) => (v != null && v > 100) ? "#C62828" : "#1E6B44");
+    grafico("ct-pcts", { type: "bar", data: { labels: labelsP, datasets: [{ type: "line", label: "% Faturamento", data: budP.map((b) => { const d = derivadosBudget(b); return d.D == null ? null : Math.round(d.D * 100); }), borderColor: "#2E5A88", backgroundColor: "#2E5A88", pointBackgroundColor: "#2E5A88", tension: 0.3, fill: false, order: 0 }, { type: "line", label: "Meta 100%", data: labelsP.map(() => 100), borderColor: "#444", borderDash: [6, 4], pointRadius: 0, fill: false, order: 0 }, { type: "bar", label: "% Saldo budget", data: saldoData, backgroundColor: saldoCor, order: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, datalabels: { display: false }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.y; const extra = (ctx.dataset.label === "% Saldo budget" && v != null) ? (v > 100 ? " (acima da meta)" : " (dentro da meta)") : ""; return (ctx.dataset.label || "") + ": " + (v == null ? "—" : v + "%") + extra; }, afterLabel: (ctx) => { if (ap || ctx.dataset.label !== "% Faturamento") return ""; const i = ctx.dataIndex; return ["Faturado: " + moeda(cFatP[i]), "Gasto (MO+BEN+Custos): " + moeda(fGastoP[i])]; } } }) }, scales: { y: { beginAtZero: true, title: { display: true, text: "%" } } } } });
     // por coordenador (no modo apresentação os nomes viram rótulos genéricos e o eixo de R$ some)
     const mapCo = {}; at.forEach((c) => { const k = c.Coordenador || "—"; mapCo[k] = (mapCo[k] || 0) + n0(c.ValorCtt); });
     const coNomes = Object.keys(mapCo); const coVals = coNomes.map((k) => Math.round(mapCo[k]));
@@ -494,21 +501,25 @@
     const totCo = coVals.reduce((s, v) => s + v, 0);
     grafico("ct-coord", { type: "bar", data: { labels: coLabels, datasets: [{ label: "Soma de contratos", data: coVals, backgroundColor: "#6A4C93", borderRadius: 4 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, layout: { padding: { right: 48 } }, plugins: { legend: { display: false }, datalabels: { display: true, anchor: "end", align: "end", clip: false, color: "#4a3a6b", font: { weight: "700", size: 11 }, formatter: (v) => (totCo ? Math.round((v / totCo) * 100) + "%" : "") }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.x; const p = totCo ? Math.round((v / totCo) * 100) : 0; return ap ? (p + "% do total") : (moeda(v) + " (" + p + "% do total)"); } } }) }, scales: { x: { beginAtZero: true, display: !ap } } } });
 
-    // ---- Por CLIENTE (grupo). Nomes de clientes NÃO somem no modo apresentação; o eixo R$ some.
-    const cardCli = h("div", "cartao col-12"); cardCli.appendChild(h("div", "cartao-titulo", "Soma de contratos por cliente" + (ap ? " (valores ocultos)" : " (R$)")));
+    // ---- Por CLIENTE (grupo). V 2.99.29 (Alexandre): no modo apresentação os nomes de cliente viram
+    // rótulos genéricos ("Cliente 1, 2…") e o eixo R$ some — nada identifica o cliente.
+    const cardCli = h("div", "cartao col-12"); cardCli.appendChild(h("div", "cartao-titulo", "Soma de contratos por cliente" + (ap ? " (nomes/valores ocultos)" : " (R$)")));
     const bc = h("div"); bc.style.cssText = "position:relative;height:340px"; const cc = h("canvas"); cc.id = "ct-cliente"; bc.appendChild(cc); cardCli.appendChild(bc); area.appendChild(cardCli);
     const mapCli = {}; at.forEach((c) => { const k = grupoLinha(c); mapCli[k] = (mapCli[k] || 0) + n0(c.ValorCtt); });
     const cliNomes = Object.keys(mapCli).sort((a, b) => mapCli[b] - mapCli[a]);
     const cliVals = cliNomes.map((k) => Math.round(mapCli[k])); const totCli = cliVals.reduce((s, v) => s + v, 0);
-    grafico("ct-cliente", { type: "bar", data: { labels: cliNomes, datasets: [{ label: "Soma de contratos", data: cliVals, backgroundColor: "#8E1B3A", borderRadius: 4 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, layout: { padding: { right: 48 } }, plugins: { legend: { display: false }, datalabels: { display: true, anchor: "end", align: "end", clip: false, color: "#8E1B3A", font: { weight: "700", size: 11 }, formatter: (v) => (totCli ? Math.round((v / totCli) * 100) + "%" : "") }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.x; const p = totCli ? Math.round((v / totCli) * 100) : 0; return ap ? (p + "% do total") : (moeda(v) + " (" + p + "% do total)"); } } }) }, scales: { x: { beginAtZero: true, display: !ap, title: { display: !ap, text: "R$" } } } } });
+    const cliLabels = ap ? cliNomes.map((_, i) => "Cliente " + (i + 1)) : cliNomes;
+    grafico("ct-cliente", { type: "bar", data: { labels: cliLabels, datasets: [{ label: "Soma de contratos", data: cliVals, backgroundColor: "#8E1B3A", borderRadius: 4 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, layout: { padding: { right: 48 } }, plugins: { legend: { display: false }, datalabels: { display: true, anchor: "end", align: "end", clip: false, color: "#8E1B3A", font: { weight: "700", size: 11 }, formatter: (v) => (totCli ? Math.round((v / totCli) * 100) + "%" : "") }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.x; const p = totCli ? Math.round((v / totCli) * 100) : 0; return ap ? (p + "% do total") : (moeda(v) + " (" + p + "% do total)"); } } }) }, scales: { x: { beginAtZero: true, display: !ap, title: { display: !ap, text: "R$" } } } } });
 
-    // ---- Por UNIDADE (top 15 por valor). Rótulo "Cliente · Unidade". Clientes/unidades não somem; R$ some.
-    const cardUni = h("div", "cartao col-12"); cardUni.appendChild(h("div", "cartao-titulo", "Top unidades por valor de contrato" + (ap ? " (valores ocultos)" : " (R$)")));
+    // ---- Por UNIDADE (top 15 por valor). Rótulo "Cliente · Unidade". V 2.99.29 (Alexandre): no modo
+    // apresentação os rótulos viram genéricos ("Unidade 1, 2…") e o eixo R$ some — nada identifica.
+    const cardUni = h("div", "cartao col-12"); cardUni.appendChild(h("div", "cartao-titulo", "Top unidades por valor de contrato" + (ap ? " (nomes/valores ocultos)" : " (R$)")));
     const bu = h("div"); bu.style.cssText = "position:relative;height:420px"; const cu = h("canvas"); cu.id = "ct-unidade"; bu.appendChild(cu); cardUni.appendChild(bu); area.appendChild(cardUni);
     const urows = at.filter((c) => n0(c.ValorCtt) > 0).map((c) => ({ rot: grupoLinha(c) + " · " + (c.Unidade || "—"), v: n0(c.ValorCtt) })).sort((a, b) => b.v - a.v).slice(0, 15);
     // % calculado sobre o total de TODOS os contratos do filtro (não só o top 15).
     const totUniGeral = at.reduce((s, c) => s + n0(c.ValorCtt), 0);
-    grafico("ct-unidade", { type: "bar", data: { labels: urows.map((x) => x.rot), datasets: [{ label: "Valor do contrato", data: urows.map((x) => Math.round(x.v)), backgroundColor: "#0E7C86", borderRadius: 4 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, layout: { padding: { right: 48 } }, plugins: { legend: { display: false }, datalabels: { display: true, anchor: "end", align: "end", clip: false, color: "#0E7C86", font: { weight: "700", size: 11 }, formatter: (v) => (totUniGeral ? Math.round((v / totUniGeral) * 100) + "%" : "") }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.x; const p = totUniGeral ? Math.round((v / totUniGeral) * 100) : 0; return ap ? (p + "% do total") : (moeda(v) + " (" + p + "% do total)"); } } }) }, scales: { x: { beginAtZero: true, display: !ap, title: { display: !ap, text: "R$" } } } } });
+    const uniLabels = ap ? urows.map((_, i) => "Unidade " + (i + 1)) : urows.map((x) => x.rot);
+    grafico("ct-unidade", { type: "bar", data: { labels: uniLabels, datasets: [{ label: "Valor do contrato", data: urows.map((x) => Math.round(x.v)), backgroundColor: "#0E7C86", borderRadius: 4 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, layout: { padding: { right: 48 } }, plugins: { legend: { display: false }, datalabels: { display: true, anchor: "end", align: "end", clip: false, color: "#0E7C86", font: { weight: "700", size: 11 }, formatter: (v) => (totUniGeral ? Math.round((v / totUniGeral) * 100) + "%" : "") }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.x; const p = totUniGeral ? Math.round((v / totUniGeral) * 100) : 0; return ap ? (p + "% do total") : (moeda(v) + " (" + p + "% do total)"); } } }) }, scales: { x: { beginAtZero: true, display: !ap, title: { display: !ap, text: "R$" } } } } });
 
     // ---- Por ERGONOMISTA: soma de contratos + nº de unidades. Nomes de ergonomistas SOMEM no modo apresentação.
     const cardErg = h("div", "cartao col-12"); cardErg.appendChild(h("div", "cartao-titulo", "Por ergonomista — soma de contratos e nº de unidades" + (ap ? " (nomes/valores ocultos)" : "")));
@@ -521,6 +532,9 @@
 
     // ---- Por ERGONOMISTA: MO e BEN — disponível (teto) × consumido. V 2.14 (Alexandre).
     const cardMB = h("div", "cartao col-12"); cardMB.appendChild(h("div", "cartao-titulo", "Por ergonomista — MO e BEN: disponível (teto) × consumido" + (ap ? " (valores ocultos)" : " (R$)")));
+    // V 2.99.29 (Alexandre): legenda explicativa (vale no modo apresentação, onde os R$ ficam ocultos):
+    // diz o que são as 4 colunas de cada ergonomista e o que é o "% disponível vs ElevaLife".
+    cardMB.appendChild(h("div", "coord-sub", "Para cada ergonomista, 4 colunas: 1) Teto MO (disponível) · 2) MO consumida · 3) Teto BEN (disponível) · 4) BEN consumido. “Disponível” = teto − consumido (o quanto ainda pode ser usado). No hover: % disponível vs ElevaLife (sobre todos os contratos) e vs contratos do filtro atual."));
     const bmb = h("div"); bmb.style.cssText = "position:relative;height:360px"; const cmb = h("canvas"); cmb.id = "ct-ergo-mobe"; bmb.appendChild(cmb); cardMB.appendChild(bmb); area.appendChild(cardMB);
     const mapMB = {}; at.forEach((c) => { const k = c.Ergonomista || "—"; const d = derivadosCoord(c); const e = mapMB[k] || (mapMB[k] = { tMO: 0, cMO: 0, tBEN: 0, cBEN: 0 }); e.tMO += d.tetoMO; e.cMO += n0(c.MOAtual); e.tBEN += d.tetoBen; e.cBEN += n0(c.BenefAtual); });
     const mbNomes = Object.keys(mapMB).sort((a, b) => mapMB[b].tMO - mapMB[a].tMO);

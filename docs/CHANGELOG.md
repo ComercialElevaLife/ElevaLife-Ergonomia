@@ -2,6 +2,21 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.30 — 15/12/2026
+
+**Documento "fica carregando" ao salvar (aba Documentos).** É o mesmo problema do "salva e some": na versão antiga, logo após `salvar` vinha um `recarregar(["documento"])` que relê a coleção inteira — se essa releitura demora/pendura, o `await` prende e o botão nunca sai de "Enviando…" (o doc até gravou, mas a tela não confirma). O `recarregar` já foi removido na 2.99.23. Agora, como reforço, o upload do arquivo e a gravação têm **timeout** (150s / 45s): se estourar, mostra erro claro e libera o botão — **nunca** gira "Enviando…" pra sempre. Ao salvar com sucesso o documento aparece na hora na lista. Visibilidade por login inalterada (admin vê todos; ergonomista vê os dos seus clientes/unidades). Arquivo: `js/documentos.js`.
+
+## V 2.99.29 — 15/12/2026
+
+**Ajustes nos gráficos do painel Contratos & Budget.**
+
+- **Faturado × previsto por mês (%)**: o % faturado agora aparece com **1 casa decimal** (ex.: 99,9%) nos rótulos e no hover — antes arredondava e 99,9% virava "100%".
+- **% Faturamento e % saldo do budget por mês**: as barras de **% Saldo budget acima de 100%** (gasto passou do disponível) ficam **vermelhas** (indicador ruim); até 100% ficam **verdes** (ok). Adicionada linha tracejada de **Meta 100%** e o hover diz "dentro/acima da meta".
+- **Soma de contratos por cliente** e **Top unidades por valor de contrato**: no **modo apresentação** os nomes de cliente/unidade viram rótulos genéricos ("Cliente 1…", "Unidade 1…") — antes alguns nomes reais ainda apareciam.
+- **Por ergonomista — MO e BEN**: legenda explicativa sob o título dizendo o que são as 4 colunas e o que é o "% disponível vs ElevaLife" (útil no modo apresentação, onde os R$ ficam ocultos).
+
+Arquivo: `js/contratos.js`.
+
 ## V 2.99.28 — 15/12/2026
 
 **Ajuste: Custos entram a partir de NOVEMBRO/2026** (era dezembro na 2.99.27 — correção do mês). `js/contratos.js`.
