@@ -66,6 +66,7 @@
   function casesVisiveis() { return docs().slice().sort((a, b) => String(b.DataCase || "").localeCompare(String(a.DataCase || ""))); }
 
   let filtroStatus = "todos";
+  let filtroMes = "todos"; // V 2.99.25 (Alexandre): filtro por mês do case (YYYY-MM da DataCase)
   let editId = null;
   // V 2.99.1 (Alexandre): cópia de TRABALHO do formulário de case, persistente entre re-renders.
   // Antes, o form era reconstruído do zero a cada render() (inclusive em re-render de SEGUNDO PLANO —
@@ -114,9 +115,23 @@
     const lab = h("label", "contratos-filtro"); lab.appendChild(h("span", "contratos-filtro-rot", "Status"));
     const sel = h("select", "kpi-inp"); [["todos", "Todos"], ["Pendente", "Pendentes"], ["Aprovado", "Aprovados"], ["Reprovado", "Reprovados"]].forEach(([v, r]) => { const o = h("option", null, r); o.value = v; if (v === filtroStatus) o.selected = true; sel.appendChild(o); });
     sel.addEventListener("change", () => { filtroStatus = sel.value; render(); });
-    lab.appendChild(sel); fb.appendChild(lab); fbox.appendChild(fb);
+    lab.appendChild(sel); fb.appendChild(lab);
 
-    const lista = casesVisiveis().filter((c) => filtroStatus === "todos" || (c.Status || "Pendente") === filtroStatus);
+    // V 2.99.25 (Alexandre): filtro por MÊS do case (meses existentes nos cases, do mais recente ao
+    // mais antigo). O valor é o YYYY-MM da DataCase; o rótulo é "Mês Ano" (ex.: Dezembro 2026).
+    const mesesCase = Array.from(new Set(casesVisiveis().map((c) => mesDe(c.DataCase)).filter(Boolean))).sort().reverse();
+    if (filtroMes !== "todos" && mesesCase.indexOf(filtroMes) === -1) filtroMes = "todos"; // mês sumiu da base
+    const labM = h("label", "contratos-filtro"); labM.appendChild(h("span", "contratos-filtro-rot", "Mês"));
+    const selM = h("select", "kpi-inp");
+    { const o = h("option", null, "Todos"); o.value = "todos"; if (filtroMes === "todos") o.selected = true; selM.appendChild(o); }
+    mesesCase.forEach((ym) => { const o = h("option", null, mesAnoDe(ym + "-01")); o.value = ym; if (ym === filtroMes) o.selected = true; selM.appendChild(o); });
+    selM.addEventListener("change", () => { filtroMes = selM.value; render(); });
+    labM.appendChild(selM); fb.appendChild(labM);
+
+    fbox.appendChild(fb);
+
+    const lista = casesVisiveis().filter((c) => (filtroStatus === "todos" || (c.Status || "Pendente") === filtroStatus)
+      && (filtroMes === "todos" || mesDe(c.DataCase) === filtroMes));
     if (!lista.length) { fbox.appendChild(h("div", "coord-vazio", "Nenhum case.")); grade.appendChild(fbox); return; }
     // V 2.58 (Alexandre): tabela em linhas (Cliente · Unidade · Mês · Risco antes→depois · Impacto ·
     // Ergonomista · Status). Clicar na linha expande a mídia (antes/depois) e as ações.

@@ -2,6 +2,10 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.25 — 15/12/2026
+
+**Filtro por mês na aba de reporte de Cases.** Ao lado do filtro de Status, agora há um filtro **"Mês"** que lista os meses em que há cases lançados (do mais recente ao mais antigo, rótulo "Mês Ano", ex.: Dezembro 2026) e filtra a tabela pelo mês do case (data do case). "Todos" mostra tudo; os dois filtros (Status + Mês) se combinam. Arquivo: `js/cases.js`.
+
 ## V 2.99.24 — 14/12/2026
 
 **Risco manual sem como informar o Segmento Corporal (Inventário de Riscos).** Ao editar/criar um risco lançado à mão ("+ Novo risco (manual)"), a notificação "Fatores sem segmento corporal — revisar" cobrava o preenchimento, mas o formulário manual **não tinha** o campo de segmento — a ergonomista era cobrada por algo impossível de atender. Adicionado o campo **"Segmento Corporal Acometido"** (select com a lista de segmentos: regiões do corpo + Membros Superiores/Inferiores + Corpo Todo) na seção "Descrição do Risco". Opcional (risco manual Psicossocial não tem segmento, e a notificação já ignora psicossocial); ao preencher nos riscos AEP/AET, a notificação some. Arquivo: `js/app.js`.

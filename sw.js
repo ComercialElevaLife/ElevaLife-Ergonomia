@@ -20,7 +20,7 @@
 
 "use strict";
 
-const VERSAO = "sige-v239";
+const VERSAO = "sige-v240";
 const CACHE_SITE = `${VERSAO}-site`;
 const CACHE_EXTERNO = `${VERSAO}-externo`;
 
