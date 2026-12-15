@@ -71,11 +71,16 @@
     const saldoMO = tetoMO - n0(c.MOAtual), saldoBen = tetoBen - n0(c.BenefAtual);
     return { chCoord: n0(c.CHSem) * 0.1, tetoMO, tetoBen, saldoMO, saldoBen, saldoTotal: saldoMO + saldoBen };
   }
-  // fórmulas da aba Análise mensal (B,C input/snapshot; I,L input; resto fórmula)
+  // V 2.99.27 (Alexandre): a coluna de CUSTOS entra no "Total gasto" a partir de DEZEMBRO/2026
+  // (Mes é 0-based, dezembro = 11). Antes disso o custo é ignorado (0), mesmo que exista no doc.
+  function custoAtivo(ano, mes) { return Number(ano) > 2026 || (Number(ano) === 2026 && Number(mes) >= 11); }
+  // fórmulas da aba Análise mensal (B,C input/snapshot; I,L,Custos input; resto fórmula)
   function derivadosBudget(b) {
     const B = n0(b.totalPrevisto), C = n0(b.faturado), I = n0(b.moUtilizada), L = n0(b.benUtilizado);
-    const H = C * 0.3, K = C * 0.05, E = H + K, F = I + L;
-    return { B, C, D: pct(C, B), E, F, G: pct(F, E), H, I, J: pct(I, H), K, L, M: pct(L, K) };
+    // V 2.99.27: Custos somam no gasto (F) a partir de dez/2026; refletem no % saldo (G) e no gráfico.
+    const Custo = custoAtivo(b.Ano, b.Mes) ? n0(b.custos) : 0;
+    const H = C * 0.3, K = C * 0.05, E = H + K, F = I + L + Custo;
+    return { B, C, D: pct(C, B), E, F, G: pct(F, E), H, I, J: pct(I, H), K, L, M: pct(L, K), Custo };
   }
 
   async function recarregar(chaves) { try { await DB().recarregar(chaves || ["contratoCoord", "budgetMensal", "contratoConfig"]); } catch (e) { console.error(e); } }
@@ -308,7 +313,7 @@
     const selA = h("select"); anosDisponiveis().forEach((a) => { const o = h("option", null, String(a)); o.value = a; selA.appendChild(o); }); selA.value = anoBud; selA.addEventListener("change", () => { anoBud = Number(selA.value); renderAnalise(area); });
     ctrls.appendChild(rotuloCampo("Ano", selA));
     cab.appendChild(ctrls); box.appendChild(cab);
-    box.appendChild(h("div", "coord-sub", "B = soma dos contratos ativos (snapshot do mês, editável). C = Total Faturado (digite o valor “reconhecido” do sistema de faturamento, ou use “Puxar do faturamento”). D=C/B · E=H+K · F=I+L · G=F/E · H=C×30% · I manual · J=I/H · K=C×5% · L manual · M=L/K."));
+    box.appendChild(h("div", "coord-sub", "B = soma dos contratos ativos (snapshot do mês, editável). C = Total Faturado (digite o valor “reconhecido” do sistema de faturamento, ou use “Puxar do faturamento”). D=C/B · E=H+K · F=I+L+Custos · G=F/E · H=C×30% · I manual · J=I/H · K=C×5% · L manual · M=L/K. Custos (manual) entram no gasto a partir de dez/2026."));
 
     const bImp = botaoImportar(area); if (bImp) box.appendChild(bImp);
 
@@ -317,7 +322,7 @@
 
     const wrap = h("div", "tabela-scroll"); const t = h("table", "tabela-dados kpi-grade contratos-grade");
     const thead = h("thead"); const trh = h("tr");
-    ["Mês", "Total previsto (B)", "Total faturado (C)", "% Fat. (D)", "Budget disp. (E)", "Total gasto (F)", "% saldo (G)", "MO disp. (H)", "MO utilizada (I)", "% (J)", "Benef. disp. (K)", "Benef. utilizado (L)", "% (M)", ""].forEach((c) => trh.appendChild(h("th", null, c)));
+    ["Mês", "Total previsto (B)", "Total faturado (C)", "% Fat. (D)", "Budget disp. (E)", "Total gasto (F)", "% saldo (G)", "Custos", "MO disp. (H)", "MO utilizada (I)", "% (J)", "Benef. disp. (K)", "Benef. utilizado (L)", "% (M)", ""].forEach((c) => trh.appendChild(h("th", null, c)));
     thead.appendChild(trh); t.appendChild(thead);
     const tbody = h("tbody"); t.appendChild(tbody);
     const refs = [];
@@ -332,6 +337,12 @@
       const tdE = h("td", "num ap-dinheiro"); tr.appendChild(tdE);
       const tdF = h("td", "num ap-dinheiro"); tr.appendChild(tdF);
       const tdG = h("td", "num"); const spG = h("span", "kpi-pct"); tdG.appendChild(spG); tr.appendChild(tdG);
+      // V 2.99.27 (Alexandre): CUSTOS — input manual que soma no Total gasto (F). Só de dez/2026 em
+      // diante; nos meses anteriores mostra "—". Classe ap-dinheiro para ser coberto no modo apresentação.
+      const tdCusto = h("td", "num ap-dinheiro");
+      if (custoAtivo(l.Ano, l.Mes)) { tdCusto.appendChild(h("span", "contratos-rs", "R$")); tdCusto.appendChild(inpNum(l, "custos")); }
+      else { tdCusto.appendChild(h("span", "kpi-pct", "—")); }
+      tr.appendChild(tdCusto);
       const tdH = h("td", "num ap-dinheiro"); tr.appendChild(tdH);
       const tdI = h("td", "num ap-dinheiro"); tdI.appendChild(h("span", "contratos-rs", "R$")); tdI.appendChild(inpNum(l, "moUtilizada")); tr.appendChild(tdI);
       const tdJ = h("td", "num"); const spJ = h("span", "kpi-pct"); tdJ.appendChild(spJ); tr.appendChild(tdJ);
@@ -360,7 +371,7 @@
 
     const rod = h("div"); rod.style.cssText = "margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
     const bMes = h("button", "btn-cad-secundario", "+ Mês"); bMes.type = "button"; bMes.title = "Adiciona o próximo mês que falta neste ano, com B = soma atual dos contratos.";
-    bMes.addEventListener("click", () => { const usados = new Set(linhas.map((l) => l.Mes)); let m = 0; while (m < 12 && usados.has(m)) m++; if (m > 11) { window.alert("Todos os 12 meses deste ano já existem."); return; } linhas.push({ Mes: m, Ano: anoBud, totalPrevisto: Math.round(somaContratos() * 100) / 100, faturado: null, moUtilizada: null, benUtilizado: null }); redesenhar(); });
+    bMes.addEventListener("click", () => { const usados = new Set(linhas.map((l) => l.Mes)); let m = 0; while (m < 12 && usados.has(m)) m++; if (m > 11) { window.alert("Todos os 12 meses deste ano já existem."); return; } linhas.push({ Mes: m, Ano: anoBud, totalPrevisto: Math.round(somaContratos() * 100) / 100, faturado: null, moUtilizada: null, benUtilizado: null, custos: null }); redesenhar(); });
     const bAno = h("button", "btn-cad-secundario", "+ Ano"); bAno.type = "button"; bAno.title = "Começa o próximo ano (janeiro), com B = soma atual dos contratos.";
     bAno.addEventListener("click", () => { anoBud = proximoAno(); renderAnalise(area); });
     const bLink = h("a", "btn-cad-secundario", "Abrir faturamento ↗"); bLink.href = URL_FATURAMENTO; bLink.target = "_blank"; bLink.rel = "noopener";
@@ -372,7 +383,7 @@
       try {
         for (const l of linhas) {
           const ex = acharBudget(anoBud, l.Mes);
-          const doc = { EmpresaId: "GLOBAL", Ano: anoBud, Mes: l.Mes, totalPrevisto: num(l.totalPrevisto), faturado: num(l.faturado), moUtilizada: num(l.moUtilizada), benUtilizado: num(l.benUtilizado) };
+          const doc = { EmpresaId: "GLOBAL", Ano: anoBud, Mes: l.Mes, totalPrevisto: num(l.totalPrevisto), faturado: num(l.faturado), moUtilizada: num(l.moUtilizada), benUtilizado: num(l.benUtilizado), custos: num(l.custos) };
           await DB().salvar("budgetMensal", ex ? (ex._id || ex.id) : idBudget(anoBud, l.Mes), doc, !ex);
         }
         await recarregar(["budgetMensal"]);
@@ -474,7 +485,7 @@
     const fGastoP = budP.map((b) => derivadosBudget(b).F);   // gasto = MO + BEN consumidos (R$)
     // V 2.21/2.25 (Alexandre): "% Faturamento" LINHA (azul) e "% Saldo budget" COLUNA (verde).
     // Hover mostra o % em ambos os modos; no modo normal acrescenta o valor faturado e o gasto.
-    grafico("ct-pcts", { type: "bar", data: { labels: labelsP, datasets: [{ type: "line", label: "% Faturamento", data: budP.map((b) => { const d = derivadosBudget(b); return d.D == null ? null : Math.round(d.D * 100); }), borderColor: "#2E5A88", backgroundColor: "#2E5A88", pointBackgroundColor: "#2E5A88", tension: 0.3, fill: false, order: 0 }, { type: "bar", label: "% Saldo budget", data: budP.map((b) => { const d = derivadosBudget(b); return d.G == null ? null : Math.round(d.G * 100); }), backgroundColor: "#1E6B44", order: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, datalabels: { display: false }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.y; return (ctx.dataset.label || "") + ": " + (v == null ? "—" : v + "%"); }, afterLabel: (ctx) => { if (ap || ctx.dataset.label !== "% Faturamento") return ""; const i = ctx.dataIndex; return ["Faturado: " + moeda(cFatP[i]), "Gasto (MO+BEN): " + moeda(fGastoP[i])]; } } }) }, scales: { y: { beginAtZero: true, title: { display: true, text: "%" } } } } });
+    grafico("ct-pcts", { type: "bar", data: { labels: labelsP, datasets: [{ type: "line", label: "% Faturamento", data: budP.map((b) => { const d = derivadosBudget(b); return d.D == null ? null : Math.round(d.D * 100); }), borderColor: "#2E5A88", backgroundColor: "#2E5A88", pointBackgroundColor: "#2E5A88", tension: 0.3, fill: false, order: 0 }, { type: "bar", label: "% Saldo budget", data: budP.map((b) => { const d = derivadosBudget(b); return d.G == null ? null : Math.round(d.G * 100); }), backgroundColor: "#1E6B44", order: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, datalabels: { display: false }, tooltip: tip({ callbacks: { label: (ctx) => { const v = ctx.parsed.y; return (ctx.dataset.label || "") + ": " + (v == null ? "—" : v + "%"); }, afterLabel: (ctx) => { if (ap || ctx.dataset.label !== "% Faturamento") return ""; const i = ctx.dataIndex; return ["Faturado: " + moeda(cFatP[i]), "Gasto (MO+BEN+Custos): " + moeda(fGastoP[i])]; } } }) }, scales: { y: { beginAtZero: true, title: { display: true, text: "%" } } } } });
     // por coordenador (no modo apresentação os nomes viram rótulos genéricos e o eixo de R$ some)
     const mapCo = {}; at.forEach((c) => { const k = c.Coordenador || "—"; mapCo[k] = (mapCo[k] || 0) + n0(c.ValorCtt); });
     const coNomes = Object.keys(mapCo); const coVals = coNomes.map((k) => Math.round(mapCo[k]));

@@ -2,6 +2,10 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.27 — 15/12/2026
+
+**Coluna "Custos" na Análise mensal do budget (Contratos & Budget).** Nova coluna de **Custos** (input manual, R$) que soma no **Total gasto (F) = MO utilizada + Benef. utilizado + Custos** e, por consequência, recalcula o **% saldo (G = F/E)**. O gráfico do painel "% Faturamento e % saldo do budget por mês" acompanha automaticamente (usa F e G), e o hover passa a mostrar "Gasto (MO+BEN+Custos)". A coluna segue o **modo apresentação** (classe `ap-dinheiro`, valor coberto). O custo só entra **a partir de dezembro/2026**; nos meses anteriores a célula mostra "—". Arquivo: `js/contratos.js`.
+
 ## V 2.99.26 — 15/12/2026
 
 **Travamento repetido ao preencher e ao trocar de aba (máquina fraca — Adriana).** Raiz única dos três sintomas relatados (trava ao preencher, "Página sem resposta" várias vezes, clique abrindo a subaba errada): o render pesado do dashboard (`renderizarTudoInterno` — ~20-30 gráficos + inventário + Calc sobre milhares de fatores/ações) rodava a **cada save, filtro e clique de aba**, mesmo com a **aba do Dashboard escondida** (ergonomista num formulário/outra aba). Na máquina fraca isso bloqueava a thread por segundos a cada ação. Agora o dashboard só é reconstruído quando a **aba dele está visível**; ao abri-la, ela re-renderiza sozinha com os dados atuais (nada fica desatualizado). Remove o render pesado de todos os fluxos de digitação e navegação fora do dashboard. Arquivo: `js/app.js`.

@@ -1,15 +1,13 @@
-# S.I.G.E — Pacote V 2.99.26 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.27 (upload GitHub)
 
-Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.25).
+Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.26).
 
-NOVIDADE DESTA VERSAO (trava ao preencher / ao trocar de aba - maquina fraca):
-- O dashboard pesado (20-30 graficos + inventario) rodava a CADA save, filtro e clique de aba,
-  mesmo com a aba do Dashboard escondida. Na maquina fraca travava a cada acao ("Pagina sem
-  resposta" varias vezes; clique abrindo subaba errada pela lentidao).
-- Agora o dashboard so e reconstruido quando a aba dele esta VISIVEL. Ao abrir a aba Dashboard
-  ela re-renderiza sozinha com os dados atuais (nada fica desatualizado).
+NOVIDADE DESTA VERSAO:
+- Analise mensal do budget: nova coluna "Custos" (input manual, R$), colocada logo apos "% saldo (G)".
+  Total gasto (F) = MO utilizada + Benef. utilizado + Custos; recalcula o % saldo (G) e o grafico
+  "% Faturamento e % saldo do budget por mes" acompanha. Segue o modo apresentacao (valor coberto).
+  Custos so entram a partir de DEZEMBRO/2026; meses anteriores mostram "—".
 
-Operacional: fechar o compartilhamento de tela do Teams enquanto usa o sistema ajuda (consome CPU).
 Depois do deploy: RECARGA FORCADA (Ctrl+Shift+R).
 
-Versao: indicadores 2.99.26 · sw sige-v241.
+Versao: indicadores 2.99.27 · sw sige-v242.
