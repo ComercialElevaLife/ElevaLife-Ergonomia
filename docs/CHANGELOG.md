@@ -2,6 +2,12 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.33 — 17/12/2026
+
+**Conclusão genérica da AET + Editor de texto só para Administrador.**
+- **Conclusão da AET** (`AET Conclusao`): o texto padrão passou a ser uma conclusão **genérica do documento como um todo** (a análise individual de cada atividade segue no corpo do laudo). Sai na seção "Conclusão" do laudo e aparece como texto oficial no Editor de texto. Arquivo: `js/laudo-aet.js`.
+- **Sub-aba "Editor de texto" da AET**: agora **só aparece para o Administrador do SIGE** (antes era toda a equipe). Ocultada no menu para os demais e bloqueada também no acesso direto. Arquivos: `js/app.js`, `js/laudo-aet.js`.
+
 ## V 2.99.32 — 17/12/2026
 
 **Modo apresentação: "Ações ElevaLife" aparecia como "Ações Cliente 02".** No cadastro havia um cliente chamado "ElevaLife", que o anonimizador da apresentação mapeava para "Cliente 02". Como a troca de nomes é por substring, o rótulo do indicador "Ações **ElevaLife**" virava "Ações **Cliente 02**" no modo apresentação (fora dele já vinha certo; os dados sempre bateram). Correção: o nome do próprio provedor (**ElevaLife**) nunca é anonimizado — fica de fora do mapa de apelidos, em qualquer texto/gráfico. Arquivo: `js/apresenta.js`.

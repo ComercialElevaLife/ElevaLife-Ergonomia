@@ -6671,7 +6671,7 @@ const GRAUS_RISCO_NR4 = ["1", "2", "3", "4"];
         card.appendChild(t); card.appendChild(p); card.appendChild(b); cont.appendChild(card);
       }
     } },
-    aetEditor: { grupo: "aet", icone: "📝", tituloMenu: "Editor de texto", visivel: souEquipe, montar: (el) => { el.id = "aet-editor-texto"; }, aoAbrir: () => { if (window.BI.LaudoAET) window.BI.LaudoAET.renderEditorTexto(document.getElementById("aet-editor-texto")); } },
+    aetEditor: { grupo: "aet", icone: "📝", tituloMenu: "Editor de texto", visivel: ehAdministradorAtual, montar: (el) => { el.id = "aet-editor-texto"; }, aoAbrir: () => { if (window.BI.LaudoAET) window.BI.LaudoAET.renderEditorTexto(document.getElementById("aet-editor-texto")); } }, // V 2.99.33: Editor de texto da AET só para Administrador do SIGE
     usuarios: { grupo: "interno", icone: "👥", tituloMenu: "Usuários", visivel: () => { const i = window.BI.DB && window.BI.DB.estado.identidade; return !!(i && (i.papel === "Administrador" || i.papel === "Consultor")); },
       montar: (el) => { const card = document.querySelector("#aba-usuarios > .bloco-cadastro"); if (card) el.appendChild(card); }, aoAbrir: () => { try { configurarUsuarios(); } catch (_) { /* sem sessao */ } } },
   };
