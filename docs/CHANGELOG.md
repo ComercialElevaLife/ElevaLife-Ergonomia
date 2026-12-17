@@ -2,6 +2,10 @@
 
 A partir de 04/10/2026 o S.I.G.E é versionado. A versão atual aparece no rodapé do sistema e em Ajuda › Versão (constante `BI.VERSAO` em `js/indicadores.js`).
 
+## V 2.99.32 — 17/12/2026
+
+**Modo apresentação: "Ações ElevaLife" aparecia como "Ações Cliente 02".** No cadastro havia um cliente chamado "ElevaLife", que o anonimizador da apresentação mapeava para "Cliente 02". Como a troca de nomes é por substring, o rótulo do indicador "Ações **ElevaLife**" virava "Ações **Cliente 02**" no modo apresentação (fora dele já vinha certo; os dados sempre bateram). Correção: o nome do próprio provedor (**ElevaLife**) nunca é anonimizado — fica de fora do mapa de apelidos, em qualquer texto/gráfico. Arquivo: `js/apresenta.js`.
+
 ## V 2.99.31 — 15/12/2026
 
 **CORREÇÃO DE BACKEND: upload de documento dava "Erro interno" (500).** A causa real do problema na aba Documentos: o container de blob `documentos-arquivos` é "criado sob demanda", mas o `createIfNotExists()` só era chamado para `planoAcao`, `ergonomista` e `caseErgo` — **faltava `documento`**. Como o container nunca era criado, o upload falhava com 500 "Erro interno". Adicionado `documento` ao `createIfNotExists` nos dois caminhos (arquivo pequeno e em pedaços). Arquivo: `api/src/functions/arquivos.js`. **Obs.: por ser backend (Azure Functions), o efeito só vale após o deploy da API.**

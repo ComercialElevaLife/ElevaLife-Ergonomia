@@ -33,11 +33,17 @@
   let ativo = false, observer = null, mapa = null, reNeedles = null, apelidoEmail = null, seqEmail = 0, pend = null;
 
   // Monta o dicionário original -> apelido a partir dos dados carregados.
+  // V 2.99.32 (Alexandre): o nome do PRÓPRIO PROVEDOR (ElevaLife) nunca é anonimizado. Havia um
+  // cliente "ElevaLife" no cadastro que virava "Cliente 02"; como a troca é por substring, o rótulo
+  // do indicador "Ações ElevaLife" aparecia como "Ações Cliente 02" no modo apresentação. ElevaLife é
+  // quem apresenta, não um cliente a esconder — então fica de fora do mapa de apelidos (em qualquer texto).
+  const NAO_ANONIMIZAR = new Set(["elevalife", "eleva life"]);
   function construirMapa() {
     const m = new Map(); // chave minúscula -> apelido (preserva 1ª ocorrência)
     const add = (valor, apelidoFn, contador) => {
       const v = norm(valor); if (v.length < 2) return;
       const k = v.toLowerCase(); if (m.has(k)) return;
+      if (NAO_ANONIMIZAR.has(k)) return; // nome do provedor (ElevaLife) — nunca vira "Cliente NN"
       m.set(k, apelidoFn(contador.n++));
     };
     const D = (BI.dados) || {};

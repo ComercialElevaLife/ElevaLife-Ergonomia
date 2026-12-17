@@ -1,20 +1,16 @@
-# S.I.G.E — Pacote V 2.99.31 (upload GitHub)
+# S.I.G.E — Pacote V 2.99.32 (upload GitHub)
 
-Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.30).
+Suba estes arquivos mantendo os caminhos. Pacote CUMULATIVO (inclui tudo ate a 2.99.31).
 
-!!! ATENCAO: esta versao tem correcao de BACKEND (API). Inclui o arquivo:
-    api/src/functions/arquivos.js
-    O efeito dele so vale DEPOIS que a Azure terminar de publicar a API (Functions) -
-    nao basta o Ctrl+Shift+R do navegador.
+NOVIDADE DESTA VERSAO:
+- Modo apresentacao: "Acoes ElevaLife" aparecia como "Acoes Cliente 02". Havia um cliente
+  "ElevaLife" no cadastro que o anonimizador trocava por "Cliente 02", e como a troca e por
+  substring, o rotulo "Acoes ElevaLife" era afetado. Agora o nome do proprio provedor (ElevaLife)
+  nunca e anonimizado. Fora do modo apresentacao ja vinha certo; os dados sempre bateram.
 
-NOVIDADES:
-- CORRECAO DO ERRO "Erro interno" ao salvar documento (aba Documentos): o container de blob
-  "documentos-arquivos" e criado sob demanda, mas o createIfNotExists() nao incluia "documento"
-  (so planoAcao/ergonomista/caseErgo). Por isso o container nunca era criado e o upload dava 500.
-  Agora inclui "documento" nos dois caminhos (arquivo pequeno e em pedacos).
-- Grafico "% Faturamento e % saldo": removida a linha de Meta 100% (fica so a cor: barra acima de
-  100% vermelha, ate 100% verde).
+Obs.: a 2.99.31 (incluida aqui) tem a correcao de BACKEND do upload de documento
+(api/src/functions/arquivos.js) - aquela so vale depois do deploy da API terminar.
 
-Apos subir: aguarde o deploy da API terminar, depois Ctrl+Shift+R e teste o upload do documento.
+Depois do deploy: RECARGA FORCADA (Ctrl+Shift+R).
 
-Versao: indicadores 2.99.31 · sw sige-v246.
+Versao: indicadores 2.99.32 · sw sige-v247.
